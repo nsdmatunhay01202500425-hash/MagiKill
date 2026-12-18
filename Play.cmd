@@ -17,7 +17,7 @@ for %%G in ("%engine%") do copy /Y "%%~dpGGodotSharp\Tools\nupkgs\*.nupkg" ".god
 if errorlevel 1 goto fail
 dotnet build
 if errorlevel 1 goto fail
-start "MagiKill" "%engine%" --path . --windowed --resolution 1280x720 --position 40,40
+start "MagiKill" "%engine%" --path . --windowed --resolution 1280x720 --position 40,40 %*
 exit /b 0
 :fail
 echo Check the GodotSharp folder and .NET 8 SDK.

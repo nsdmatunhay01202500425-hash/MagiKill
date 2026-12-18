@@ -1,0 +1,514 @@
+"""Build motion GLBs from the original MagiKill rig pack. Python 3.10+, numpy, scipy.
+Usage: python tools/bake_motion.py path/to/original/models assets/models path/to/capture
+Edits movement tracks, weights and fighter pivot alignment on copies. Source and destination
+must be distinct, and the generated output must never be used as the input.
+"""
+from pathlib import Path
+from functools import lru_cache
+from kinetics import apply_boxing, gait
+import sys, json, struct, zipfile
+import numpy as np
+from scipy.spatial.transform import Rotation as R, Slerp
+from scipy.interpolate import PchipInterpolator
+from numpy import sin, cos, pi
+
+def smooth(a,b,x):
+    t=np.clip((x-a)/(b-a),0,1)
+    return t*t*(3-2*t)
+
+def curve(t,*keys):
+    x,y=zip(*keys)
+    return PchipInterpolator(x,y)(np.clip(t,x[0],x[-1]))
+
+def build(src,dest):
+    raw=src.read_bytes()
+    size=struct.unpack_from('<I',raw,12)[0]
+    doc=json.loads(raw[20:20+size])
+    assert 'MagiKill Motion' not in doc['asset']['generator']
+    data=bytearray(raw[28+size:])
+    nodes=doc['nodes']
+    role=src.stem.split('_')[0]
+    hero,knight,mage,witch,rifle,soldier,beast=[role==k for k in ('player','varkhen','grim','kings','undead','cursed','scourger')]
+    simple=hero or knight or mage or witch
+    if hero or knight or mage:
+        from skin_motion import calibrate
+        calibrate(doc,data,role)
+    names={n.get('name',''):i for i,n in enumerate(nodes)}
+    parent={c:i for i,n in enumerate(nodes) for c in n.get('children',[])}
+    clips={a['name']:a for a in doc['animations']}
+    def read(acc):
+        a=doc['accessors'][acc]; v=doc['bufferViews'][a['bufferView']]
+        dim={'SCALAR':1,'VEC3':3,'VEC4':4}[a['type']]
+        return np.frombuffer(data,'<f',count=a['count']*dim,offset=v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,dim).astype(float)
+    def tracks(a):
+        return {(c['target']['node'],c['target']['path']):(read(a['samplers'][c['sampler']]['input']).ravel(),read(a['samplers'][c['sampler']]['output'])) for c in a['channels']}
+    source={name:tracks(a) for name,a in clips.items()}
+    lengths={name:max(t[-1] for t,v in channels.values()) for name,channels in source.items()}
+    def matrix(i):
+        nd=nodes[i]
+        if 'matrix' in nd:return np.array(nd['matrix']).reshape(4,4).T
+        m=np.eye(4)
+        m[:3,:3]=R.from_quat(nd.get('rotation',[0,0,0,1])).as_matrix()*nd.get('scale',[1,1,1])
+        m[:3,3]=nd.get('translation',[0,0,0])
+        return m
+    # Animated targets must be TRS nodes.
+    for i in {i for a in source.values() for i,p in a}:
+        if 'matrix' in nodes[i]:
+            m=matrix(i);del nodes[i]['matrix']
+            scale=np.linalg.norm(m[:3,:3],axis=0)
+            nodes[i].update(rotation=R.from_matrix(m[:3,:3]/scale).as_quat().tolist(),translation=m[:3,3].tolist(),scale=scale.tolist())
+    def base(i,p):
+        if (i,p) in source['Idle']:return source['Idle'][i,p][1][0]
+        return np.array(nodes[i].get(p,dict(rotation=[0,0,0,1],translation=[0,0,0],scale=[1,1,1])[p]))
+    @lru_cache(None)
+    def world(i):
+        m=matrix(i)
+        if 'matrix' not in nodes[i]:
+            m[:3,:3]=R.from_quat(base(i,'rotation')).as_matrix()*base(i,'scale')
+            m[:3,3]=base(i,'translation')
+        return world(parent[i])@m if i in parent else m
+    hips='Hips' if simple else 'Pelvis_163' if beast else 'Pelvis_52' if soldier else 'pelvis_94'
+    chest='Chest' if simple else 'Chest_161' if beast else 'Torso_49' if soldier else 'chest_85'
+    head='Head' if simple else 'Head_153' if beast else 'Head_47' if soldier else 'HeadIK_20'
+    root='Root Bone_94' if soldier else hips
+    mass={'player':1,'grim':.91,'varkhen':1.23,'scourger':1.12,'kings':1.32,'cursed':.89,'undead':.94}[role]
+    def sample(name,seconds):
+        out={}
+        for (i,p),(t,v) in source[name].items():
+            u=np.clip(seconds,t[0],t[-1])
+            if len(t)==1:res=np.tile(v[0],(len(u),1))
+            elif p=='rotation':res=Slerp(t,R.from_quat(v))(u).as_quat()
+            else:res=np.stack([np.interp(u,t,x) for x in v.T],axis=1)
+            out[i,p]=res
+        return out
+    def xyz(x,y,z):
+        return np.column_stack([zero+x,zero+y,zero+z])
+    def turn(name,x=0,y=0,z=0,absolute=False):
+        i=names[name]; k=i,'rotation'
+        rot=R.from_euler('YXZ',xyz(y,x,z),degrees=True)
+        if not absolute:
+            p=world(parent[i])[:3,:3]
+            ref=R.from_matrix(p/np.linalg.norm(p,axis=0))
+            rot=ref.inv()*rot*ref*R.from_quat(out.get(k,base(*k)))
+        out[k]=rot.as_quat()
+    def shift(name,x=0,y=0,z=0):
+        i=names[name]; k=i,'translation'
+        out[k]=out.get(k,base(*k))+xyz(x,y,z)@np.linalg.inv(world(parent[i])[:3,:3]).T
+    def lean(x=0,y=0,z=0):
+        if simple:
+            turn('Spine',x*.59,y*.55,z*.5);turn(chest,x*.41,y*.45,z*.5)
+        else:turn(chest,x,y,z)
+        turn(head,-x*.48,-y*.55,-z*.38)
+    def cloth(wave,wind):
+        if simple and not witch:
+            for j,key in enumerate(('Cloak_Top','Cloak_Mid','Cloak_Bot')):
+                lag=np.interp(t-.046*j,t,wave)
+                turn(key,wind*(.48-.1*j)+2*lag,lag*(3+j),-lag*(1+j*.6))
+        elif witch:
+            for j,key in enumerate(['Skirt_Mid','Skirt_Bot','Cloak_Back_Mid','Cloak_Back_Bot']):
+                turn(key,wind*.32,5*wave,4*np.interp(t-.08*(j%2),t,wave))
+        elif beast:
+            for j in range(1,16,2):
+                turn('Tail.%03d_%d'%(j,42-j),1.7*sin(t*6-j*.4),wave*3.4,0)
+            for side,sign,end in [('L',1,76),('R',-1,110)]:
+                turn('Wing1.'+side+'_'+str(end),.27*wind,sign*wave*4,sign*(wave*8+wind*.2))
+        elif rifle:
+            for j in range(3):turn('Scarf%d_%d'%(j+1,52-j),wind*.3,wave*6,wave*4)
+    def bend(k):
+        if simple and not witch:
+            for s in 'RL':
+                turn('Thigh_'+s,-k*.53);turn('Shin_'+s,k);turn('Foot_'+s,-k*.47)
+        if rifle or soldier:
+            for thigh,shin in ([('thigh.L_6','lowerleg.L_4'),('thigh.R_14','lowerleg.R_12')] if rifle else [('Thigh.L_17','Lower Leg.L_14'),('Thigh.R_25','Lower Leg.R_22')]):
+                turn(thigh,-k*.43);turn(shin,k*.88)
+    def locomotion(dx,dz):
+        a=2*pi*u
+        w=sin(a);bounce=-cos(2*a)
+        if witch:
+            shift(hips,.043*w,.115+.044*bounce,.025*cos(a))
+            lean(dz*13+2*bounce,8*w,-14*dx)
+            for s,sign in [('R',-1),('L',1)]:
+                turn('UpperArm_'+s,16*dz+7*sign*w,8*dx,sign*(17+8*cos(a)))
+            cloth(w+dx,17*dz);return
+        if beast:
+            shift(hips,.052*w,.09*bounce,.085*sin(2*a))
+            lean(10+5*bounce,-8*w,-13*dx)
+            for sign,arm in [(-1,'UpperArm.R_136'),(1,'UpperArm.L_101')]:
+                turn(arm,sign*27*w*dz,0,sign*23*dx*w)
+            cloth(cos(a),14);return
+        side=abs(dx)
+        shift(hips,.046*w,-.048+.034*bounce,.02*sin(2*a))
+        lean((10 if soldier else 6)*dz,(-9 if not rifle else -4)*w,-dx*10-3*w)
+        for j,(s,sign) in enumerate([('R',-1),('L',1)]):
+            swing=sign*cos(a); lift=np.maximum(0,-sign*sin(a))**1.6
+            stride=dz*swing
+            if simple:
+                flex=11+lift*(51 if not side else 35)
+                turn('Thigh_'+s,-stride*(35 if not knight else 28)-flex*.5,0,-dx*swing*21+sign*3,True)
+                turn('Shin_'+s,flex,absolute=True)
+                turn('Foot_'+s,-flex*.5+stride*24-9*lift,0,dx*swing*18,True)
+                swingArm=(21 if mage else 29 if hero else 13)*stride
+                turn('UpperArm_'+s,swingArm,sign*5,sign*9)
+                turn('Forearm_'+s,-24*lift-12)
+            elif soldier:
+                turn(['Thigh.R_25','Thigh.L_17'][j],-24*stride-14*lift,0,-dx*swing*11)
+                turn(['Lower Leg.R_22','Lower Leg.L_14'][j],32*lift)
+                shift(['LegIK.r_90','LegIK.l_93'][j],-dx*swing*.23,lift*(.115 if j else .055),stride*.36)
+                shift(['ArmIK.r_87','ArmIK.l_69'][j],-.04*w,.03*bounce,-stride*.16)
+                turn(['Upper Arm.R_41','Upper Arm.L_34'][j],stride*17)
+            elif rifle:
+                turn(['thigh.R_14','thigh.L_6'][j],-stride*25-18*lift,0,-dx*swing*16)
+                turn(['lowerleg.R_12','lowerleg.L_4'][j],34*lift)
+        cloth(w,9+5*bounce)
+    def strike(mode):
+        # Anticipation, acceleration, contact, overshoot and recovery.
+        heavy=mode in ('HeavyCleave','ComboFinish')
+        reverse=mode=='Backhand'
+        stab=mode=='Riposte'
+        sign=-1 if reverse else 1
+        pull=curve(u,(0,0),(.23,1),(.32,.91),(.455,0),(.6,0))
+        snap=curve(u,(0,0),(.25,0),(.38,.39),(.46,1),(.56,1.14),(.68,.89),(1,0))
+        weight=curve(u,(0,0),(.24,.42),(.38,.21),(.51,1),(.62,.96),(.83,.38),(1,0))
+        swing=curve(u,(0,0),(.235,-1),(.33,-.88),(.456,.14),(.57,1),(.66,.95),(1,0))*sign
+        twist=swing*(18 if stab else 28 if heavy else 56)
+        shift(hips,-sign*.06*swing,-(.16 if heavy else .091)*weight,.115*snap-.092*pull)
+        turn(hips,0,twist*.26,sign*3*snap)
+        lean((29 if heavy else 17)*snap-(17 if heavy else 7)*pull,twist*.74,sign*(9*pull-8*snap))
+        bend((50 if heavy else 36)*weight)
+        turn('Thigh_L',-18*snap);turn('Thigh_R',13*snap)
+        reach=curve(u,(0,0),(.24,1),(.34,1),(.46,.71),(.58,.26),(.77,.12),(1,0))
+        if stab:
+            turn('UpperArm_R',24*pull-89*snap,10*snap,-13*pull,True)
+            turn('Forearm_R',-60*pull-8,absolute=True)
+        else:
+            up=-(119 if heavy else 63)*reach-(38 if heavy else 51)*snap
+            turn('UpperArm_R',up,sign*(32*swing),-14+sign*17*swing,True)
+            turn('Forearm_R',-12-40*pull+7*snap,absolute=True)
+        turn('UpperArm_L',-41*pull+48*snap,-sign*14*snap,sign*19*snap)
+        turn('Forearm_L',-29*pull-12*snap)
+        turn('Hand_R',-16*pull+17*snap,sign*9*swing)
+        cloth(-swing,12*weight)
+    def slam():
+        def key(*v):return curve(t,*zip([0,.24,.55,.78,.88,.95,1.09,1.39,1.65,1.85],v))
+        dip=key(0,.11,.03,.01,.04,.22,.24,.20,.105,0)
+        shift(hips,key(0,-.07,-.05,-.04,0,.04,.06,.04,.02,0),-dip,key(0,-.11,-.105,-.09,.04,.18,.195,.16,.065,0))
+        lean(key(3,12,-13,-23,3,43,49,43,22,3),key(0,-20,-13,-7,-4,8,12,10,4,0),key(0,6,4,0,-1,-5,-6,-5,0,0))
+        bend(dip*243)
+        turn('Thigh_L',key(0,9,4,3,-21,-17,-15,-12,-7,0))
+        turn('Thigh_R',key(0,-7,-3,-2,12,21,19,14,6,0))
+        lift=key(0,-17,-116,-144,-121,-72,-66,-69,-47,0)
+        elbow=key(-11,-37,-38,-29,-14,-5,-8,-12,-23,-11)
+        for side,s in [('R',-1),('L',1)]:
+            turn('UpperArm_'+side,lift,-s*key(0,20,24,24,24,18,16,18,17,0),-s*key(0,3,13,18,12,7,6,7,7,0),True)
+            turn('Forearm_'+side,elbow,absolute=True)
+        turn('Hand_R',key(0,-8,-12,-13,-6,5,9,6,3,0))
+        cloth(key(0,.65,.3,0,.48,1,.5,-.4,.24,0),key(0,4,6,0,13,24,12,6,4,0))
+    def reaction(dx,dz):
+        strength=curve(u,(0,0),(.105,.61),(.24,1),(.36,.76),(.68,-.12),(1,0))
+        lag=curve(u,(0,0),(.10,.12),(.34,1),(.67,.13),(1,0))
+        shift(root,dx*.11*strength,-.065*lag,dz*.10*strength)
+        lean(dz*25*strength,dx*24*strength,-dx*23*strength)
+        turn(head,16*dz*lag,13*dx*lag,-dx*12*lag)
+        bend(18*lag)
+        if simple:
+            for s,sign in [('L',1),('R',-1)]:turn('UpperArm_'+s,18*lag*dz,4*strength,sign*22*lag)
+        if beast:turn('Jaw_149',-21*lag)
+        if soldier:
+            for k in ['ArmIK.l_69','ArmIK.r_87']:shift(k,.08*dx*lag,-.06*lag,.09*dz*lag)
+        cloth(dx*lag+dz*strength,11*strength)
+    def fall():
+        # Knees give way before the shoulders. A second impact settles the head.
+        knee=curve(u,(0,0),(.12,.1),(.37,1),(.56,.91),(.84,.34),(1,.29))
+        topple=curve(u,(0,0),(.22,.045),(.46,.23),(.73,1),(.79,.91),(.94,1),(1,1))
+        side=-1 if witch or rifle or knight else 1
+        bottom=.43 if beast else .18 if witch else .21
+        sink=(world(names[root])[1,3]-bottom) if not soldier else .7
+        shift(root,side*.22*topple,-sink*(.34*knee+.9*topple),-.18*topple)
+        lean(-14*sin(pi*u*2)+14*knee,side*13*knee,side*11*knee)
+        if soldier:
+            # The sword and feet live under separate IK chains on this skeleton.
+            shift('Pelvis_52',0,-.12*knee,0)
+            for k in ['ArmIK.l_69','ArmIK.r_87']:shift(k,0,-.23*topple,0)
+        if witch:turn(hips,9*knee,74*topple,-72*topple)
+        elif beast:turn(hips,15*knee,12*knee,-54*topple)
+        elif soldier:turn('Pelvis_52',-63*topple,17*knee,-16*topple)
+        else:turn(hips,-83*topple,side*18*knee,-side*17*topple)
+        bend(73*knee)
+        turn(head,19*knee-15*topple,side*24*topple,side*14*topple)
+        if simple:
+            for s,sign in [('L',1),('R',-1)]:
+                turn('UpperArm_'+s,(-53 if witch else -18)*knee-11*topple,0,sign*(31*knee+22*topple))
+                turn('Forearm_'+s,-26*knee)
+        cloth(side*knee,14*knee)
+    def action(name):
+        hits={
+            'Attack1_HeavySlash':[.62],'Attack2_DoubleSweep':[.43,.93],'Attack4_ThrustLunge':[.65],
+            'MartialCombo':[.17,.51],'SpinKickCombo':[.26,.59],'TeleportPunch':[.54],
+            'EnhancedMagicPunch':[.58],'HandSignCast':[.76],'SpearThrustCombo':[.36,.78],
+            'CastRedOrb':[.48],'CastBloodArrows':[.82],'SummonUndead':[.65],'BlinkEscape':[.24],
+            'BayonetStab':[.44],'ShootRecoil':[.083],'Attack1_SlashCombo':[.46,.94],
+            'Attack2_LungingCleave':[.58],'Slash':[.78],'Plunge Attack':[2.06],'Rear Attack':[1.35],
+            'Attack3_WhirlwindCleave':[.30,.66],'RapidBlinkDodge':[.15],'Parry':[.16],
+            'AuraCharge':[.68],'GreenAuraSurge':[.68],'SummonSpearFromSpace':[.44,.85]}
+        beats=hits.get(name,[length*.51])
+        def pulse(at,width):
+            return np.exp(-((t-at)/width)**2)*smooth(0,.067,t)*(1-smooth(length-.085,length,t))
+        strike=sum(pulse(h,.107) for h in beats)
+        load=sum(pulse(max(.09,h-.227),.155) for h in beats)
+        follow=sum(pulse(h+.10,.13) for h in beats)
+        twist=sum((-1)**j*(pulse(h+.05,.135)-pulse(h-.16,.13)) for j,h in enumerate(beats))
+        if name=='Idle':
+            w=sin(u*2*pi);lean(1.4*w,3.3*w,-1.9*cos(u*2*pi))
+            shift(hips,.014*w,.009*cos(4*pi*u),.009*w);cloth(.52*w,2*w)
+            if beast:turn('Jaw_149',-6*(1+w))
+            if rifle:turn('HeadIK_20',-2*w,8*curve(u,(0,0),(.34,0),(.61,1),(.77,.93),(1,0)))
+        elif name=='DodgeRoll':
+            # Offset the shoulder and tuck the arms before unfolding the legs.
+            turn(hips,0,13*sin(2*pi*u),-19*sin(pi*u)**2)
+            turn('Forearm_L',-59*sin(pi*u));turn('Forearm_R',-48*sin(pi*u))
+            shift(hips,.09*sin(pi*u),.042*sin(pi*u)**2,0)
+            cloth(sin(2*pi*u),18*sin(pi*u))
+        elif name=='Stagger':reaction(0,-.9)
+        elif name in ('Walk','Run'):
+            if simple:locomotion(0,1)
+            else:
+                w=sin(2*pi*u*(3 if beast else 1))
+                lean(5+2*w,5*w,4*w)
+                cloth(w,10)
+                if beast:
+                    shift(hips,0,.06*cos(12*pi*u),0)
+                    for s,j in [(1,'UpperArm.L_101'),(-1,'UpperArm.R_136')]:turn(j,19*s*w)
+                if soldier:turn(head,9*w,5*w)
+        elif name in ('AimFire','AimRevolver'):
+            h=np.sin(pi*u)**2
+            shift(hips,0,-.08-.027*h if rifle else -.043,.033*h)
+            bend(27 if rifle else 16);turn(head,4*h,0,4*h)
+        elif knight:
+            lean(12*strike-9*load,14*twist,-7*twist)
+            shift(hips,-.035*twist,-.093*follow-.05*load,.08*strike-.075*load)
+            bend(22*follow+12*load)
+            if name=='Attack2_DoubleSweep':
+                turn('UpperArm_R',-62*strike-30*follow,9*twist,-16*load)
+                turn('Forearm_R',-18*load)
+            elif name=='Attack1_HeavySlash':
+                turn('UpperArm_R',-44*load-59*strike,0,-8*twist)
+                turn('Forearm_R',-21*load)
+            elif name=='Attack4_ThrustLunge':turn('UpperArm_R',-23*strike,0,-7*load)
+            else:
+                turn('UpperArm_L',-17*strike,0,32*strike)
+                turn('UpperArm_R',-22*strike,0,-23*strike)
+            cloth(-twist,17*strike+9*load)
+        elif mage:
+            shift(hips,-.049*twist,-.083*load+.022*strike,.079*strike-.04*load)
+            lean(11*strike-6*load,16*twist,6*twist)
+            bend(19*load)
+            if name=='SpinKickCombo':
+                turn('Thigh_R',-27*strike,0,-14*strike);turn('Shin_R',-18*strike+27*load)
+            if name in ('MartialCombo','TeleportPunch','EnhancedMagicPunch'):
+                for s in 'LR':
+                    reach=sum(pulse(h,.099) for j,h in enumerate(beats) if ('L' if name=='MartialCombo' and j==0 else 'R')==s)
+                    turn('Shoulder_'+s,-10*reach,(-1 if s=='L' else 1)*16*reach)
+                    turn('UpperArm_'+s,-17*reach+11*load)
+            if name=='SummonSpearFromSpace':
+                turn('Hand_R',14*load,-24*twist);turn(head,-7*load,16*twist)
+            cloth(-twist,19*strike)
+        elif witch:
+            rise=sin(pi*u)**2
+            shift(hips,.058*twist,.148*rise+.05*load,-.108*load)
+            lean(12*strike-14*load,19*twist,-8*twist)
+            turn('Hand_R',22*load,-39*twist,11*follow)
+            turn('Hand_L',-31*strike,41*twist,-12*load)
+            turn('Forearm_R',-18*load,4*follow,-9*strike)
+            cloth(sin(2*pi*u),18*rise)
+        elif beast:
+            lean(7*strike-6*load,10*twist,7*twist)
+            turn('Jaw_149',-18*strike-9*follow)
+            cloth(twist,23*strike-13*load)
+            if name=='GreenAuraSurge':shift(hips,0,.13*strike-.09*load,0)
+            if name=='Plunge Attack':bend(15*strike)
+        elif soldier:
+            lean(11*strike-7*load,13*twist,-6*twist)
+            shift(root,-.046*twist,-.049*follow,.07*strike-.052*load)
+            turn(head,-8*load,7*twist)
+            turn('ArmIK.r_87',-12*load,16*twist,13*follow)
+            bend(14*follow)
+        elif rifle:
+            bend(19*load+12*follow)
+            shift(hips,.018*twist,-.056*load,.10*strike if name=='BayonetStab' else -.055*strike)
+            lean(8*strike if name=='BayonetStab' else -6*strike,4*twist,3*twist)
+            cloth(twist,9*follow)
+        else:
+            lean(-6*strike,7*twist,-4*load)
+            bend(14*load);cloth(twist,8*strike)
+    extras={'StrafeLeft':.77,'StrafeRight':.77,'Retreat':.78,'Brake':.29*mass,
+            'HitFront':.37*mass,'HitBack':.41*mass,'HitLeft':.38*mass,'HitRight':.38*mass,'Death':1.27*mass}
+    if hero:extras.update(Backhand=.603,ComboFinish=.666,HeavyCleave=.98,Riposte=.65,Reload=1.48,BlinkStep=.24)
+    if knight:lengths['Attack3_OverheadSlam']=1.85
+    if rifle or soldier:extras['Rise']=1.1
+    if beast:extras['Bound']=.63
+    if mage:
+        lengths['MartialCombo']=1.24
+        extras.update(GuardStep=.68,LiverStrike=.88,SpinningBackfist=1.12,SupermanPunch=1.14,FlyingKnee=.99,Roundhouse=1.04)
+    diagonals={'ForwardLeft':(1,1),'ForwardRight':(-1,1),'BackLeft':(1,-1),'BackRight':(-1,-1)}
+    extras.update({k:.76*mass for k in diagonals})
+    extras.update(TurnLeft=.44*mass,TurnRight=.44*mass)
+    if witch:extras['HoverTurn']=.85
+    results={}
+    for name,length in {**lengths,**extras}.items():
+        t=np.linspace(0,length,round(length*40)+1)
+        u=t/length;zero=np.zeros_like(u)
+        out={}
+        if mage and name in ('Idle','MartialCombo','EnhancedMagicPunch','TeleportPunch','LiverStrike',
+                             'SpinningBackfist','SupermanPunch','FlyingKnee','Roundhouse'):
+            apply_boxing(name,t,out,names,nodes,folder)
+        elif name in ('TurnLeft','TurnRight'):
+            sign=1 if name=='TurnLeft' else -1
+            if not simple:out=sample('Idle',u*lengths['Idle'])
+            if mage:apply_boxing('Idle',t,out,names,nodes,folder)
+            w=sin(pi*u)
+            lean(5*w,sign*24*sin(2*pi*u),-sign*7*w)
+            shift(hips,.075*sign*sin(2*pi*u),-.052*w,.03*w)
+            turn(hips,0,sign*(-18*sin(2*pi*u)))
+            cloth(sign*w,8*w)
+            if simple and not witch:
+                for side,k in [('L',1),('R',-1)]:
+                    lift=np.maximum(0,k*sign*sin(2*pi*u))**2
+                    turn('Thigh_'+side,-31*lift,sign*13*w,k*8*lift)
+                    turn('Shin_'+side,47*lift);turn('Foot_'+side,-16*lift)
+            else:bend(21*w)
+        elif name in diagonals or name in ('StrafeLeft','StrafeRight','Retreat','GuardStep','HoverTurn','Bound','Walk','Run'):
+            dx={'StrafeLeft':1,'StrafeRight':-1,'HoverTurn':.65}.get(name,0)
+            dz=-1 if name=='Retreat' else 1 if name in ('GuardStep','Bound','Walk','Run') else 0
+            if name in diagonals:dx,dz=np.array(diagonals[name])/np.sqrt(2)
+            if not simple or witch:
+                srcclip='Walk' if beast else name if name in ('Run','Walk') and not witch else 'Idle'
+                out=sample(srcclip,u*lengths[srcclip])
+            if mage:
+                apply_boxing('Idle',t,out,names,nodes,folder)
+                guard_pose=out.copy()
+            if not ((soldier or rifle) and name=='Walk'):locomotion(dx,dz)
+            if name=='HoverTurn':turn(hips,0,21*sin(2*pi*u))
+            if not witch and not beast:
+                run=name=='Run'
+                bob,sway,twist,legs=gait(folder,u,run)
+                shift(hips,sway*.55,bob*(.93 if run else 1.42),0)
+                turn(hips,0,.92*twist,2.7*cos(2*pi*u))
+                lean((8 if run else 0)*dz,-1.2*twist,1.7*sin(2*pi*u))
+                for side,(fwd,up) in legs.items():
+                    if simple:
+                        flex=13+up*(185 if run else 228)
+                        swing=fwd*dz*79
+                        turn('Thigh_'+side,-swing-.58*flex,0,dx*fwd*53,True)
+                        turn('Shin_'+side,flex,absolute=True)
+                        turn('Foot_'+side,swing-.42*flex+up*74,0,-dx*fwd*53,True)
+                        if mage:
+                            # Retain the actual guard through every shuffle.
+                            for link in ('Shoulder','UpperArm','Forearm','Hand'):
+                                key=names[link+'_'+side],'rotation'
+                                out[key]=guard_pose[key]
+                            turn('UpperArm_'+side,fwd*21)
+                        elif run:turn('Forearm_'+side,-31)
+                    elif name=='Walk':
+                        thigh=('thigh.L_6' if side=='L' else 'thigh.R_14') if rifle else ('Thigh.L_17' if side=='L' else 'Thigh.R_25')
+                        turn(thigh,-13*fwd-30*up)
+            if beast and name=='Bound':
+                leap=np.maximum(0,sin(4*pi*u))**2
+                shift(hips,0,.175*leap,.075*sin(4*pi*u))
+                lean(9*cos(4*pi*u),0,4*sin(2*pi*u))
+        elif name=='Brake':
+            strain=curve(u,(0,0),(.32,1),(.57,.66),(1,0))
+            lean(-12*strain,10*strain,4*strain);bend(32*strain)
+            shift(root,0,-.076*strain,.054*strain);cloth(strain,13*strain)
+        elif name.startswith('Hit'):
+            reaction(*{'HitFront':(0,-1),'HitBack':(0,1),'HitLeft':(-1,0),'HitRight':(1,0)}[name])
+        elif name=='Death' or name=='Rise':
+            if name=='Rise':u=1-u
+            fall()
+        elif name in ('SwordSlash','Backhand','ComboFinish','HeavyCleave','Riposte'):strike(name)
+        elif name=='Attack3_OverheadSlam':slam()
+        elif name=='Reload':
+            cock=sin(pi*u)**.55
+            lean(13*cock,-24*cock,5*cock)
+            turn('UpperArm_R',-25*cock,32*cock);turn('Forearm_R',-41*cock)
+            turn('UpperArm_L',-28*cock,-47*cock);turn('Forearm_L',-(54+8*cos(12*pi*u))*cock)
+            turn('Hand_L',15*sin(12*pi*u)*cock,0,-18*cock);turn(head,18*cock)
+        elif name=='BlinkStep':
+            stretch=sin(pi*u)
+            shift(hips,0,-.14*stretch,.06*stretch);lean(27*stretch,15*stretch)
+            bend(42*stretch);turn('UpperArm_L',43*stretch);turn('UpperArm_R',-43*stretch)
+        else:
+            out=sample(name,t)
+            action(name)
+        if name in diagonals or name in ('Walk','Run','StrafeLeft','StrafeRight','Retreat','GuardStep','HoverTurn','Bound'):
+            # Ease out secondary motion at the repeat point, including the tip of the cape.
+            for (node,kind),keys in out.items():
+                if len(keys)!=len(u):continue
+                weight=smooth(.82,1,u)
+                if kind=='rotation':
+                    delta=(R.from_quat(keys[0])*R.from_quat(keys[-1]).inv()).as_rotvec()
+                    keys[:]=(R.from_rotvec(weight[:,None]*delta)*R.from_quat(keys)).as_quat()
+                else:keys+=weight[:,None]*(keys[0]-keys[-1])
+        results[name]=(t,out)
+    # Ensure a new action cannot inherit a different clip's unkeyed pose.
+    keys=sorted(set().union(*(o.keys() for _,o in results.values())))
+    def store(arr,scalar=False):
+        arr=np.asarray(arr,dtype='<f')
+        assert np.isfinite(arr).all()
+        data.extend(bytes(-len(data)%4))
+        v={'buffer':0,'byteOffset':len(data),'byteLength':arr.nbytes}
+        data.extend(arr.tobytes());doc['bufferViews'].append(v)
+        a={'bufferView':len(doc['bufferViews'])-1,'componentType':5126,'count':len(arr),'type':'SCALAR' if scalar else 'VEC'+str(arr.shape[1])}
+        if scalar:a.update(min=[float(arr[0])],max=[float(arr[-1])])
+        doc['accessors'].append(a)
+        return len(doc['accessors'])-1
+    doc['animations']=[]
+    constants={}
+    for name,(t,out) in results.items():
+        a={'name':name,'samplers':[],'channels':[]}
+        time=store(t,True);short=store(t[[0,-1]],True)
+        for (i,p) in keys:
+            vals=out.get((i,p))
+            if vals is None:vals=np.tile(base(i,p),(2,1))
+            if p=='rotation':
+                vals=vals/np.linalg.norm(vals,axis=1)[:,None]
+                dot=np.sum(vals[:-1]*vals[1:],1)
+                vals[1:]*=np.cumprod(np.where(dot<0,-1,1))[:,None]
+            static=np.max(np.abs(vals-vals[0]))<1e-6
+            if static:
+                token=vals[0].astype('<f').tobytes()
+                if token not in constants:constants[token]=store(vals[[0,0]])
+                track=constants[token]
+            else:track=store(vals)
+            a['channels'].append({'sampler':len(a['samplers']),'target':{'node':i,'path':p}})
+            a['samplers'].append({'input':short if static else time,'output':track,'interpolation':'LINEAR'})
+        doc['animations'].append(a)
+    # Repack the edited views, omitting superseded tracks and vertex data.
+    # Retain original images, inverse bind matrices, indices and material data.
+    packed=bytearray()
+    for view in doc['bufferViews']:
+        offset=view.get('byteOffset',0)
+        packed.extend(bytes(-len(packed)%4))
+        view['byteOffset']=len(packed)
+        packed.extend(data[offset:offset+view['byteLength']])
+    data=packed
+    doc['buffers'][0]['byteLength']=len(data)
+    doc['asset']['generator']+=' + MagiKill Motion'
+    desc=json.dumps(doc,separators=(',',':')).encode()
+    desc+=b' '*(-len(desc)%4);data.extend(bytes(-len(data)%4))
+    dest.mkdir(exist_ok=True,parents=True)
+    target=dest/src.name
+    target.write_bytes(struct.pack('<4sIIII',b'glTF',2,28+len(desc)+len(data),len(desc),0x4e4f534a)+desc+struct.pack('<II',len(data),0x004e4942)+data)
+    if beast:
+        import io
+        archive=io.BytesIO()
+        with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as pack:
+            pack.write(target,target.name)
+        data=archive.getvalue()
+        target.with_suffix('.zip.001').write_bytes(data[:7500000])
+        target.with_suffix('.zip.002').write_bytes(data[7500000:])
+    print(role,len(results),target.stat().st_size,flush=True)
+
+if __name__=='__main__':
+    src,dest,folder=map(Path,sys.argv[1:])
+    assert src.resolve()!=dest.resolve()
+    for path in sorted(src.glob('*_rigged.glb')):build(path,dest)

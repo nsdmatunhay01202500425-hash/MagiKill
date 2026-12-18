@@ -14,12 +14,14 @@ public partial class GameRoot : Node3D
     public string Toast = "";
     private float toastTime, stop;
     private SmokeTest? smoke;
+    private MotionReel? reel;
     private EffectCheck? effects;
     private readonly ConfigFile settings = new();
     private const string FileName = "user://settings.cfg";
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        if (OS.GetCmdlineUserArgs().Contains("--motion-reel")) { reel = new(this); return; }
         if (FileAccess.FileExists(FileName)) settings.Load(FileName);
         MouseSpeed = Clamp(settings.GetValue("input", "sensitivity", MouseSpeed).AsSingle(), .0005f, .009f);
         Gi = settings.GetValue("graphics", "sdfgi", false).AsBool();
@@ -51,6 +53,7 @@ public partial class GameRoot : Node3D
     public void Message(string value, float time = 1.2f) { Toast = value; toastTime = time; }
     public override void _Input(InputEvent e)
     {
+        if (reel != null && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) GetTree().Quit();
         if (Player == null) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
@@ -73,6 +76,7 @@ public partial class GameRoot : Node3D
     }
     public override void _PhysicsProcess(double delta)
     {
+        if (reel != null) { reel.Tick((float)delta); return; }
         if (Paused) return;
         if (effects != null) { effects.Step(); return; }
         float dt = (float)delta;
@@ -84,6 +88,7 @@ public partial class GameRoot : Node3D
             Player.Tick(dt);
             foreach (var e in Enemies) e.Tick(dt);
         }
+        else Player.Fall(dt);
         Fx.Tick(dt);
         foreach (var b in Props) b.Tick(dt);
         if (!Won && Enemies.All(e => !e.Alive) && Player.Hp > 0) { Won = true; Message("THE WATCH HAS FALLEN", 4); }

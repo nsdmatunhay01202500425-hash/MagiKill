@@ -220,7 +220,7 @@ public sealed partial class VfxManager
             {
                 if (s.Hostile)
                 {
-                    if (result.Body == g.Player) g.Player.ArcaneDamage(s.Power);
+                    if (result.Body == g.Player) g.Player.ArcaneDamage(s.Power, s.Velocity);
                     MartialImpact(result.Point, s.Velocity.Normalized());
                 }
                 else DamageSystem.Blast(g, result.Point, s.Power);

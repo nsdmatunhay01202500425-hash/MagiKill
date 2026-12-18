@@ -20,6 +20,10 @@ public partial class PlayerController : CharacterBody3D
     private bool left, right, lockPressed, heavy, queued;
     private float yaw, pitch = -.17f, roll, attack, attackLength, comboTime, shot, recoil, regenWait, stun, blinkSafe;
     private int combo;
+    private string strikeClip = "SwordSlash", reaction = "HitFront";
+    private float blinkPose;
+    private Vector3 travel;
+    public void Fall(float dt) => rig.Hero(dt, 0, -1, 0, false, Gunner, 0, 0, false, false, 0, Cylinder.Angle, reaction: "Death");
     private Vector3 rollDir, previousTip;
     private bool hit;
     private EnemyKnight? victim;
@@ -52,17 +56,19 @@ public partial class PlayerController : CharacterBody3D
     {
         if (Invincible || blinkSafe > 0 || Hp <= 0) return;
         if (melee && !Gunner && Forward.Dot(Flat(enemy.Position - Position).Normalized()) > -.1f && Parry.Deflect(game, enemy)) return;
-        ArcaneDamage(damage);
+        ArcaneDamage(damage, Position - enemy.Position);
     }
-    public void ArcaneDamage(float damage)
+    public void ArcaneDamage(float damage, Vector3 direction = default)
     {
         if (Invincible || blinkSafe > 0 || Hp <= 0) return;
+        reaction = Motion.Reaction(this, direction.IsZeroApprox() ? -Forward : direction);
+        rig.Model.Play(reaction, 0, 1, true);
         Hp = Max(0, Hp - damage); stun = .26f; attack = 0; queued = false;
         Cylinder.Cancel(); game.Freeze(.066f); game.Sound.Play(Cue.Impact);
         game.Fx.Sparks(Chest, "b6361b", 11);
         if (Hp == 0)
         {
-            rig.Root.CreateTween().TweenProperty(rig.Root, "rotation:x", -1.47f, .6f);
+            rig.Model.Play("Death", 0, 1, true);
             game.Toast = "";
         }
     }
@@ -124,7 +130,7 @@ public partial class PlayerController : CharacterBody3D
         game.Fx.Teleport(rig, origin, point, Blinks.Overcasting);
         Camera.Position += point - origin; Position = point; Velocity = Vector3.Zero;
         Mana -= cost; Blinks.Spend(); blinkSafe = .14f; punch = 11;
-        roll = stun = 0;
+        roll = stun = 0; blinkPose = .21f; rig.Model.Play("BlinkStep", 0, 1, true);
         game.Sound.Play(Cue.Blink);
     }
     private void StartSwing(bool strong)
@@ -133,6 +139,7 @@ public partial class PlayerController : CharacterBody3D
         if (!Spend(victim != null ? 8 : strong ? 27 : 15)) return;
         heavy = strong; hit = false; queued = false;
         combo = strong || comboTime <= 0 ? 0 : (combo + 1) % 3;
+        strikeClip = victim != null ? "Riposte" : strong ? "HeavyCleave" : combo switch { 1 => "Backhand", 2 => "ComboFinish", _ => "SwordSlash" };
         attackLength = (victim != null ? .65f : strong ? .98f : .54f + combo * .063f) / (Aura.Body > 0 ? 1.35f : 1);
         attack = attackLength; comboTime = attackLength + .52f;
         Rotation = Y(victim != null ? Heading(victim.Position - Position) : Target != null ? Heading(Target.Position - Position) : yaw);
@@ -204,7 +211,7 @@ public partial class PlayerController : CharacterBody3D
     }
     public void Tick(float dt)
     {
-        regenWait -= dt; shot -= dt; stun -= dt; comboTime -= dt; blinkSafe -= dt; Blinks.Tick(dt); ManaFlash = Max(0, ManaFlash - dt);
+        blinkPose -= dt; regenWait -= dt; shot -= dt; stun -= dt; comboTime -= dt; blinkSafe -= dt; Blinks.Tick(dt); ManaFlash = Max(0, ManaFlash - dt);
         if (shot <= .27f && shot + dt > .27f && recoil <= 0) recoil = .24f;
         recoil = MoveToward(recoil, 0, dt * 1.96f);
         if (regenWait <= 0) Stamina = Min(100, Stamina + dt * 24);
@@ -237,20 +244,26 @@ public partial class PlayerController : CharacterBody3D
             }
         }
         else if (left && attack > 0 && attack < .28f && !heavy) queued = true;
-        var motion = move * (Aiming ? 2.45f : Aura.Body > 0 ? 6.4f : 4.75f);
+        var intent = move * (Aiming ? 2.45f : Aura.Body > 0 ? 6.4f : 4.75f);
+        travel = travel.MoveToward(intent, dt * (intent.IsZeroApprox() ? 36 : 31));
+        var motion = travel;
+        float rollRate = 1;
         if (stun > 0 || Parry.Remaining > 0) motion *= .18f;
         if (roll > 0)
         {
-            roll = Max(0, roll - dt * (roll < .16f && Aura.Body > 0 ? 2 : 1));
-            motion = rollDir * (Invincible ? 9.5f : 1.8f);
+            float old = roll; rollRate = roll < .16f && Aura.Body > 0 ? 2 : 1;
+            roll = Max(0, roll - dt * rollRate);
+            motion = rollDir * Motion.Speed("DodgeRoll", .62f - old, .62f - roll, dt);
 
         }
-        else if (attack > 0) motion = Forward * (attack / attackLength > .5f ? 1.21f : .18f);
+        else if (attack > 0) motion = Forward * Motion.Speed(strikeClip, 1 - attack / attackLength, 1 - Max(0, attack - dt) / attackLength, dt);
         else if (Gunner || Target != null || !move.IsZeroApprox() || Parry.Remaining > 0)
             Rotation = Y(LerpAngle(Rotation.Y, Gunner || Target != null || Parry.Remaining > 0 ? yaw : Heading(dir), 1 - Exp(-dt * 21)));
         Velocity = motion + Y(IsOnFloor() ? -.5f : Velocity.Y - dt * 23); MoveAndSlide();
         float phase = attack > 0 ? 1 - attack / attackLength : -1;
-        rig.Hero(dt, motion.Length(), phase, attackLength, Parry.Remaining > 0, Gunner, pitch, recoil, roll > 0, combo == 1, shot, Cylinder.Angle);
+        var velocity = Flat(GetRealVelocity());
+        rig.Hero(dt, velocity.Length(), phase, attackLength, Parry.Remaining > 0, Gunner, pitch, recoil, roll > 0, combo == 1, shot, Cylinder.Angle,
+            velocity, strikeClip, Cylinder.Loading, stun > 0 ? reaction : blinkPose > 0 && Gunner && shot <= 0 && !Cylinder.Loading && roll <= 0 ? "BlinkStep" : null, rollRate);
         rig.Infuse(Aura.Body > 0, Aura.Blade, dt);
         if (Aura.Body > 0 || Aura.Blade) game.Fx.Aura(rig, Chest, dt);
         if (attack > 0)

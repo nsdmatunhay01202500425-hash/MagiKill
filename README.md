@@ -1,6 +1,6 @@
-# MagiKill • The Ashen Watch
+# MagiKill • Footwork Edition
 
-A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. The full-roster package includes all seven rigged characters, the two player weapons, three environment models, four effect textures and the original manifest.
+A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. The Footwork Edition includes all seven rigged characters, the two player weapons, three environment models, four effect textures and the original manifest.
 
 ## Start on Windows
 
@@ -13,6 +13,16 @@ The expected file is `%USERPROFILE%\Godot\Godot_v4.5.1-stable_mono_win64\Godot_v
 ```powershell
 .\play.ps1 -Godot "C:\path\to\Godot_v4.5.1-stable_mono_win64.exe"
 ```
+
+## Watch the movement
+
+Double-click **Show-Motion.cmd** for a looping studio view of all seven characters. Press **Esc** to close it. The reel opens with Grim Knight at 72% speed, then shows the rest of the roster at 90%. Combat particles and hit-stop are disabled in this view. Use **Play.cmd** for the normal game.
+
+Grim Knight steps into a jab, drives through a rear cross and turns into a lead hook. Watch his front foot and the hand returning to guard between hits. His five new combat moves are a body shot, roundhouse, Superman punch, spinning backfist and flying knee. To fight him, go right past the first barricade.
+
+The Assassin now opens with a forehand, follows with a backhand and finishes with a descending cut. Tap again during the latter part of the current swing to queue the next one. Right click performs the heavy cleave. After a successful parry, move close and left click to riposte.
+
+Varkhen now shifts backward, raises the sword, steps through the strike, then stays low while recovering. His slam hits at 0.95 seconds in a 1.85-second clip. Aura advances the animation faster, including its hit event.
 
 ## Cross the plains
 
@@ -52,22 +62,16 @@ The revolver accepts lead, fireball and lightning only. Fireball is the incendia
 
 ## Assets and implementation
 
-The original assets remain byte-for-byte intact in this package. See [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the exact clips and sockets. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The summoned spear is generated at SpearSocket_R. Impacts without supplied timestamps use clip-specific gameplay timing. Tune costs and damage in balance.cfg.
+The seven character GLBs have been reanimated. The other bundled models and textures are unchanged. See [MOTION.md](assets/MOTION.md) for the revised clip list and [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the original rig specification. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The summoned spear is generated at SpearSocket_R. Impacts without supplied timestamps use clip-specific gameplay timing. Tune costs and damage in balance.cfg.
 
-The GitHub checkout includes the Scourger as a lossless ZIP. The first build automatically extracts the original GLB into `assets/models`. No separate download is needed.
-
-The game reads local files. For a source-only checkout without assets, use one of these PowerShell options to install missing files from the original full-roster ZIP. The launcher verifies the archive SHA-256 before extraction.
-
-```powershell
-.\play.ps1 -Archives "$HOME\Downloads\magikill_full_roster_bundle.zip"
-.\play.ps1 -DriveFolder "PASTE_THE_SHARED_FOLDER_URL_HERE"
-```
+The downloadable edition includes all seven character GLBs under `assets/models`. In a Git checkout, keep both Scourger archive parts together. The first build joins and extracts them automatically. Use the files in this release together. Substituting the earlier characters removes the added animation tracks. The optional Python tools rebuild the edited character files from the original seven GLBs and the motion capture files listed in the animation inventory. They are unnecessary for play.
 
 ## Verification
 
 Run in the project directory. The PowerShell launcher accepts the same optional -Godot path for inspection and tests.
 
 ```powershell
+.\play.ps1 -Motion
 .\play.ps1 -Inspect
 .\play.ps1 -Check
 ```

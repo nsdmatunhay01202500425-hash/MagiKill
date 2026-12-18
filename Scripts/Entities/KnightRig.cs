@@ -5,6 +5,7 @@ public sealed class KnightRig
     public readonly CharacterModel Model;
     public readonly OmniLight3D Halo;
     public readonly Role Kind;
+    public readonly BodyMotion MotionRig;
     public readonly Node3D Gun = null!, Sword = null!, Drum = null!, Hammer = null!, Spear = null!;
     private readonly Node3D muzzle = null!, edge = null!, tip = null!, blade = null!;
     private readonly StandardMaterial3D gold = Glow("ffaf39", 3);
@@ -20,7 +21,7 @@ public sealed class KnightRig
     public KnightRig(Node3D actor, Role role)
     {
         Kind = role; Root = Pivot(actor, default);
-        Model = new(Root, role);
+        Model = new(Root, role); MotionRig = new(Model, role);
         Halo = Add(Root, new OmniLight3D { LightColor = new("ffad38"), OmniRange = 2.6f, LightEnergy = 0, Position = Y(1.38f) });
         if (role == Role.Assassin)
         {
@@ -66,30 +67,46 @@ public sealed class KnightRig
         }
     }
     public void Hero(float dt, float speed, float phase, float length, bool guard, bool gun, float pitch, float recoil,
-        bool rolling, bool reverse, float shot, float angle)
+        bool rolling, bool reverse, float shot, float angle, Vector3 travel = default, string attack = "SwordSlash",
+        bool loading = false, string? reaction = null, float rollRate = 1)
     {
         Gun.Visible = gun; Sword.Visible = !gun;
-        var clip = rolling ? "DodgeRoll" : guard ? "Parry" : phase >= 0 ? "SwordSlash" :
-            gun && shot > 0 ? "ShootRecoil" : gun && speed < .25f ? "AimRevolver" : speed > .25f ? "Run" : "Idle";
-        float rate = clip switch
+        string? clip = reaction ?? (rolling ? "DodgeRoll" : guard ? "Parry" : phase >= 0 ? attack : gun && shot > 0 ? "ShootRecoil" : gun && loading ? "Reload" : null);
+        if (clip == null) MotionRig.Travel(Root, travel, dt, gun);
+        else
         {
-            "SwordSlash" => .65f / length,
-            "DodgeRoll" => .65f / .62f,
-            "Run" => Clamp(speed / 4.6f, .62f, 1.5f),
-            _ => 1
-        };
-        Model.Play(clip, dt, rate, phase == 0 && dt > 0);
-        // Keep the barrel aligned to the crosshair despite the wrist's bind rotation.
+            float rate = phase >= 0 && clip == attack ? Model.Length(clip) / length :
+                clip == "DodgeRoll" ? .65f / .62f * rollRate : clip == "Parry" ? .45f / .64f : 1;
+            Model.Play(clip, dt, rate, phase == 0 && dt > 0);
+            MotionRig.Finish(dt);
+        }
         if (gun)
         {
-            Gun.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(V(pitch + recoil * .37f, 0, 0));
+            float open = clip == "Reload" ? Sin(Pi * Clamp((float)Model.Player.CurrentAnimationPosition / 1.48f, 0, 1)) : 0;
+            Gun.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(V(pitch + recoil * .37f + .45f * open, .7f * open, -.85f * open));
             Drum.Rotation = V(0, 0, angle);
             Hammer.Rotation = V(-.68f * SmoothStep(.21f, .34f, shot), 0, 0);
         }
-        else if (!rolling)
+        else
         {
-            float yaw = (reverse ? -1 : 1) * Lerp(-1.53f, 1.53f, SmoothStep(.18f, .76f, phase));
-            var rot = guard ? V(-.75f, 0, 1.09f) : phase >= 0 ? V(-1.57f + .61f * Cos(phase * Pi), yaw, 0) : V(-2.08f, -.25f, -.24f);
+            float t = Clamp(phase, 0, 1);
+            float yaw = (reverse ? -1 : 1) * Lerp(-1.55f, 1.55f, SmoothStep(.27f, .665f, t));
+            Vector3 rest = V(-2.08f, -.25f, -.24f);
+            var rot = guard ? V(-.75f, 0, 1.09f) : rest;
+            if (rolling) rot = V(-1.61f, .08f, -.24f);
+            if (phase >= 0)
+            {
+                var slash = attack switch
+                {
+                    "Riposte" => V(-1.55f, .05f, 0),
+                    "HeavyCleave" => V(-.14f - 2.2f * SmoothStep(.28f, .57f, t), yaw * .22f, -.15f),
+                    "ComboFinish" => V(-.39f - 2.04f * SmoothStep(.25f, .63f, t), yaw * .67f, .06f),
+                    "Backhand" => V(-1.92f + .86f * SmoothStep(.24f, .65f, t), yaw, -.09f),
+                    _ => V(-1.11f - .84f * SmoothStep(.24f, .65f, t), yaw, 0)
+                };
+                rot = rest.Lerp(slash, SmoothStep(0, .2f, t) * (1 - SmoothStep(.72f, 1, t)));
+            }
+            if (clip == "Death") rot = V(-1.57f, -1.1f, 0);
             Sword.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(rot);
         }
     }

@@ -50,7 +50,7 @@ public sealed class SmokeTest(GameRoot g)
         yield return 0;
         var v = g.Enemies[0]; var m = g.Enemies[1]; var d = g.Enemies[2]; var b = g.Enemies[3]; var r = g.Enemies[4]; var s = g.Enemies[5];
         var cast = new[] { P.Rig, v.Rig, m.Rig, d.Rig, r.Rig, s.Rig, b.Rig };
-        int[] counts = [7, 8, 10, 7, 6, 7, 9]; int[] bones = [22, 22, 22, 17, 89, 80, 160];
+        int[] counts = [28, 23, 31, 23, 22, 23, 25]; int[] bones = [22, 22, 22, 17, 89, 80, 160];
         string[] sockets = ["WeaponSocket_R WeaponSocket_L AuraAnchor","BladeBase BladeTip AuraAnchor",
             "FistAnchor_L FistAnchor_R SpearSocket_R SpatialRiftAnchor HandSignAnchor",
             "CastAnchor_L CastAnchor_R BloodOrbAnchor SummonAnchor","WeaponSocket_R MuzzleAnchor BayonetTip",
@@ -142,7 +142,8 @@ public sealed class SmokeTest(GameRoot g)
         yield return 0;
         foreach (var (e, move, count) in new (EnemyKnight, string, int)[]{
             (v,"Attack1_HeavySlash",1),(v,"Attack2_DoubleSweep",2),(v,"Attack3_OverheadSlam",1),(v,"Attack4_ThrustLunge",1),
-            (m,"MartialCombo",2),(m,"SpinKickCombo",2),(m,"TeleportPunch",1),(m,"EnhancedMagicPunch",1),
+            (m,"MartialCombo",3),(m,"LiverStrike",1),(m,"Roundhouse",1),(m,"SupermanPunch",1),
+            (m,"SpinningBackfist",1),(m,"FlyingKnee",1),(m,"SpinKickCombo",2),(m,"TeleportPunch",1),(m,"EnhancedMagicPunch",1),
             (s,"Attack1_SlashCombo",2),(s,"Attack2_LungingCleave",1),(s,"Slash",1),
             (r,"BayonetStab",1),(b,"Plunge Attack",1),(b,"Rear Attack",1),(b,"Attack3_WhirlwindCleave",2)})
         {
@@ -184,12 +185,12 @@ public sealed class SmokeTest(GameRoot g)
         // range and keep the target alive through a complete move rotation.
         foreach (var (enemy, expected) in new (EnemyKnight, string)[]{
             (v,"Attack1_HeavySlash Attack2_DoubleSweep Attack3_OverheadSlam Attack4_ThrustLunge"),
-            (m,"HandSignCast TeleportPunch MartialCombo SpinKickCombo EnhancedMagicPunch SummonSpearFromSpace SpearThrustCombo"),
+            (m,"HandSignCast TeleportPunch MartialCombo LiverStrike SpinningBackfist Roundhouse SupermanPunch FlyingKnee SpinKickCombo EnhancedMagicPunch SummonSpearFromSpace SpearThrustCombo"),
             (s,"Attack1_SlashCombo Attack2_LungingCleave Slash"),
             (b,"Plunge_Attack Rear_Attack Attack3_WhirlwindCleave")})
         {
             Stage(enemy, 1.9f); var missing = expected.Split(' ').ToHashSet();
-            for (int k = 0; k < 1400 && missing.Count > 0; k++)
+            for (int k = 0; k < 1870 && missing.Count > 0; k++)
             {
                 P.Hp = 100; Actor(enemy, 1); missing.Remove(enemy.Action.Replace(' ', '_'));
                 if (k % 60 == 0) yield return 0;
@@ -237,8 +238,143 @@ public sealed class SmokeTest(GameRoot g)
         PlayerFrames(80); yield return 0; Actor(m, 8);
         Check(Fx.MageShots == castBefore, "expired sign cannot relaunch on delayed tick");
         Park(m);
+        // Drive the actual input buffer. No clip is selected by the test.
+        P.Position = PlainsGenerator.Land(-5, 32) + Y(.04f);
+        PlayerFrames(80);
+        P.Stamina = 100;
+        Click(); PlayerFrames(21);
+        Check(P.Rig.Model.Clip == "SwordSlash", "opening strike");
+        Click(); PlayerFrames(20);
+        Check(P.Rig.Model.Clip == "Backhand", "queued backhand");
+        PlayerFrames(17); Click(); PlayerFrames(18);
+        Check(P.Rig.Model.Clip == "ComboFinish", "queued finishing cut");
+        PlayerFrames(42); P.Stamina = 100;
+        P.Read(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true });
+        PlayerFrames(9); Check(P.Rig.Model.Clip == "HeavyCleave", "independent heavy animation");
+        PlayerFrames(60);
+        foreach (var rig in cast)
+        {
+            var bank = rig.MotionRig;
+            void Move(Vector3 local) => bank.Travel(rig.Root, rig.Root.GlobalBasis * local, Dt);
+            Move(Vector3.Left * 2); bool left = rig.Model.Clip == "StrafeLeft";
+            Move(Vector3.Right * 2); bool right = rig.Model.Clip == "StrafeRight";
+            Move(Vector3.Back * 2); bool back = rig.Model.Clip == "Retreat";
+            Move(V(-1, 0, -1)); bool diag = rig.Model.Clip == "ForwardLeft";
+            Move(V(1, 0, 1)); diag &= rig.Model.Clip == "BackRight";
+            Check(diag, rig.Kind + " diagonal selection");
+            Move(default); Check(left && right && back && rig.Model.Clip == "Brake", rig.Kind + " left, right, reverse and stop selection");
+        }
+        foreach (var rig in cast)
+        {
+            var saved = rig.Root.Transform;
+            var bank = rig.MotionRig;
+            bank.FlatStage = true;
+            rig.Root.RotateY(.08f);
+            bank.Travel(rig.Root, default, Dt);
+            Check(rig.Model.Clip == "TurnLeft", rig.Kind + " planted turn");
+            if (rig.Kind is not (Role.Demon or Role.Scourger))
+            {
+                var sk = rig.Model.Bones;
+                foreach (var (direction, label) in new[] { (Vector3.Forward, "forward"), (Vector3.Left, "strafe"),
+                    (Vector3.Back, "retreat"), (V(1, 0, -1).Normalized(), "diagonal") })
+                {
+                    var vel = rig.Root.GlobalBasis * direction * (rig.Kind == Role.Assassin ? 4.7f : 2.05f);
+                    float drift = 0, lift = 0;
+                    bool[] held = [false, false];
+                    int samples = 0;
+                    Vector3[] reference = new Vector3[2];
+                    int[] feet = rig.Kind switch
+                    {
+                        Role.Marksman => [sk.FindBone("foot.R_11"), sk.FindBone("foot.L_3")],
+                        Role.Soldier => [sk.FindBone("Foot.R_89"), sk.FindBone("Foot.L_92")],
+                        _ => [sk.FindBone("Foot_R"), sk.FindBone("Foot_L")]
+                    };
+                    for (int n = 0; n < 150; n++)
+                    {
+                        rig.Root.GlobalPosition += vel * Dt;
+                        bank.Travel(rig.Root, vel, Dt);
+                        if (n < 35) continue;
+                        for (int side = 0; side < 2; side++)
+                        {
+                            var foot = sk.ToGlobal(sk.GetBoneGlobalPose(feet[side]).Origin);
+                            if (bank.InStance(side))
+                            {
+                                if (held[side]) { drift = Max(drift, Flat(foot - reference[side]).Length()); samples++; }
+                                else reference[side] = foot;
+                            }
+                            else lift = Max(lift, foot.Y - rig.Root.GlobalPosition.Y);
+                            held[side] = bank.InStance(side);
+                        }
+                    }
+                    Check(samples > 24 && drift < .016f && lift > .19f, $"{rig.Kind} {label} support drift {drift*100:F2} cm, ankle apex {lift:F2} m, {samples} samples");
+                }
+            }
+            rig.Root.Transform = saved; bank.FlatStage = false;
+            rig.Model.Play("Idle", .2f); bank.Finish(Dt);
+        }
+        // Measure the fist anchors in actor space, independently of forward body travel.
+        {
+            var rig = m.Rig;
+            rig.Model.Play("MartialCombo", 0, 1, true);
+            float[] reach = new float[5];
+            int[] ticks = [14, 22, 31, 40, 50];
+            for (int n = 1; n <= 60; n++)
+            {
+                rig.Model.Play("MartialCombo", Dt); rig.MotionRig.Finish(Dt);
+                int key = Array.IndexOf(ticks, n);
+                if (key >= 0) reach[key] = -rig.Root.ToLocal(key is 2 or 3 ? rig.RightFist : rig.LeftFist).Z;
+            }
+            Check(reach[0] - reach[1] > .19f && reach[2] - reach[3] > .19f && reach[4] > .42f,
+                "Grim Knight jab, return, cross, return, hook in metres " + string.Join(", ", reach.Select(x => x.ToString("F2"))));
+        }
+        // The same contact key must trigger once in normal and Aura playback.
+        foreach (bool boosted in new[]{false,true})
+        {
+            Stage(v,2);
+            if(boosted) { v.Begin("AuraCharge"); Actor(v,45); }
+            else { v.Stagger(8.3f); Actor(v,490); }
+            Check(v.Infused==boosted, $"slam playback speed selected, boosted={boosted}");
+            var slash = v.Strikes;
+            v.Begin("Attack3_OverheadSlam");
+            bool beforeContact=true;
+            float impact=-1;
+            for(int frame=0;frame<115 && v.Action=="Attack3_OverheadSlam";frame++)
+            {
+                Actor(v,1);
+                double at=v.Rig.Model.Player.CurrentAnimationPosition;
+                if(v.Elapsed<.95f)beforeContact &= v.Strikes==slash && v.Rig.Tip.IsFinite();
+                if(v.Strikes>slash && impact<0)impact=(float)at;
+            }
+            Check(beforeContact, $"no early damage, boosted={boosted}");
+            Check(v.Strikes==slash+1 && impact>=.949f && impact<.973f, $"single slam hit at clip time {impact:F4}, boosted={boosted}");
+            Park(v);
+        }
+        foreach (var (dir, name) in new (Vector3, string)[]{(Vector3.Back,"HitFront"),(Vector3.Forward,"HitBack"),
+            (Vector3.Right,"HitLeft"),(Vector3.Left,"HitRight")})
+        {
+            P.Hp = 100; P.ArcaneDamage(1, P.GlobalBasis * dir); PlayerFrames(2);
+            Check(P.Rig.Model.Clip == name, "player " + name); PlayerFrames(23);
+        }
+        foreach (var name in new[] { "DodgeRoll", "Attack4_ThrustLunge", "Plunge Attack", "ComboFinish", "SupermanPunch", "FlyingKnee", "MartialCombo" })
+        {
+            float AtRate(int hz)
+            {
+                float distance = 0;
+                for (int n = 0; n < 3 * hz; n++)
+                {
+                    float stop = name == "DodgeRoll" ? .62f : 3;
+                    distance += Motion.Speed(name, Min(stop, (float)n / hz), Min(stop, (float)(n + 1) / hz), 1f / hz) / hz;
+                }
+                return distance;
+            }
+            Check(Abs(AtRate(30) - AtRate(120)) < .001f, name + " same displacement at 30 and 120 Hz");
+        }
         Check(Fx.LiveParticles <= 1500, "particle budget");
         foreach (var e in g.Enemies) e.Hurt(new(500, DamageType.Physical, e.Chest, Vector3.Left));
         Check(g.Enemies.All(e => !e.Alive), "entire roster defeated");
+        foreach (var e in g.Enemies) Actor(e, 24);
+        Check(g.Enemies.All(e => e.Rig.Model.Clip == "Death" && e.Rig.Root.Rotation.IsZeroApprox()), "joint-driven enemy deaths");
+        P.Hp = 1; P.ArcaneDamage(2); P.Fall(.24f);
+        Check(P.Rig.Model.Clip == "Death", "joint-driven player death");
     }
 }

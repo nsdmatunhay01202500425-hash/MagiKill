@@ -49,7 +49,7 @@ public sealed class CharacterModel
         foreach (var n in Body.FindChildren("*", "Node3D", true, false).OfType<Node3D>())
             Sockets[n.Name.ToString()] = n;
         foreach (var name in Player.GetAnimationList())
-            Player.GetAnimation(name).LoopMode = name is "Idle" or "Run" or "Walk" or "AimRevolver" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+            Player.GetAnimation(name).LoopMode = name is "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
         // Object_83's vertices are offset from the rifle node's origin. Use the
         // actual barrel and bayonet endpoints in that node's local coordinates.
         if (role == Role.Marksman)
@@ -60,15 +60,22 @@ public sealed class CharacterModel
         Play("Idle", 0);
         GD.Print($"MODEL {role} | {Bones.GetBoneCount()} bones | {Player.GetAnimationList().Length} clips");
     }
-    public void Play(string name, float dt, float speed = 1, bool restart = false)
+    public void Play(string name, float dt, float speed = 1, bool restart = false, float startPhase = 0)
     {
         if (Clip != name || restart)
         {
             if (restart && Clip == name) Player.Stop();
-            Player.Play(name, Clip.Length == 0 ? 0 : .075);
+            double blend = Clip.Length == 0 ? 0 : name.StartsWith("Hit") || name == "ShootRecoil" ? .035 :
+                name is "Idle" or "Run" or "Walk" or "Brake" ? .129 : .065;
+            Player.Play(name, blend);
+            if (startPhase > 0) Player.Seek(startPhase * Length(name));
             Clip = name;
         }
         Player.Advance(dt * speed);
+        Sync();
+    }
+    public void Sync()
+    {
         // Physics events run before the renderer updates attachment nodes.
         foreach (var anchor in attachments)
             anchor.Transform = Bones.GetBoneGlobalPose(anchor.BoneIdx);

@@ -71,7 +71,7 @@ public sealed partial class VfxManager
         string color = magic ? "ff2a3c" : "ffc166";
         Line(p, result.Point, color, magic ? .019f : .008f, .1f); Flash(p, color, 2, .12f);
         Sparks(result.Point, color, 6); g.Sound.Play(Cue.Shot, .52f);
-        if (result.Body == g.Player) g.Player.ArcaneDamage(magic ? 14 : 8);
+        if (result.Body == g.Player) g.Player.ArcaneDamage(magic ? 14 : 8, dir);
     }
     private void BloodTick(float dt)
     {
@@ -83,7 +83,7 @@ public sealed partial class VfxManager
             particles.Emit(p, Jitter() * .58f, "a80f1e", .21f, .4f, -.3f, 1, 2, true, .8f);
             particles.Emit(p, Jitter(), "ff2a3c", .032f, .31f, 2, 2, 2, stretch: .45f);
             if (hit.Body == null && time > dt) { missiles[i] = (node, v, damage, time - dt); continue; }
-            if (hit.Body == g.Player) g.Player.ArcaneDamage(damage);
+            if (hit.Body == g.Player) g.Player.ArcaneDamage(damage, v);
             Sparks(hit.Point, "ff2a3c"); node.QueueFree(); missiles.RemoveAt(i);
         }
     }

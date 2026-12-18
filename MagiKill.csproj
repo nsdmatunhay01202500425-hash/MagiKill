@@ -5,8 +5,27 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <!-- The Git checkout carries two parts. The downloadable edition ships the GLB directly. -->
+  <PropertyGroup>
+    <ScourgerArchive>assets/models/scourger_beast_rigged.zip</ScourgerArchive>
+  </PropertyGroup>
   <Target Name="UnpackScourger" BeforeTargets="BeforeBuild"
-          Condition="Exists('assets/models/scourger_beast_rigged.zip') and !Exists('assets/models/scourger_beast_rigged.glb')">
-    <Unzip SourceFiles="assets/models/scourger_beast_rigged.zip" DestinationFolder="assets/models" />
+          Condition="Exists('$(ScourgerArchive).001') Or Exists('$(ScourgerArchive).002')"
+          Inputs="$(ScourgerArchive).001;$(ScourgerArchive).002;$(MSBuildProjectFullPath)"
+          Outputs="assets/models/scourger_beast_rigged.glb;$(IntermediateOutputPath)scourger.stamp">
+    <Error Condition="!Exists('$(ScourgerArchive).001') Or !Exists('$(ScourgerArchive).002')"
+           Text="Both parts of the Scourger model archive are required." />
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <PropertyGroup>
+      <ScourgerArchive Condition="'$(OS)' == 'Windows_NT'">$(ScourgerArchive.Replace('/', '\'))</ScourgerArchive>
+      <JoinedArchive>$(IntermediateOutputPath)scourger.zip</JoinedArchive>
+    </PropertyGroup>
+    <Exec Condition="'$(OS)' == 'Windows_NT'"
+          Command='copy /Y /B "$(ScourgerArchive).001"+"$(ScourgerArchive).002" "$(JoinedArchive)"' />
+    <Exec Condition="'$(OS)' != 'Windows_NT'"
+          Command='cat "$(ScourgerArchive).001" "$(ScourgerArchive).002" &gt; "$(JoinedArchive)"' />
+    <Unzip SourceFiles="$(JoinedArchive)" DestinationFolder="assets/models" SkipUnchangedFiles="false" />
+    <Touch Files="assets/models/scourger_beast_rigged.glb;$(IntermediateOutputPath)scourger.stamp" AlwaysCreate="true" />
+    <Delete Files="$(JoinedArchive)" />
   </Target>
 </Project>

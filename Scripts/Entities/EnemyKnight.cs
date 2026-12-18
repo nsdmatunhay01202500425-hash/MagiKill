@@ -39,7 +39,8 @@ public partial class EnemyKnight : CharacterBody3D
     private Vector3 ToHero => Flat(Hero.Position - Position);
     private bool Clear => DamageSystem.Ray(this, Chest, Hero.Chest, 2).Body == null;
     private static readonly string[] sword = ["Attack1_HeavySlash", "Attack2_DoubleSweep", "Attack3_OverheadSlam", "Attack4_ThrustLunge"];
-    private static readonly string[] martial = ["HandSignCast", "TeleportPunch", "MartialCombo", "SpinKickCombo", "EnhancedMagicPunch", "SummonSpearFromSpace"];
+    private static readonly string[] martial = ["HandSignCast", "TeleportPunch", "MartialCombo", "LiverStrike", "Roundhouse", "SupermanPunch",
+        "SpinKickCombo", "EnhancedMagicPunch", "SpinningBackfist", "FlyingKnee", "SummonSpearFromSpace"];
     private static readonly string[] undead = ["Attack1_SlashCombo", "Attack2_LungingCleave", "Slash"];
     private static readonly string[] beast = ["Plunge Attack", "Rear Attack", "Attack3_WhirlwindCleave"];
     public void Spawn(GameRoot g, Vector3 at, Role role)
@@ -81,12 +82,19 @@ public partial class EnemyKnight : CharacterBody3D
         {
             EndEffects(); Action = ""; Mode = State.Dead; CollisionLayer = CollisionMask = 0;
             Rig.Halo.LightEnergy = 0; game.Fx.Mist(Chest, true);
-            death = 0; return;
+            death = rise = flinch = 0; gait = default; Rig.Model.Play("Death", 0, 1, true); return;
         }
         if (hit.Type == DamageType.Lightning) Stagger(1.15f);
         else if (hit.Damage >= 58) Stagger(.54f);
+        else if (Action == "" && rise <= 0)
+        {
+            recoilClip = Motion.Reaction(this, hit.Direction);
+            flinch = .255f; Rig.Model.Play(recoilClip, 0, 1, true);
+        }
     }
-    private float death;
+    private float death, flinch, rise;
+    private string recoilClip = "HitFront";
+    private Vector3 gait;
     private void Raise()
     {
         // Each minion owns exactly one slot. Revive an existing dead body only.
@@ -104,7 +112,7 @@ public partial class EnemyKnight : CharacterBody3D
             dead.Position = p; dead.Velocity = default; dead.Hp = dead.MaxHp; dead.Show();
             dead.Rig.Root.Transform = Transform3D.Identity; dead.CollisionLayer = 4; dead.CollisionMask = 23;
             dead.alerted = true; dead.Mode = State.Recover; dead.recovery = .6f; dead.retreat = 0;
-            dead.Rig.Model.Play("Idle", 0, 1, true); Raises++;
+            dead.rise = 1.1f; dead.Rig.Model.Play("Rise", 0, 1, true); Raises++;
             game.Fx.NecroRise(from, p); break;
         }
     }
@@ -150,7 +158,7 @@ public partial class EnemyKnight : CharacterBody3D
     internal void Begin(string clip)
     {
         if (clip != "SpearThrustCombo") EndEffects();
-        Action = clip; Elapsed = 0; recovery = 0;
+        Action = clip; Elapsed = 0; recovery = flinch = rise = 0; gait = default;
         Mode = clip switch
         {
             "Stagger" => State.Staggered,
@@ -186,7 +194,12 @@ public partial class EnemyKnight : CharacterBody3D
             if (d < 9) return -dir * 2.3f;
             if (d <= 23 && clear) { if (recovery <= 0) Begin("AimFire"); return default; }
         }
-        if (recovery > 0) return default;
+        if (recovery > 0)
+        {
+            if (d < 1.3f) return -dir * 1.27f;
+            if (d < 4 && recovery > .20f) return dir.Cross(Vector3.Up) * (pattern % 2 == 0 ? 1.45f : -1.45f);
+            return default;
+        }
         if ((Kind is Role.Varkhen or Role.Scourger) && boostWait <= 0 && clear && d < 13)
         {
             Begin(Kind == Role.Varkhen ? "AuraCharge" : "GreenAuraSurge"); boostWait = 13; return default;
@@ -197,6 +210,10 @@ public partial class EnemyKnight : CharacterBody3D
         {
             "HandSignCast" => 16,
             "TeleportPunch" => 10,
+            "SupermanPunch" => 3.62f,
+            "FlyingKnee" => 2.93f,
+            "LiverStrike" => 1.85f,
+            "SpinningBackfist" or "Roundhouse" => 2.23f,
             "Plunge Attack" => 6.8f,
             "Attack4_ThrustLunge" or "Attack2_LungingCleave" => 4.8f,
             "SummonSpearFromSpace" => 5,
@@ -205,6 +222,8 @@ public partial class EnemyKnight : CharacterBody3D
             _ => 2.62f
         };
         if (Kind != Role.Marksman && d <= range && clear) { pattern++; Begin(move); return default; }
+        if (Kind == Role.Revenant && clear && d < 4.65f)
+            return dir * 2.04f + dir.Cross(Vector3.Up) * (pattern % 2 == 0 ? .64f : -.64f);
         if (!clear) dir = dir.Rotated(Vector3.Up, 1.14f);
         return dir * (Kind switch { Role.Scourger => Infused ? 7.4f : 3.7f, Role.Varkhen => Infused ? 3.28f : 2.37f, Role.Revenant => 3.8f, _ => 2.33f });
     }
@@ -227,11 +246,13 @@ public partial class EnemyKnight : CharacterBody3D
         };
         Elapsed += dt * rate;
         bool At(float t) => before < t && Elapsed >= t;
-        bool During(float lo, float hi) => Elapsed >= lo && Elapsed < hi;
         if (move is "AimFire" or "CastBloodArrows" or "CastRedOrb" or "HandSignCast" || (Elapsed < .17f && move != "Stagger"))
             Rotation = Y(Heading(ToHero));
         Rig.Model.Play(move, dt, rate);
-        float speed = 0;
+        Rig.MotionRig.Finish(dt);
+        float speed = Motion.Speed(move, before, Elapsed, dt);
+        if (move is "SupermanPunch" or "FlyingKnee") speed = Min(speed, Max(0, (ToHero.Length() - .94f) / dt));
+        Vector3 Joint(string name) => Rig.Model.Bones.ToGlobal(Rig.Model.Bones.GetBoneGlobalPose(Rig.Model.Bones.FindBone(name)).Origin);
         switch (move)
         {
             case "AuraCharge":
@@ -243,7 +264,7 @@ public partial class EnemyKnight : CharacterBody3D
             case "Attack2_DoubleSweep":
                 if (At(.43f) || At(.93f)) Hit(3.15f, 14, Rig.Tip); break;
             case "Attack3_OverheadSlam":
-                if (At(.8f))
+                if (At(.95f))
                 {
                     game.Fx.Burst(Position + Y(.18f), "ffae34", 8);
                     Hit(4, 27, Rig.Tip, true, false);
@@ -252,15 +273,21 @@ public partial class EnemyKnight : CharacterBody3D
                 }
                 break;
             case "Attack4_ThrustLunge":
-                if (During(.38f, .66f)) speed = 11;
                 if (At(.65f)) Hit(3.2f, 26, Rig.Tip); break;
             case "MartialCombo":
-                if (At(.17f) || At(.51f)) Hit(2.3f, 9, Elapsed < .3f ? Rig.LeftFist : Rig.RightFist); break;
+                if (At(.24f)) Hit(2.16f, 6, Rig.LeftFist);
+                if (At(.51f)) Hit(2.25f, 8, Rig.RightFist);
+                if (At(.84f)) Hit(2.14f, 10, Rig.LeftFist);
+                break;
+            case "LiverStrike": if (At(.42f)) Hit(1.95f, 14, Rig.LeftFist); break;
+            case "SpinningBackfist": if (At(.64f)) Hit(2.35f, 16, Rig.RightFist); break;
+            case "SupermanPunch": if (At(.63f)) Hit(2.17f, 19, Rig.RightFist); break;
+            case "FlyingKnee": if (At(.50f)) Hit(1.92f, 17, Joint("Shin_R")); break;
+            case "Roundhouse": if (At(.56f)) Hit(2.45f, 16, Joint("Foot_R")); break;
             case "SpinKickCombo":
                 if (At(.26f) || At(.59f)) Hit(2.68f, 13, Position + Front + Y(1), true); break;
             case "TeleportPunch":
                 if (At(.22f)) WarpAway(false);
-                if (During(.39f, .54f)) speed = 4;
                 if (At(.54f)) Hit(2.52f, 17, Rig.RightFist); break;
             case "EnhancedMagicPunch":
                 if (charge != null) charge.Scale = Vector3.One * Lerp(.04f, .32f, SmoothStep(0, .46f, Elapsed));
@@ -272,7 +299,6 @@ public partial class EnemyKnight : CharacterBody3D
                 if (At(.85f)) { Rig.Spear.Visible = true; game.Fx.Sparks(Rig.At("SpearSocket_R"), "86ffff"); }
                 break;
             case "SpearThrustCombo":
-                if (During(.15f, .36f)) speed = 6.4f;
                 if (At(.36f) || At(.78f)) Hit(3.8f, 18, Rig.At("SpearSocket_R") + Front * 1.84f); break;
             case "HandSignCast":
                 if (At(.28f)) sign = game.Fx.Sign(Rig.At("HandSignAnchor"), Front);
@@ -295,15 +321,12 @@ public partial class EnemyKnight : CharacterBody3D
             case "AimFire":
                 if (At(.54f)) game.Fx.Rifle(Rig.At("MuzzleAnchor"), Hero.Chest, ++Shots % 3 == 0); break;
             case "BayonetStab":
-                if (During(.18f, .43f)) speed = 5;
                 if (At(.44f)) Hit(3.22f, 14, Rig.At("BayonetTip")); break;
             case "Attack1_SlashCombo": if (At(.46f) || At(.94f)) Hit(2.74f, 10, Rig.RightFist); break;
             case "Attack2_LungingCleave":
-                if (During(.29f, .58f)) speed = 8;
                 if (At(.58f)) Hit(2.74f, 17, Rig.RightFist); break;
             case "Slash": if (At(.78f)) Hit(2.55f, 11, Rig.RightFist); break;
             case "Plunge Attack":
-                if (During(1.13f, 2.05f)) speed = 5.4f;
                 if (At(2.06f)) { game.Fx.Burst(Position, "19ff6e", 6); Hit(3, 22, Rig.At("ClawAnchor_R"), true); }
                 break;
             case "Rear Attack": if (At(1.35f)) Hit(3.64f, 20, Rig.At("TailTipAnchor"), true); break;
@@ -323,15 +346,17 @@ public partial class EnemyKnight : CharacterBody3D
                 recovery = move switch { "CastBloodArrows" or "CastRedOrb" => 1.81f, "ShootRecoil" => 1.37f, "RapidBlinkDodge" => .06f, _ => Infused ? .28f : .53f };
             }
         }
-        return Front * speed * rate;
+        return Front * speed;
     }
     public void Tick(float dt)
     {
         if (!Alive)
         {
-            death += dt; Rig.Root.Rotation = V(1.5f * SmoothStep(0, .55f, death), 0, 0);
-            Rig.Root.Position = Y(-1.4f * SmoothStep(.55f, 2.4f, death)); if (death > 2.4f) Hide(); return;
+            death += dt; Rig.Model.Play("Death", dt);
+            if (death > Rig.Model.Length("Death") + .85f) Hide(); return;
         }
+        if (rise > 0) { rise -= dt; Rig.Model.Play("Rise", dt); return; }
+        if (flinch > 0) { flinch -= dt; Rig.Model.Play(recoilClip, dt); Rig.MotionRig.Finish(dt); return; }
         float d = ToHero.Length(); var dir = ToHero.Normalized();
         recovery -= dt; guardWait -= dt; retreat -= dt; escapeWait -= dt; boostWait -= dt; blinkWait -= dt; aura -= dt;
         if (Kind == Role.Demon && (summonClock += dt) >= 14.9999f)
@@ -348,10 +373,12 @@ public partial class EnemyKnight : CharacterBody3D
         {
             Mode = State.Chase; Rotation = Y(LerpAngle(Rotation.Y, Heading(dir), 1 - Exp(-dt * 9)));
             motion = Decide(d, dir);
-            if (Action == "") Rig.Model.Play(motion.IsZeroApprox() ? "Idle" : Kind is Role.Revenant or Role.Demon ? "Run" : "Walk", dt, Infused ? 1.7f : 1);
+            if (Action == "") { gait = gait.MoveToward(motion, dt * (Kind == Role.Scourger ? 52 : 24)); motion = gait; }
         }
-        if (Action != "") motion = Advance(dt);
+        bool travelFrame = Action == "";
+        if (!travelFrame) motion = Advance(dt);
         Velocity = motion + Y(IsOnFloor() ? -.45f : Velocity.Y - 22 * dt); MoveAndSlide();
+        if (travelFrame) Rig.MotionRig.Travel(Rig.Root, GetRealVelocity(), dt);
         if (Kind == Role.Varkhen)
         {
             Rig.Infuse(Infused, Infused, dt); if (Infused) game.Fx.Aura(Rig, Chest, dt);
