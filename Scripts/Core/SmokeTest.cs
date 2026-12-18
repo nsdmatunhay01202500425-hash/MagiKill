@@ -3,6 +3,7 @@ public sealed class SmokeTest(GameRoot game)
 {
     private PlayerController P => game.Player;
     private int frame, checks;
+    private ulong drainUntil;
     private DestructibleStructure fire = null!, neighbor = null!;
     private Vector3 start;
     private void Check(bool result, string label)
@@ -19,6 +20,17 @@ public sealed class SmokeTest(GameRoot game)
     }
     private void Run()
     {
+        // Fixed FPS advances simulation faster than the audio driver. Give the
+        // mixer real frames to retire the stopped playback before quitting.
+        if (drainUntil != 0)
+        {
+            if (Time.GetTicksMsec() >= drainUntil)
+            {
+                GD.Print($"SMOKE PASS: {checks} checks");
+                game.GetTree().Quit();
+            }
+            return;
+        }
         var knight = game.Enemies[0];
         var tree = game.Props.OfType<DestructibleTree>().First();
         var gun = P.Cylinder;
@@ -100,9 +112,9 @@ public sealed class SmokeTest(GameRoot game)
                 foreach (var e in game.Enemies) e.Hurt(new(200, DamageType.Physical, e.Chest, Vector3.Right)); break;
             case 635:
                 Check(game.Won, "victory after last knight falls");
+                game.Sound.Shutdown();
+                drainUntil = Time.GetTicksMsec() + 200;
                 break;
-            case 760:
-                GD.Print($"SMOKE PASS: {checks} checks"); game.GetTree().Quit(); break;
         }
     }
 }

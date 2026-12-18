@@ -23,14 +23,16 @@ public partial class ProceduralAudio : AudioStreamPlayer
         playback?.Dispose();
         playback = null;
     }
-    public override void _ExitTree()
+    public override void _ExitTree() => Shutdown();
+    public void Shutdown()
     {
+        voices.Clear();
         Release();
         Stream = null;
     }
     public void Play(Cue id, float gain = 1)
     {
-        if (voices.Count >= 18) return;
+        if (Stream == null || voices.Count >= 18) return;
         quiet = 0;
         if (playback == null)
         {
