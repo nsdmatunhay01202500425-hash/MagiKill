@@ -4,28 +4,32 @@ public sealed partial class VfxManager
         shader_type spatial;
         render_mode unshaded, blend_mix, depth_draw_never;
         uniform float decay;
+        uniform vec4 rim_color : source_color;
         varying vec3 local;
         void vertex(){local=VERTEX;}
         void fragment(){
             vec3 cell=floor(local*92.);
             float ash=fract(sin(dot(cell,vec3(37.6,73.2,14.6)))*43861.48);
             float edge=pow(1.-abs(dot(NORMAL,VIEW)),3.);
-            ALBEDO=mix(vec3(.014,.007,.037),vec3(.46,.23,.95),edge);
+            ALBEDO=mix(vec3(.014,.007,.037),rim_color.rgb,edge);
             ALPHA=.77*(1.-decay)*smoothstep(decay-.05,decay+.05,ash);
         }
         """ };
-    private void Echo(KnightRig rig)
+    private void Echo(KnightRig rig, string color = "8656ff")
     {
-        if (rig.Model == null) return;
+
         var mat = new ShaderMaterial { Shader = ghostShader };
-        var echo = Add(g, new Skeleton3D { Transform = rig.Model.Body.GlobalTransform });
-        var src = (Skeleton3D)rig.Model.Parts[0].GetParent();
+        mat.SetShaderParameter("rim_color", new Color(color));
+        var src = rig.Model.Bones;
+        var echo = Add(g, new Skeleton3D { Transform = src.GlobalTransform });
         for (int i = 0; i < src.GetBoneCount(); i++)
         {
             echo.AddBone(src.GetBoneName(i));
+            echo.SetBoneParent(i, src.GetBoneParent(i));
+            echo.SetBoneRest(i, src.GetBoneRest(i));
             echo.SetBonePose(i, src.GetBonePose(i));
         }
-        foreach (var part in rig.Model.Parts)
+        foreach (var part in rig.Model.Parts.Where(m => m.Skin != null))
             Add(echo, new MeshInstance3D
             {
                 Mesh = part.Mesh,
@@ -58,10 +62,11 @@ public sealed partial class VfxManager
     public void Aura(KnightRig rig, Vector3 chest, float dt)
     {
         float t = (float)(Time.GetTicksMsec() % 60000) * .004f;
+        chest = rig.At("AuraAnchor");
         var p = chest + Facing(t) * .36f + Y(.21f * Sin(t));
         particles.Emit(p, Y(.32f) + Facing(t + Pi * .5f) * 1.25f, "ff971e", .126f, .49f, -.25f, .84f, 1.1f, opacity: .24f, stretch: 1.18f);
         if (R(0, 1) < dt * 31) particles.Emit(chest + Jitter() * .49f, Y(R(.76f, 1.83f)), "ffad38", .019f, .83f, -.35f, .7f, 3.4f, stretch: .64f);
-        if (rig.Edge.Visible) particles.Emit(rig.RightFist.Lerp(rig.Tip, R(.1f, 1)), Y(.77f) + Jitter() * .34f, "ff8731", .023f, .39f, -1, 1, 2.4f, stretch: .58f);
+        if (rig.Glowing) particles.Emit(rig.BladeBase.Lerp(rig.Tip, R(.1f, 1)), Y(.77f) + Jitter() * .34f, "ff8731", .023f, .39f, -1, 1, 2.4f, stretch: .58f);
     }
     private readonly Shader ribbonShader = new() { Code = """
         shader_type spatial;

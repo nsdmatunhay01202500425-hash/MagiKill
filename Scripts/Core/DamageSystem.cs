@@ -33,7 +33,7 @@ public static class DamageSystem
         foreach (var b in g.Props)
         {
             float d = b.Closest(p).DistanceTo(p);
-            if (b.Alive && d < 3.6f) b.Damage(new(power * (1 - d / 4.5f), DamageType.Fire, p, (b.Position - p + Vector3.Up * .35f).Normalized()));
+            if (b.Alive && d < 3.6f) b.Damage(new(power * (b.Wooden ? 1 : 1.48f) * (1 - d / 4.5f), DamageType.Fire, p, (b.Position - p + Vector3.Up * .35f).Normalized()));
         }
         foreach (var e in g.Enemies)
         {

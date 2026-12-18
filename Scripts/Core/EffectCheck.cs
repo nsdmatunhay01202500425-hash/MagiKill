@@ -32,7 +32,7 @@ public sealed class EffectCheck(GameRoot game)
                 m.Position = PlainsGenerator.Land(1.73f, 5.7f);
                 p.Target = null; Press(Key.Key1); Press(Key.C); Press(Key.E);
                 Advance(31); Click(); Advance(16);
-                m.Rig.Pose(dt, 0, -1, false, false, false, 0, 0, 0, 0, 1);
+                m.Rig.Model.Play("HandSignCast", .46f);
                 fx.Fists(m.Rig); var seal = fx.Sign(m.Chest + Vector3.Back * .8f, Vector3.Back); seal.Tick(.68f);
                 fx.Parry(v.Chest + Vector3.Back * .6f, Vector3.Forward); fx.Tick(dt);
                 break;
@@ -40,11 +40,34 @@ public sealed class EffectCheck(GameRoot game)
                 v.Position = PlainsGenerator.Land(0, 9); v.Rotation = Y(Pi);
                 m.Position = PlainsGenerator.Land(2, 9); m.Rotation = Y(Pi);
                 p.Position = PlainsGenerator.Land(-2, 9); p.Rotation = Y(1.5f * Pi);
-                p.Rig.Pose(dt, 0, -1, false, false, true, 0, 0);
-                v.Rig.Pose(dt, 0, .52f, false, false, false, 0, 0);
-                m.Rig.Pose(dt, 0, -1, false, false, false, 0, 0, 0, 0, 1);
+                p.Rig.Hero(.1f, 0, -1, 0, false, true, 0, 0, false, false, 0, 0);
+                v.Rig.Model.Play("Attack1_HeavySlash", .55f);
+                m.Rig.Model.Play("HandSignCast", .46f);
                 p.Camera.Position = V(0, 1.48f, 13.5f); p.Camera.LookAt(V(0, 1.15f, 9));
                 break;
+            case 6:
+                foreach (var e in game.Enemies) e.Hide();
+                p.Hide();
+                var rifle = game.Enemies[4]; rifle.Show();
+                rifle.Position = PlainsGenerator.Land(0, 9); rifle.Rotation = Y(.5f * Pi);
+                rifle.Begin("AimFire"); rifle.Rotation = Y(.5f * Pi);
+                rifle.Rig.Model.Play("AimFire", .31f);
+                var muzzle = rifle.Rig.At("MuzzleAnchor");
+                fx.Flash(muzzle, "ffbc7f", 2, .14f);
+                p.Camera.Position = V(0, 1.56f, 11.7f); p.Camera.LookAt(V(-.15f, 1.23f, 9));
+                break;
+            case 7:
+                var queen = game.Enemies[2]; var beast = game.Enemies[3]; game.Enemies[4].Hide();
+                queen.Show(); beast.Show(); queen.Position = PlainsGenerator.Land(-1.34f, 9); beast.Position = PlainsGenerator.Land(1.34f, 9);
+                queen.Begin("CastBloodArrows"); beast.Begin("GreenAuraSurge");
+                p.Position = PlainsGenerator.Land(0, 19);
+                for (int i = 0; i < 51; i++) { if (i < 40) queen.Tick(dt); beast.Tick(dt); fx.Tick(dt); }
+                p.Camera.Position = V(0, 1.43f, 12.99f); p.Camera.LookAt(V(0, 1.44f, 9)); break;
+            case 8:
+                game.Enemies[2].Hide(); game.Enemies[3].Hide();
+                m.Show(); m.Position = PlainsGenerator.Land(0, 9); m.Begin("SummonSpearFromSpace");
+                for (int i = 0; i < 56; i++) { m.Tick(dt); fx.Tick(dt); }
+                p.Camera.Position = V(2, 1.52f, 11.85f); p.Camera.LookAt(V(0, 1.5f, 9)); break;
             default:
                 game.Sound.Shutdown(); game.GetTree().Quit(); break;
         }

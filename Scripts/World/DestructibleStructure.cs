@@ -44,7 +44,8 @@ public partial class DestructibleStructure : StaticBody3D, IDestructible
         StructuralHP -= amount;
         if (slice || !Alive)
         {
-            Collapse(h.Direction, slice ? h.Point.Y : null); return;
+            float plane = this is DestructibleTree tree ? Position.Y - Size.Y / 2 + tree.Hint : h.Point.Y;
+            Collapse(h.Direction, slice ? plane : null); return;
         }
         if (!Wooden && !cracked)
         {
@@ -70,9 +71,10 @@ public partial class DestructibleStructure : StaticBody3D, IDestructible
         Surface.SetShaderParameter("heat", 1f);
         if (emit <= 0)
         {
-            emit = .13f;
+            emit = Lerp(.24f, .102f, progress);
             var p = Position + Y(G.Rng.RandfRange(-.37f, .3f) * Size.Y);
-            G.Fx.Flame(p, Min(Size.Y, 2));
+            G.Fx.Flame(p, Min(Size.Y, 2) * (.41f + progress));
+            if (progress > .55f) G.Fx.Mist(p + Y(.64f), true);
             if (G.Rng.Randf() < .19f) G.Sound.Play(Cue.Crackle, Clamp(6 / Max(1, p.DistanceTo(G.Player.Position)), 0, 1));
         }
         if (!spread && fireAge > 1.45f)

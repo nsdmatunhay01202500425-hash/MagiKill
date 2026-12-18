@@ -7,5 +7,24 @@ obj/
 *.user
 *.log
 
-# Local models from the supplied archives
-/assets/models/
+# Only the runtime roster belongs in Git. Ignore extracted legacy packages.
+/assets/models/*
+/assets/textures/*
+!/assets/models/arcane_revolver.glb
+!/assets/models/cursed_soldier_rigged.glb
+!/assets/models/dark_oak_tree.glb
+!/assets/models/grim_knight_mage_rigged.glb
+!/assets/models/kings_demon_necromancer_rigged.glb
+!/assets/models/medieval_longsword.glb
+!/assets/models/player_assassin_rigged.glb
+!/assets/models/scourger_beast_rigged.zip
+!/assets/models/stone_ruin_wall.glb
+!/assets/models/undead_marksman_rigged.glb
+!/assets/models/varkhen_aura_knight_rigged.glb
+!/assets/models/watchtower.glb
+!/assets/textures/aura_ember_particle.png
+!/assets/textures/aura_wisp_ribbon.png
+!/assets/textures/magic_circle_fire.png
+!/assets/textures/magic_circle_lightning.png
+*.import
+*.uid

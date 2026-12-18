@@ -20,7 +20,7 @@ public sealed class BlinkPool(float baseCost)
     public void Spend()
     {
         int index = Array.IndexOf(cooldown, 0f);
-        if (index < 0) Overcasts++; else cooldown[index] = Recharge;
+        if (index < 0) Overcasts++; else { cooldown[index] = Recharge; Overcasts = 0; }
         Delay = ChainBuffer; idle = 0;
     }
 }
@@ -29,7 +29,7 @@ public static class Warp
 {
     public static Vector3 Destination(CharacterBody3D actor, CapsuleShape3D capsule, Vector3 goal)
     {
-        var origin = actor.Position; var delta = Flat(goal - origin).LimitLength(12);
+        var origin = actor.Position; var delta = Flat(goal - origin).LimitLength(14);
         var point = origin;
         // A flank can cross the target. Solid scenery still blocks the whole path.
         uint mask = DamageSystem.Scenery | DamageSystem.Knight;

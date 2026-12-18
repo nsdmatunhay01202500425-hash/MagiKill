@@ -5,4 +5,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <Target Name="UnpackScourger" BeforeTargets="BeforeBuild"
+          Condition="Exists('assets/models/scourger_beast_rigged.zip') and !Exists('assets/models/scourger_beast_rigged.glb')">
+    <Unzip SourceFiles="assets/models/scourger_beast_rigged.zip" DestinationFolder="assets/models" />
+  </Target>
 </Project>

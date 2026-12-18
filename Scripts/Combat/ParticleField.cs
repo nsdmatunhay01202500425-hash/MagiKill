@@ -33,9 +33,12 @@ public sealed class ParticleField
         var shader = new Shader { Code = """
             shader_type spatial;
             render_mode unshaded, cull_disabled, depth_draw_never, BLEND;
+            uniform sampler2D ember : filter_linear_mipmap;
+            uniform sampler2D wisp : filter_linear_mipmap;
+            varying float ribbon;
             varying vec4 tint;
             varying vec2 state;
-            void vertex(){tint=COLOR;state=INSTANCE_CUSTOM.xy;}
+            void vertex(){ribbon=INSTANCE_CUSTOM.z;tint=COLOR;state=INSTANCE_CUSTOM.xy;}
             float hash(vec2 p){return fract(sin(dot(p,vec2(47.3,187.1)))*10473.13);}
             float noise(vec2 p){
                 vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -54,14 +57,17 @@ public sealed class ParticleField
                 }else{
                     float heat=exp(-r*10.);
                     ALBEDO=tint.rgb*(1.5+4.*heat)+vec3(.65*heat*heat);
-                    ALPHA=tint.a*(.36*exp(-r*3.)+.64*heat)*(1.-r);
+                    float sprite=mix(texture(ember,UV).a,texture(wisp,UV).a,ribbon);
+                    ALPHA=tint.a*(.34*heat+.84*sprite)*(1.-r);
                 }
             }
             """.Replace("BLEND", smoke ? "blend_mix" : "blend_add").Replace("MIST", smoke ? "true" : "false") };
+        var mat = new ShaderMaterial { Shader = shader };
+        if (!smoke) { mat.SetShaderParameter("ember", Assets.Texture("aura_ember_particle")); mat.SetShaderParameter("wisp", Assets.Texture("aura_wisp_ribbon")); }
         Add(g, new MultiMeshInstance3D
         {
             Multimesh = batch,
-            MaterialOverride = new ShaderMaterial { Shader = shader },
+            MaterialOverride = mat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
         return batch;
@@ -110,7 +116,7 @@ public sealed class ParticleField
             mm.SetInstanceTransform(index, new(basis, p.P));
             float alpha = p.Color.A * (1 - SmoothStep(.23f, 1, t)) * (p.Smoke ? SmoothStep(0, .15f, t) : 1);
             mm.SetInstanceColor(index, new Color(p.Color, alpha));
-            mm.SetInstanceCustomData(index, new Color(t, p.Phase, 0, 1));
+            mm.SetInstanceCustomData(index, new Color(t, p.Phase, p.Radius > .08f && p.Stretch > 0 ? 1 : 0, 1));
         }
         fog.VisibleInstanceCount = a; light.VisibleInstanceCount = b;
     }

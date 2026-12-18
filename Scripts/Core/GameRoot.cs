@@ -26,22 +26,26 @@ public partial class GameRoot : Node3D
         Art = new(); Fx = new(this); Sound = Add(this, new ProceduralAudio());
         new PlainsGenerator(this).Generate();
         Player = new(); Player.Spawn(this);
-        new EnemyKnight().Spawn(this, PlainsGenerator.Land(0, -2), false);
-        new EnemyKnight().Spawn(this, PlainsGenerator.Land(9, -7), true);
+        void Spawn(Role role, float x, float z) => new EnemyKnight().Spawn(this, PlainsGenerator.Land(x, z), role);
+        Spawn(Role.Varkhen, 0, -2); Spawn(Role.Revenant, 14, -10);
+        Spawn(Role.Demon, -15, -32); Spawn(Role.Scourger, 22, -31);
+        Spawn(Role.Marksman, -12, -28);
+        Spawn(Role.Soldier, -11, -22); Spawn(Role.Soldier, -15, -24);
+        Spawn(Role.Soldier, -19, -27); Spawn(Role.Soldier, -18, -21);
         if (OS.GetCmdlineUserArgs().Contains("--inspect-models"))
         {
-            Player.Camera.Position = V(0, 1.33f, 13.2f);
-            Player.Camera.LookAt(V(0, 1.18f, 9));
-            Player.Position = PlainsGenerator.Land(-1.75f, 9); Player.Rotation = Y(Pi);
-            Enemies[0].Position = PlainsGenerator.Land(0, 9);
-            Enemies[1].Position = PlainsGenerator.Land(1.75f, 9);
+            var cast = new CharacterBody3D[] { Player, Enemies[0], Enemies[1], Enemies[2], Enemies[4], Enemies[5], Enemies[3] };
+            foreach (var e in Enemies) e.Hide();
+            for (int i = 0; i < cast.Length; i++) { cast[i].Show(); cast[i].Position = PlainsGenerator.Land((i - 3) * 2, 9); cast[i].Rotation = Y(Pi); }
+            Add(this, new OmniLight3D { Position = V(0, 4, 12), LightColor = new("ffdfbd"), OmniRange = 13, LightEnergy = 6 });
+            Player.Camera.Position = V(0, 1.79f, 16.7f); Player.Camera.LookAt(V(0, 1.49f, 9));
             Paused = true; return;
         }
         Add(Add(this, new CanvasLayer()), new HudOverlay { Game = this });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         if (OS.GetCmdlineUserArgs().Contains("--smoke-test")) smoke = new(this);
         if (OS.GetCmdlineUserArgs().Contains("--effect-check")) effects = new(this);
-        GD.Print($"MagiKill ready | {Props.Count} destructibles | {Enemies.Count} knights");
+        GD.Print($"MagiKill ready | {Props.Count} destructibles | {Enemies.Count} enemies");
     }
     public void Freeze(float duration) => stop = Max(stop, duration);
     public void Message(string value, float time = 1.2f) { Toast = value; toastTime = time; }
@@ -73,7 +77,7 @@ public partial class GameRoot : Node3D
         if (effects != null) { effects.Step(); return; }
         float dt = (float)delta;
         if ((stop -= dt) > 0) return;
-        smoke?.Step();
+        if (smoke != null) { smoke.Step(); return; }
         if ((toastTime -= dt) <= 0) Toast = "";
         if (Player.Hp > 0)
         {

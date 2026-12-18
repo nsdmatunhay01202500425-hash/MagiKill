@@ -2,9 +2,9 @@ param(
     [string]$Godot,
     [string]$DriveFolder,
     [string]$Archives,
-    [switch]$Check
+    [switch]$Check,
+    [switch]$Inspect
 )
-
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 if (-not $Godot) {
@@ -13,69 +13,60 @@ if (-not $Godot) {
     if (-not $Godot) { $Godot = 'godot' }
 }
 $engine = (Get-Command -Name $Godot -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-$models = Join-Path $PSScriptRoot 'assets/models'
-$expected = [ordered]@{
-    'male-assasin' = '72c51b81d55dc5f7cdc843d1eecd2cb1a1a9d976f7f29615b5cb6414fa134fe0'
-    'varkhen-the-obsidian-oathbreaker' = 'afc6afc5bfbd6021a6ebd51fa25129f397dc63e4c15574b0233310efd1a55252'
-    'grim-knight-the-noble-revenant' = 'fa435bc9e126395ef2c6a47ccb4691811ca046a47fb327f3405de0cad39dcdbe'
+$bundle = 'magikill_full_roster_bundle.zip'
+$expected = 'd45dd19bdcff1a779aa712825f9de2e1b667aa3a744e50cc82ba3f162ff2a666'
+$required = @('player_assassin_rigged','varkhen_aura_knight_rigged','grim_knight_mage_rigged',
+    'kings_demon_necromancer_rigged','undead_marksman_rigged','cursed_soldier_rigged','scourger_beast_rigged',
+    'arcane_revolver','medieval_longsword','stone_ruin_wall','dark_oak_tree','watchtower') |
+    ForEach-Object { "models/$_.glb" }
+$required += @('textures/aura_ember_particle.png','textures/aura_wisp_ribbon.png',
+    'textures/magic_circle_fire.png','textures/magic_circle_lightning.png')
+if (Test-Path -LiteralPath 'assets/models/scourger_beast_rigged.zip') {
+    $required = $required | Where-Object { $_ -ne 'models/scourger_beast_rigged.glb' }
 }
-$listing = $null
-$stage = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
-try {
-    New-Item -Path $stage -ItemType Directory | Out-Null
-    New-Item -Path $models -ItemType Directory -Force | Out-Null
-    foreach ($key in $expected.Keys) {
-        $dest = Join-Path $models $key
-        $local = Get-ChildItem -LiteralPath $dest -Recurse -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Extension -in @('.glb', '.gltf', '.fbx') } | Select-Object -First 1
-        if ($local) { continue }
-        $archive = "$key.zip"
+$missing = @($required | Where-Object { -not (Test-Path -LiteralPath "assets/$_") })
+if ($missing.Count) {
+    $stage = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+    try {
+        New-Item -Path $stage -ItemType Directory | Out-Null
         if ($Archives) {
-            $zip = Join-Path $Archives $archive
+            $zip = if (Test-Path -LiteralPath $Archives -PathType Leaf) { $Archives } else { Join-Path $Archives $bundle }
         } elseif ($DriveFolder) {
-            if (!$listing) {
-                if ($DriveFolder -notmatch '^https://drive\.google\.com/drive/folders/([A-Za-z0-9_-]+)') {
-                    throw 'Use a Google Drive folder URL.'
-                }
-                $folderId = $Matches[1]
-                $curl = if ($env:OS -eq 'Windows_NT') { 'curl.exe' } else { 'curl' }
-                $page = Join-Path $stage 'folder.html'
-                & $curl --fail --silent --show-error --location --retry 2 "https://drive.google.com/drive/folders/$folderId" --output $page
-                if ($LASTEXITCODE) { throw 'Drive folder request failed. You can also use -Archives with a local folder.' }
-                $listing = [IO.File]::ReadAllText($page)
-            }
-            $pattern = 'data-id="([A-Za-z0-9_-]{20,})"(?:(?!data-id=).){0,5000}?' + [regex]::Escape($archive)
-            $match = [regex]::Match($listing, $pattern, [Text.RegularExpressions.RegexOptions]::Singleline)
-            if (!$match.Success) { throw "Drive did not list $archive. Use -Archives with a local folder containing the three ZIPs." }
+            if ($DriveFolder -notmatch '^https://drive\.google\.com/drive/folders/([A-Za-z0-9_-]+)') { throw 'Expected Drive folder URL.' }
+            $folder = $Matches[1]
+            $curl = if ($env:OS -eq 'Windows_NT') { 'curl.exe' } else { 'curl' }
+            $page = Join-Path $stage 'folder.html'
+            & $curl --fail --silent --show-error --location --retry 2 "https://drive.google.com/drive/folders/$folder" --output $page
+            if ($LASTEXITCODE) { throw 'Cannot list Drive folder. Use -Archives with a local ZIP.' }
+            $pattern = 'data-id="([A-Za-z0-9_-]{20,})"(?:(?!data-id=).){0,5000}?' + [regex]::Escape($bundle)
+            $match = [regex]::Match([IO.File]::ReadAllText($page),$pattern,[Text.RegularExpressions.RegexOptions]::Singleline)
+            if (!$match.Success) { throw "Cannot find $bundle in shared folder." }
             $id = $match.Groups[1].Value
-            $zip = Join-Path $stage $archive
-            Write-Host "Downloading $archive"
+            $zip = Join-Path $stage $bundle
             & $curl --fail --location --retry 2 "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" --output $zip
-            if ($LASTEXITCODE) { throw "Download failed for $archive." }
-        } else {
-            throw "Missing $key. Run once with -DriveFolder URL or -Archives PATH. No files were downloaded."
+            if ($LASTEXITCODE) { throw 'Cannot retrieve ZIP. Use -Archives with a local ZIP.' }
+        } else { throw "Missing full roster assets. Use -Archives with $bundle or -DriveFolder with the shared folder URL." }
+        if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Unexpected roster bundle checksum.' }
+        $src = Join-Path $stage 'roster'
+        Expand-Archive -LiteralPath $zip -DestinationPath $src
+        foreach ($file in $missing) {
+            $dest = Join-Path $PSScriptRoot "assets/$file"
+            New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+            Copy-Item -LiteralPath (Join-Path $src $file) -Destination $dest
         }
-        if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[$key]) {
-            throw "$archive did not match the verified asset. Extraction cancelled."
-        }
-        $temp = Join-Path $stage $key
-        Expand-Archive -LiteralPath $zip -DestinationPath $temp
-        if (Test-Path $dest) {
-            if (Get-ChildItem -LiteralPath $dest -Force) { throw "Preserving existing files at $dest. Move them before retrying." }
-            Remove-Item -LiteralPath $dest
-        }
-        Move-Item -LiteralPath $temp -Destination $dest
+    } finally {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     }
-} finally {
-    if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 }
 & "$PSScriptRoot/build-offline.ps1" -Godot $engine
 if ($LASTEXITCODE) { throw 'MagiKill build failed.' }
 if ($Check) {
     $console = $engine -replace 'win64\.exe$', 'win64_console.exe'
     if (!(Test-Path $console)) { $console = $engine }
-    & $console --headless --path . --fixed-fps 60 -- --smoke-test --require-models
+    & $console --headless --path . --fixed-fps 60 -- --smoke-test
     if ($LASTEXITCODE) { throw 'Gameplay checks failed.' }
+} elseif ($Inspect) {
+    & $engine --path . --windowed --resolution 1280x720 --position '40,40' -- --inspect-models
 } else {
-    & $engine --path .
+    & $engine --path . --windowed --resolution 1280x720 --position '40,40'
 }

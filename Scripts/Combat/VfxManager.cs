@@ -128,8 +128,19 @@ public sealed partial class VfxManager
     }
     public ArcaneSeal Sign(Vector3 center, Vector3 normal)
     {
-        var seal = new ArcaneSeal(g, sealShader, SealKind.Rune, center, normal, 1.6f, .86f, .42f, "a866ff", "80edff");
+        var seal = new ArcaneSeal(g, sealShader, SealKind.Rune, center, normal, 1.6f, .30f, .52f, "a866ff", "80edff");
         seals.Add(seal); return seal;
+    }
+    public ArcaneSeal Rift(Vector3 p, Vector3 dir)
+    {
+        var gate = new ArcaneSeal(g, sealShader, SealKind.Rune, p, dir, 1.75f, .38f, .57f, "7b42ff", "59faff");
+        seals.Add(gate); Flash(p, "864aff", 3.8f, .61f);
+        for (int i = 0; i < 36; i++)
+        {
+            var v = Vector3.Up * Sin(Tau * i / 36) + dir.Cross(Vector3.Up) * Cos(Tau * i / 36);
+            particles.Emit(p + v * .78f, -v * 1.4f, "7745ff", .092f, .66f, 0, .73f, 1, opacity: .79f, stretch: 1.73f);
+        }
+        return gate;
     }
     public void Cast(Vector3 p, Vector3 dir)
     {
@@ -146,6 +157,7 @@ public sealed partial class VfxManager
     public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null)
     {
         g.Sound.Play(Cue.Click, .65f);
+        foreach (var e in g.Enemies) e.Evade(from, dir, 83);
         if (spell.Type == DamageType.Physical)
         {
             var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
@@ -157,7 +169,8 @@ public sealed partial class VfxManager
         bool fire = spell.Type == DamageType.Fire;
         string color = fire ? "ff7a1a" : "6ee7ff";
         var seal = new ArcaneSeal(g, sealShader, fire ? SealKind.Fire : SealKind.Lightning, from + dir * .12f, dir, .85f, .08f, .35f,
-            color, fire ? "ffd580" : "ffffff");
+            color, fire ? "ffd580" : "ffffff", fire ? fireCircle : lightningCircle);
+        Flash(seal.Center, color, 2, .14f);
         SpellCircles++; seals.Add(seal); pending.Add(new(seal, spell, from, dir, rig));
         for (int i = 0; i < 21; i++) particles.Emit(seal.Center, Jitter() * 1.67f, color, .017f, R(.13f, .4f), .6f, 1, 2, stretch: .63f);
     }
@@ -182,6 +195,7 @@ public sealed partial class VfxManager
     }
     public void Tick(float dt)
     {
+        BloodTick(dt);
         for (int i = seals.Count - 1; i >= 0; i--) if (!seals[i].Tick(dt)) seals.RemoveAt(i);
         for (int i = pending.Count - 1; i >= 0; i--)
         {
@@ -195,6 +209,7 @@ public sealed partial class VfxManager
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i]; var p = s.Node.Position;
+            if (!s.Hostile) foreach (var e in g.Enemies) e.Evade(p, s.Velocity.Normalized(), 4);
             var result = DamageSystem.Ray(g, p, p + s.Velocity * dt, s.Hostile ? 19u : 7u);
             s.Node.Position = result.Point;
             var spin = Facing(s.Life * 34);

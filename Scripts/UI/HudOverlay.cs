@@ -70,6 +70,7 @@ public partial class HudOverlay : Control
     {
         screen = GetViewportRect().Size;
         float mid = screen.X / 2, h = screen.Y;
+        for (int i = 0; i < 9; i++) DrawRect(new Rect2(Vector2.One * i * 6, screen - Vector2.One * i * 12), new Color(.014f, .008f, .01f, .039f), false, 6);
         int left = Game.Enemies.Count(e => e.Alive);
         Text(P.Gunner ? "A R C A N E   G U N N E R" : "S W O R D S M A N", 51, 45, 16, ivory);
         Diamond(new(33, 39), 8, gold);
@@ -79,14 +80,28 @@ public partial class HudOverlay : Control
         if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
         Bar(32, 121, 207, 7, P.Aura.Energy / 100, "df9e36");
         Text("THE  ASHEN  WATCH", screen.X - 228, 46, 16, gold);
-        Text($"Watchers slain     {Game.Enemies.Count - left} / {Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
+        Text($"Enemies down     {Game.Enemies.Count - left} / {Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
+        if (P.Target == null && left > 0 && !P.Hints && !Game.Paused)
+        {
+            var nearest = Game.Enemies.Where(e => e.Alive && e.Visible).MinBy(e => P.Position.DistanceSquaredTo(e.Position));
+            if (nearest != null)
+            {
+                var delta = nearest.Position - P.Position;
+                if (delta.Length() > 12)
+                {
+                    var bearing = Flat(P.Camera.GlobalBasis.Inverse() * Flat(delta)).Normalized();
+                    string direction = bearing.Z > .71f ? "behind" : bearing.X < -.45f ? "left" : bearing.X > .45f ? "right" : "ahead";
+                    Text($"{nearest.Title}   /   {delta.Length():F0} m {direction}", screen.X - 296, 103, 15, ivory);
+                }
+            }
+        }
         foreach (var e in Game.Enemies)
         {
-            if (!e.Alive || P.Camera.IsPositionBehind(e.Chest) || P.Position.DistanceTo(e.Position) > 16 && P.Target != e) continue;
+            if (!e.Visible || !e.Alive || P.Camera.IsPositionBehind(e.Chest) || P.Position.DistanceTo(e.Position) > 16 && P.Target != e) continue;
             if (P.Target != e && e.Mode == EnemyKnight.State.Patrol) continue;
-            var pos = P.Camera.UnprojectPosition(e.Position + Y(2.31f));
-            Bar(pos.X - 51, pos.Y, 102, 6, e.Hp / 145, "a33b2d");
-            Text(e.Mage ? "GRIM KNIGHT" : e.Infused ? "VARKHEN   •   AURA" : "VARKHEN", pos.X, pos.Y - 28, 14, e.Mage ? new Color("b0bdff") : gold, true);
+            var pos = P.Camera.UnprojectPosition(e.Position + Y(CharacterModel.Height(e.Kind) + .31f));
+            Bar(pos.X - 51, pos.Y, 102, 6, e.Hp / e.MaxHp, "a33b2d");
+            Text(e.Title + (e.Infused ? "  •  AURA" : ""), pos.X, pos.Y - 28, 14, e.Kind switch { Role.Revenant => new Color("b0bdff"), Role.Demon => new Color("ff7184"), Role.Scourger => new Color("65ff99"), _ => gold }, true);
             if (e.Vulnerable) Text("RIPOSTE", pos.X, pos.Y - 9, 14, gold, true);
             if (e.Mode == EnemyKnight.State.Windup) Diamond(pos + Vector2.Up * 16, 7, new("ff9e55"));
         }

@@ -1,7 +1,7 @@
 public sealed class ParrySystem
 {
     public float Remaining { get; private set; }
-    public bool Open => Remaining > .35f && Remaining <= .60f;
+    public bool Open => Remaining >= .36f && Remaining <= .56f;
     public void Raise() => Remaining = .64f;
     public void Reset() => Remaining = 0;
     public void Tick(float dt) => Remaining = Max(0, Remaining - dt);

@@ -1,0 +1,169 @@
+Godot Engine v4.5.1.stable.mono.official.f62fdbde1 - https://godotengine.org
+
+MODEL Assassin | 22 bones | 7 clips
+MODEL Varkhen | 22 bones | 8 clips
+MODEL Revenant | 22 bones | 10 clips
+MODEL Demon | 17 bones | 7 clips
+MODEL Scourger | 160 bones | 9 clips
+MODEL Marksman | 89 bones | 6 clips
+MODEL Soldier | 80 bones | 7 clips
+MODEL Soldier | 80 bones | 7 clips
+MODEL Soldier | 80 bones | 7 clips
+MODEL Soldier | 80 bones | 7 clips
+MagiKill ready | 157 destructibles | 9 enemies
+PASS 1 Assassin skin, bones, clips and texture
+PASS 2 Assassin sockets
+PASS 3 Assassin AimRevolver full playback / finite bone poses
+PASS 4 Assassin DodgeRoll full playback / finite bone poses
+PASS 5 Assassin Idle full playback / finite bone poses
+PASS 6 Assassin Parry full playback / finite bone poses
+PASS 7 Assassin Run full playback / finite bone poses
+PASS 8 Assassin ShootRecoil full playback / finite bone poses
+PASS 9 Assassin SwordSlash full playback / finite bone poses
+PASS 10 Varkhen skin, bones, clips and texture
+PASS 11 Varkhen sockets
+PASS 12 Varkhen Attack1_HeavySlash full playback / finite bone poses
+PASS 13 Varkhen Attack2_DoubleSweep full playback / finite bone poses
+PASS 14 Varkhen Attack3_OverheadSlam full playback / finite bone poses
+PASS 15 Varkhen Attack4_ThrustLunge full playback / finite bone poses
+PASS 16 Varkhen AuraCharge full playback / finite bone poses
+PASS 17 Varkhen Idle full playback / finite bone poses
+PASS 18 Varkhen Stagger full playback / finite bone poses
+PASS 19 Varkhen Walk full playback / finite bone poses
+PASS 20 Revenant skin, bones, clips and texture
+PASS 21 Revenant sockets
+PASS 22 Revenant EnhancedMagicPunch full playback / finite bone poses
+PASS 23 Revenant HandSignCast full playback / finite bone poses
+PASS 24 Revenant Idle full playback / finite bone poses
+PASS 25 Revenant MartialCombo full playback / finite bone poses
+PASS 26 Revenant Run full playback / finite bone poses
+PASS 27 Revenant SpearThrustCombo full playback / finite bone poses
+PASS 28 Revenant SpinKickCombo full playback / finite bone poses
+PASS 29 Revenant Stagger full playback / finite bone poses
+PASS 30 Revenant SummonSpearFromSpace full playback / finite bone poses
+PASS 31 Revenant TeleportPunch full playback / finite bone poses
+PASS 32 Demon skin, bones, clips and texture
+PASS 33 Demon sockets
+PASS 34 Demon BlinkEscape full playback / finite bone poses
+PASS 35 Demon CastBloodArrows full playback / finite bone poses
+PASS 36 Demon CastRedOrb full playback / finite bone poses
+PASS 37 Demon Idle full playback / finite bone poses
+PASS 38 Demon Run full playback / finite bone poses
+PASS 39 Demon Stagger full playback / finite bone poses
+PASS 40 Demon SummonUndead full playback / finite bone poses
+PASS 41 Marksman skin, bones, clips and texture
+PASS 42 Marksman sockets
+PASS 43 Marksman AimFire full playback / finite bone poses
+PASS 44 Marksman BayonetStab full playback / finite bone poses
+PASS 45 Marksman Idle full playback / finite bone poses
+PASS 46 Marksman ShootRecoil full playback / finite bone poses
+PASS 47 Marksman Stagger full playback / finite bone poses
+PASS 48 Marksman Walk full playback / finite bone poses
+PASS 49 Soldier skin, bones, clips and texture
+PASS 50 Soldier sockets
+PASS 51 Soldier Attack1_SlashCombo full playback / finite bone poses
+PASS 52 Soldier Attack2_LungingCleave full playback / finite bone poses
+PASS 53 Soldier Idle full playback / finite bone poses
+PASS 54 Soldier Parry full playback / finite bone poses
+PASS 55 Soldier Slash full playback / finite bone poses
+PASS 56 Soldier Stagger full playback / finite bone poses
+PASS 57 Soldier Walk full playback / finite bone poses
+PASS 58 Scourger skin, bones, clips and texture
+PASS 59 Scourger sockets
+PASS 60 Scourger Attack3_WhirlwindCleave full playback / finite bone poses
+PASS 61 Scourger GreenAuraSurge full playback / finite bone poses
+PASS 62 Scourger Idle full playback / finite bone poses
+PASS 63 Scourger Parry full playback / finite bone poses
+PASS 64 Scourger Plunge Attack full playback / finite bone poses
+PASS 65 Scourger RapidBlinkDodge full playback / finite bone poses
+PASS 66 Scourger Rear Attack full playback / finite bone poses
+PASS 67 Scourger Stagger full playback / finite bone poses
+PASS 68 Scourger Walk full playback / finite bone poses
+PASS 69 target acquisition
+PASS 70 roll startup and stamina
+PASS 71 roll invulnerability
+PASS 72 roll recovery
+PASS 73 parry startup
+PASS 74 parry stagger
+PASS 75 riposte damage
+PASS 76 infused player tree cut, falling top and boost
+PASS 77 whitelist and class switch
+PASS 78 capsule stops at fence
+PASS 79 3 charges at 15 MP
+PASS 80 10 m warp and buffer
+PASS 81 queued blink
+PASS 82 overcast begins
+PASS 83 overcast escalation
+PASS 84 no warp on insufficient MP
+PASS 85 no hard chain limit with replenished mana
+PASS 86 independent first charge
+PASS 87 independent recharge complete
+PASS 88 1.5s idle reset
+PASS 89 lead bypasses sigil and cylinder rotates
+PASS 90 fire sigil buildup
+PASS 91 fire launch centered
+PASS 92 lightning launch centered
+PASS 93 mixed cartridge reload
+PASS 94 complete modular stone groups
+PASS 95 unsupported wall collapse
+PASS 96 unsupported tower rubble
+PASS 97 four pillars sliced and platform detached
+PASS 98 ignition and spread
+PASS 99 burnout and collapse
+PASS 100 projectile collision ignites tree
+PASS 101 Attack1_HeavySlash 1 impacts, HP 77
+PASS 102 Attack2_DoubleSweep 2 impacts, HP 72
+PASS 103 Attack3_OverheadSlam 1 impacts, HP 73
+PASS 104 Attack4_ThrustLunge 1 impacts, HP 74
+PASS 105 MartialCombo 2 impacts, HP 82
+PASS 106 SpinKickCombo 2 impacts, HP 74
+PASS 107 TeleportPunch 1 impacts, HP 83
+PASS 108 teleport behind player
+PASS 109 EnhancedMagicPunch 1 impacts, HP 72
+PASS 110 Attack1_SlashCombo 2 impacts, HP 80
+PASS 111 Attack2_LungingCleave 1 impacts, HP 83
+PASS 112 Slash 1 impacts, HP 89
+PASS 113 BayonetStab 1 impacts, HP 86
+PASS 114 Plunge Attack 1 impacts, HP 78
+PASS 115 Rear Attack 1 impacts, HP 80
+PASS 116 Attack3_WhirlwindCleave 2 impacts, HP 72
+PASS 117 spatial spear drawn
+PASS 118 spear combo and dismissal
+PASS 119 hand sign projectile
+PASS 120 red orb
+PASS 121 four blood arrows form
+PASS 122 arrow volley launches
+PASS 123 crimson blink escape
+PASS 124 rifle lead, magic and recoil
+PASS 125 CURSED SOLDIER guard startup
+PASS 126 CURSED SOLDIER deflection
+PASS 127 CURSED SOLDIER guard expires
+PASS 128 THE SCOURGER guard startup
+PASS 129 THE SCOURGER deflection
+PASS 130 THE SCOURGER guard expires
+PASS 131 seven rapid projectile dodges (7)
+PASS 132 VARKHEN aura
+PASS 133 THE SCOURGER aura
+PASS 134 no multi-raise on one interval
+PASS 135 resurrection interval 1, total raised 1
+PASS 136 resurrection interval 2, total raised 2
+PASS 137 resurrection interval 3, total raised 2
+PASS 138 VARKHEN AI rotation
+PASS 139 GRIM KNIGHT AI rotation
+PASS 140 CURSED SOLDIER AI rotation
+PASS 141 THE SCOURGER AI rotation
+PASS 142 marksman chooses ranged attack
+PASS 143 marksman swaps to stab
+PASS 144 marksman backstep
+PASS 145 necromancer AI escapes into casting range
+PASS 146 CURSED SOLDIER reactive guard catches a player slash
+PASS 147 THE SCOURGER reactive guard catches a player slash
+PASS 148 soldier attack parried into stagger
+PASS 149 fireball fractures stone on direct blast
+PASS 150 lightning shot breaks modular block
+PASS 151 stagger cancels forming volley
+PASS 152 marksman muzzle in front and aligned
+PASS 153 expired sign cannot relaunch on delayed tick
+PASS 154 particle budget
+PASS 155 entire roster defeated
+SMOKE PASS 155 checks, 0 failures

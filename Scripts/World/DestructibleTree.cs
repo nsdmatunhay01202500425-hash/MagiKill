@@ -1,57 +1,64 @@
-public partial class DestructibleTree : DestructibleStructure
+// Shared meshes, independent burn uniforms and collision per destructible.
+// Clip both copies in original mesh coordinates when a post or tree is cut.
+public partial class ModularProp : DestructibleStructure
 {
-    private Node3D crown = null!, roots = null!;
-    private float R => Size.X / 2;
+    public string Piece = "";
+    public MeshInstance3D Source = null!;
+    public Vector3 Offset;
+    public bool Post => Piece.StartsWith("Pillar_");
+    protected override bool Upright => Post || this is DestructibleTree;
+    protected MeshInstance3D Instance(Node3D parent, MeshInstance3D mesh, Vector3 offset)
+    {
+        var part = Add(parent, new MeshInstance3D { Mesh = mesh.Mesh, Transform = new(mesh.Basis, offset), Name = mesh.Name });
+        if (Wooden)
+        {
+            if (mesh.GetActiveMaterial(0) is StandardMaterial3D mat && mat.AlbedoTexture != null)
+            {
+                Surface!.SetShaderParameter("base_tex", mat.AlbedoTexture);
+                if (mat.NormalTexture != null) Surface.SetShaderParameter("detail", mat.NormalTexture);
+            }
+            part.MaterialOverride = Surface;
+        }
+        return part;
+    }
     protected override void Geometry()
     {
-        Collider(this, new CylinderShape3D { Height = Size.Y, Radius = R });
-        Tube(Model, Surface!, Y(-Size.Y / 2), Y(Size.Y / 2), R, R * .65f);
-        crown = Pivot(Model, Y(Size.Y / 2));
-        Fork(Vector3.Zero, V(.22f, 1, -.1f), 2.1f, R * .68f, 4);
-        for (int i = 0; i < 4; i++)
-            Fork(Y(-.28f), Facing(i * 1.63f) + Y(G.Rng.RandfRange(.28f, .95f)), 1.73f, R * .37f, 3);
-        // Merge branch surfaces per tree so the whole crown draws and falls together.
-        var merged = new SurfaceTool();
-        merged.Begin(Mesh.PrimitiveType.Triangles);
-        foreach (MeshInstance3D limb in crown.GetChildren())
+        if (Piece == "CrossBraces")
         {
-            merged.AppendFrom(limb.Mesh, 0, limb.Transform);
-            limb.Free();
+            foreach (int s in new[] { -1, 1 })
+            {
+                Collider(this, new BoxShape3D { Size = V(.12f, Size.Y, Size.Z) }, V(s * 1.55f, 0, 0));
+                Collider(this, new BoxShape3D { Size = V(Size.X, Size.Y, .12f) }, V(0, 0, s * 1.55f));
+            }
         }
-        ShowMesh(crown, merged.Commit(), Surface!, default);
-        roots = Pivot(Model, default);
-        for (int i = 0; i < 6; i++)
-        {
-            var foot = Y(-Size.Y / 2);
-            Tube(roots, Surface!, foot + Y(.54f), foot + Facing(i * 1.05f) * .94f - Y(.07f), R * .56f, .045f, 7);
-        }
-    }
-    private void Fork(Vector3 a, Vector3 dir, float len, float r, int depth)
-    {
-        var mid = a + dir.Normalized() * len * .52f;
-        var end = mid + (dir + Facing(G.Rng.Randf() * Tau) * .47f).Normalized() * len * .5f;
-        Tube(crown, Surface!, a, mid, r, r * .84f, 7);
-        Tube(crown, Surface!, mid, end, r * .85f, r * .6f, 7);
-        if (depth <= 0) return;
-        for (int k = 0; k < 2; k++)
-        {
-            var v = dir.Normalized() * .68f + Facing(G.Rng.Randf() * Pi + k * Pi) * .78f + Y(.22f);
-            Fork(end, v, len * G.Rng.RandfRange(.61f, .84f), r * (k == 0 ? .65f : .45f), depth - 1);
-        }
+        else Collider(this, new BoxShape3D { Size = Size });
+        Instance(Model, Source, Offset);
     }
     protected override void SplitModel(RigidBody3D top, StaticBody3D stump, float low, float high)
     {
-        float cutR = R * (1 - .35f * low / Size.Y);
-        Tube(stump, Surface!, Y(-low / 2), Y(low / 2), R, cutR);
-        Tube(top, Surface!, Y(-high / 2), Y(high / 2), cutR, R * .65f);
-        for (int i = 0; i < 3; i++)
+        var upper = Model.GetChild<MeshInstance3D>(0);
+        var lower = (MeshInstance3D)upper.Duplicate();
+        Add(stump, lower); lower.Position += Y(high * .5f);
+        var cap = (ShaderMaterial)Surface!.Duplicate();
+        float plane = low - Size.Y * .5f - Offset.Y;
+        lower.MaterialOverride = cap; cap.SetShaderParameter("cut_y", plane); cap.SetShaderParameter("side", -1f);
+        Surface.SetShaderParameter("cut_y", plane); Surface.SetShaderParameter("side", 1f);
+        Model.Reparent(top);
+        foreach (var (parent, y) in new (Node3D, float)[] { (top, -high * .5f), (stump, low * .5f) })
         {
-            float r = cutR * (.93f - .21f * i), offset = .004f * (i + 1);
-            var mat = i == 1 ? G.Art.Leather : G.Art.Heart;
-            Tube(stump, mat, Y(low / 2), Y(low / 2 + offset), r);
-            Tube(top, mat, Y(-high / 2 - offset), Y(-high / 2), r);
+            if (Post) Box(parent, G.Art.Heart, Y(y), V(Size.X, .012f, Size.Z));
+            else Tube(parent, G.Art.Heart, Y(y - .006f), Y(y + .006f), .37f, .37f, 16);
         }
-        roots.Reparent(stump);
-        crown.Reparent(top);
+    }
+}
+public partial class DestructibleTree : ModularProp
+{
+    public MeshInstance3D Branches = null!, Canopy = null!;
+    public float Hint;
+    protected override void Geometry()
+    {
+        base.Geometry();
+        foreach (var part in new[] { Branches, Canopy })
+            Add(Model, new MeshInstance3D { Mesh = part.Mesh, Position = Offset + part.Position, Basis = part.Basis });
     }
 }

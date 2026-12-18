@@ -1,104 +1,83 @@
-# MagiKill
+# MagiKill • The Ashen Watch
 
-**The Ashen Watch** is an offline, single-player combat slice for Godot 4.5.1 .NET and C# 12. Play as the assassin. Defeat Varkhen on the road and the Grim Knight beyond the barricade. You can keep experimenting with destruction after victory or reset the field.
+A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. The full-roster package includes all seven rigged characters, the two player weapons, three environment models, four effect textures and the original manifest.
 
-## Install the characters and play
+## Start on Windows
 
-Start with Godot **4.5.1 .NET**, the adjacent `GodotSharp` folder, the **.NET 8 SDK** and a Forward+ capable GPU. The character archives stay outside Git. The game reads local files under `assets/models/` and never contacts Drive. Without models it uses procedural stand-ins.
+1. Extract the entire ZIP into a new folder. Keep the assets and Scripts folders beside project.godot.
+2. Double-click **Play.cmd**. It builds the C# project with the GodotSharp packages on your computer, then opens the game in a 1280 × 720 window. It expects Godot under the standard folder used for this project, shown below.
+3. Click the game window. Press **Tab** to lock onto Varkhen, **H** for controls or **Esc** to pause and release the pointer.
 
-### Windows PowerShell
-
-In the repository folder, choose one first-run command. The launcher looks under `$HOME\Godot` and on PATH. For another installation, append `-Godot 'C:\path\to\Godot_v4.5.1-stable_mono_win64.exe'`.
+The expected file is `%USERPROFILE%\Godot\Godot_v4.5.1-stable_mono_win64\Godot_v4.5.1-stable_mono_win64.exe`. Keep the adjacent GodotSharp folder. If the executable is elsewhere, open PowerShell in the extracted folder and use the command below with its actual path.
 
 ```powershell
-# Download the three verified archives from the project owner's shared folder.
-.\play.ps1 -DriveFolder 'PASTE_THE_SHARED_DRIVE_FOLDER_URL_HERE'
-
-# Or use the three original ZIPs already on disk.
-.\play.ps1 -Archives "$HOME\Downloads"
-
-# Subsequent launches use the local files.
-.\play.ps1
+.\play.ps1 -Godot "C:\path\to\Godot_v4.5.1-stable_mono_win64.exe"
 ```
 
-The launcher checks each archive's SHA-256 before extraction. If Drive rate-limits you, download the original ZIPs manually and use the second command. To use already extracted models, preserve each package's internal folder structure as shown below. Run `.\play.ps1 -Check` for a headless test.
+## Cross the plains
 
-| Folder under `assets/models/` | Source archive | Role | Height |
-| --- | --- | --- | --- |
-| `male-assasin/` | `male-assasin.zip` | Assassin, both classes | 1.78 m |
-| `varkhen-the-obsidian-oathbreaker/` | `varkhen-the-obsidian-oathbreaker.zip` | Aura swordsman | 2.05 m |
-| `grim-knight-the-noble-revenant/` | `grim-knight-the-noble-revenant.zip` | Wandless martial mage | 1.95 m |
+Nine enemies start on the field. Varkhen guards the road. The Grim Knight is across the right-hand barricade. Move farther right beyond the tower to find the Scourger. King's Demon is deep to the left with a marksman and four soldiers. The HUD guides you toward the nearest living enemy when you have no lock and the nearest target is over 12 m away.
 
-Each supplied asset has a static mesh under `source/` with embedded materials. The game detects GLB, glTF with linked files, or FBX under each role folder and builds a procedural skeleton. The poses and bind weights are calibrated to these three GLBs. Other models may need different anchors or facing corrections. Keep any external buffers and textures next to the model in their original relative paths. No editor import step is needed.
+- Varkhen cycles through a delayed cleave, double sweep, slam and lunge. Parry a direct hit, then attack at close range to riposte. Roll through the radial slam.
+- The Grim Knight mixes ranged spells, teleport punches, kick and fist combinations and a summoned spear. Watch for the purple spatial rift.
+- King's Demon checks the five undead slots every 15 seconds. If one is empty, she can raise one casualty on her next summon. Interrupt her cast or defeat her first. The remaining army stays on the field.
+- The marksman fires a magic round every third shot and stabs at close range. The soldier and Scourger can deflect a sword strike. Watch the Scourger's green surge and bait its blink chain before firing again.
 
-### Linux
-
-Extract the three archives into the folders above, then run the following from the project root.
-
-```bash
-bash build-offline.sh
-godot --path .
-```
-
-If needed, pass the full executable path as the first argument to the script and use that path in place of `godot`.
-
-The first-build scripts copy the engine's bundled NuGet packages into `.godot/offline` and run `dotnet build`. The repository's `NuGet.Config` clears remote feeds. If the entire `.godot` directory is deleted, rerun the script. After editing C# code, run `dotnet build` again. For subsequent play sessions, just run `godot --path .`.
+Clear all enemies to win. Continue exploring after victory or use **F5** to reset.
 
 ## Controls
 
-| Input | Action |
+| Key | Action |
 | --- | --- |
-| WASD and mouse | Move relative to the camera and orbit |
-| Tab or middle mouse | Lock on to a visible knight or release the target |
-| Space or Shift | Directional roll, 23 stamina. The middle of the roll evades attacks |
-| 1 / 2 | Switch to Swordsman / Arcane Gunner |
-| Swordsman left click | Light strike. Click again during recovery to chain up to three hits. Riposte a staggered knight at close range |
-| Swordsman right click | Heavy strike |
-| F | Parry a frontal strike. The 0.25 s window opens after 0.04 s |
-| E | Toggle blade infusion for reach, damage and timber cuts. Drains 6 Aura per second |
-| C | Spend 30 Aura for seven seconds of faster movement, attacks and roll recovery |
-| Gunner left click | Fire the chamber at the top of the cylinder |
-| Gunner right mouse | Hold to steady the shot and zoom |
-| 3 / 4 / 5 | Select lead / fireball / lightning for the next insertion |
-| Z / X | Cycle the selected cartridge backward / forward |
-| R | Start or stop reloading. Reload replaces chambers clockwise from the firing position. Change selection while loading to mix rounds |
-| Q | Blink up to 10 m along movement or camera heading. The HUD shows the next cost and available charges |
-| H | Toggle field guide |
-| Esc | Pause, release the cursor or resume |
-| Minus / equals | Decrease / increase mouse sensitivity |
-| F5 | Reset the field |
-| Enter | Restart after victory or defeat |
+| WASD / mouse | Move / look |
+| Tab or middle mouse | Lock or unlock |
+| Space or Shift | Roll for 23 stamina, invulnerable from 0.08 to 0.46 seconds |
+| 1 / 2 | Swordsman / Arcane Gunner |
+| Sword left / right click | Combo or riposte / heavy attack |
+| F | Parry a frontal melee hit between 0.08 and 0.28 seconds |
+| E | Toggle blade infusion and slice trunks or tower posts |
+| C | Spend 30 Aura to reinforce movement, attack speed and recovery for 7 seconds |
+| Gun left / right mouse | Fire / hold to aim |
+| 3 / 4 / 5 | Select lead / fireball / lightning for reloading |
+| R | Start or stop reloading. Change selection while loading to mix rounds |
+| Z / X | Cycle cartridge selection |
+| Q in gunner mode | Blink up to 10 m along movement or camera heading |
+| Minus / equals | Adjust mouse sensitivity |
+| H / Esc | Show controls / pause |
+| Enter after defeat or victory | Restart |
 
-## Combat changes
+Each of three Blink charges costs 15 MP and returns independently after 2.5 seconds. During the 0.12 second chain delay one input can queue. With no charges, successive blinks cost 25, 35, 45 MP and so on. There is no count limit. A 1.5 second pause resets the surcharge. The starting mana pool is 100 MP. A blocked destination consumes nothing.
 
-- **Blink** costs 15 mana per charge. The three pips recover independently in 2.5 seconds. Taps within 0.12 seconds queue the next warp. A blocked destination consumes nothing. Without pips, consecutive overcasts cost 25, 35, 45 mana and so on. After a 1.5 second pause the extra cost resets. With 100 mana, a rapid chain typically allows four warps.
-- **Spell cartridges** charge a muzzle seal for 0.08 seconds. Lead fires immediately. Orange marks fire, cyan marks lightning. A violet hand seal belongs to the Grim Knight.
-- **Varkhen** swings twice and periodically ignites his body and sword. The golden phase increases movement speed, reach and damage. Parry the first swing to interrupt his combo.
-- **The Grim Knight** casts at range, flanks through mist and strikes with a punch, palm and kick. Roll through the bolt. Parry melee attacks to earn a riposte.
+The revolver accepts lead, fireball and lightning only. Fireball is the incendiary round. Fire and lightning cost 14 and 22 MP and launch through a muzzle circle after 0.08 seconds. Use fire to spread between timber pieces and lightning or heavy strikes to break masonry. Cutting uses the oak's SlicePlaneHint and a horizontal slice at the impact height on a tower post. The detached section becomes a rigid body.
 
-## First encounter
+## Assets and implementation
 
-Follow the broken road and press Tab. Watch the raised blade and the amber warning above the knight. Press F as the blade begins to swing, then left-click at close range while the knight is staggered. The four meters show health, stamina, mana and Aura from top to bottom.
+The original assets remain byte-for-byte intact in this package. See [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the exact clips and sockets. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The summoned spear is generated at SpearSocket_R. Impacts without supplied timestamps use clip-specific gameplay timing. Tune costs and damage in balance.cfg.
 
-Try E and a slash beside a tree. Switch to the gunner and aim at the palisade on the right. The starting cylinder contains lead, fireball and lightning twice in that order. Fireball costs 14 mana and lightning costs 22 when fired. Lead is free. Select 3 and reload if a spell is too costly. Burning timber can ignite nearby supports. Strike a base stone with lightning to take down the masonry above it.
+The GitHub checkout includes the Scourger as a lossless ZIP. The first build automatically extracts the original GLB into `assets/models`. No separate download is needed.
 
-## Checks
+The game reads local files. For a source-only checkout without assets, use one of these PowerShell options to install missing files from the original full-roster ZIP. The launcher verifies the archive SHA-256 before extraction.
 
-After building, run these in the project directory.
-
-```bash
-dotnet build
-godot --headless --path . --quit-after 90
-godot --headless --path . --fixed-fps 60 -- --smoke-test --require-models
+```powershell
+.\play.ps1 -Archives "$HOME\Downloads\magikill_full_roster_bundle.zip"
+.\play.ps1 -DriveFolder "PASTE_THE_SHARED_FOLDER_URL_HERE"
 ```
 
-For a front view of the models, run `godot --path . -- --inspect-models`. Close that window to leave the inspection. Use `--effect-check` for a brief scripted sequence designed for frame capture.
+## Verification
 
-The last command in the block runs a deterministic test in the live physics world and exits with a nonzero code on assertion failure. Look for `SMOKE PASS: 52 checks`. Coverage includes the whitelist, chamber rotation and loading, roll timing, parry and riposte, class changes, collision-safe blink, melee telegraphs, projectiles, destructible materials, fire propagation and victory. The test directly sets up encounters and some impacts. It does not measure GPU performance or judge input feel.
+Run in the project directory. The PowerShell launcher accepts the same optional -Godot path for inspection and tests.
 
-## Implementation
+```powershell
+.\play.ps1 -Inspect
+.\play.ps1 -Check
+```
 
-- `Main.tscn` instantiates only `GameRoot`. C# loads character models, constructs the world, rigs the meshes and generates the combat effects, HUD, physics and sound at runtime.
-- `Scripts/World` builds the 120 × 120 m field, 14 trees, a ruin, a watchtower and two barricades. Each structural piece records its supports. Cuts use a horizontal strike plane. Rubble and falling timber use GodotPhysics3D. The far ridges and distant towers are scenery.
-- `Scripts/Entities` contains the player, articulated rigs and enemy state machine. `Scripts/Combat` handles cartridges, Aura, parries and effects. `Scripts/Core` includes damage, procedural resources and the test driver.
-- Edit `balance.cfg` to adjust damage and mana costs. Sensitivity persists in `user://settings.cfg`. To opt into more expensive SDFGI, set `sdfgi=true` in its `[graphics]` section and restart. The default uses Forward+, SSAO, volumetric fog, glow and ACES. The session itself resets on restart.
+For Linux with the .NET version of Godot available as godot, use the following.
+
+```bash
+bash build-offline.sh
+godot --headless --fixed-fps 60 -- --smoke-test
+godot --path .
+```
+
+The automated suite samples each clip at 60 simulation steps per second, checks bone movement and finite transforms, exercises player input, forces selected encounters and separately tests AI move selection in the physics world. The visual check mode uses staged camera positions and advances multiple gameplay ticks per frame. Use `godot --path . -- --effect-check` with a frame capture tool to inspect those poses. Simulation rate does not measure hardware frame rate.

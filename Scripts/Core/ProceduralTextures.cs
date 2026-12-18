@@ -9,7 +9,12 @@ public sealed class ProceduralTextures
         uniform sampler2D grain : repeat_enable;
         uniform float burn_progress : hint_range(0.0,1.0) = 0.0;
         uniform float heat = 0.0;
+        uniform float cut_y;
+        uniform float side;
+        varying float local_y;
+        void vertex(){local_y=VERTEX.y;}
         void fragment(){
+            if((local_y-cut_y)*side<0.)discard;
             float n=texture(grain,UV).r;
             float mask=smoothstep(0.0,0.28,burn_progress*1.3-(1.0-n));
             ALBEDO=mix(texture(base_tex,UV).rgb,vec3(.009,.006,.004),mask);

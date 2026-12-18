@@ -8,13 +8,7 @@ public sealed class PlainsGenerator(GameRoot g)
     public void Generate()
     {
         Sky(); Terrain(); Grass();
-        foreach (var (x, z) in new (float, float)[] { (-4, 5), (6, 1), (-9, -8), (10, -10), (-16, 12), (17, 9), (-20, -24), (5, -23), (23, -19), (-28, 2), (0, 23), (31, 8), (-12, -31), (14, 28) })
-        {
-            float h = Rand(3.1f, 4.5f), d = Rand(.61f, .94f);
-            new DestructibleTree().Build(g, Land(x, z) + Y(h / 2 - .11f), V(d, h, d), true);
-        }
-        Wall(-6.8f, -3, [7, 10, 9, 7, 6, 4, 2], -.31f);
-        Tower(7, -14);
+        new ModularWorld(g).Populate();
         Fence(4, 5, .26f); Fence(-5, -13, -.52f);
         Skyline();
     }
@@ -151,18 +145,6 @@ public sealed class PlainsGenerator(GameRoot g)
         b.Build(g, p, size, wood, yaw);
         b.Supports.AddRange(supports); return b;
     }
-    private void Wall(float x, float z, int[] heights, float yaw)
-    {
-        for (int col = 0; col < heights.Length; col++)
-        {
-            DestructibleStructure? below = null;
-            for (int j = 0; j < heights[col]; j++)
-            {
-                var at = Land(x, z) + V((col - heights.Length / 2) * .94f + (j % 2) * .14f, .11f + j * .53f, 0).Rotated(Vector3.Up, yaw);
-                below = Block(at, V(.939f, .535f, .76f), false, yaw, below == null ? [] : [below]);
-            }
-        }
-    }
     private void Fence(float x, float z, float yaw)
     {
         var posts = new List<DestructibleStructure>();
@@ -176,41 +158,6 @@ public sealed class PlainsGenerator(GameRoot g)
         }
         foreach (float level in new[] { .38f, 1.05f })
             Block(Land(x, z) + V(0, level, .21f).Rotated(Vector3.Up, yaw), V(3.54f, .18f, .12f), true, yaw, posts.ToArray());
-    }
-    private void Tower(float x, float z)
-    {
-        var p = Land(x, z);
-        var top = new List<DestructibleStructure>();
-        for (int side = 0; side < 4; side++)
-            for (int col = -2; col <= 2; col++)
-            {
-                float yaw = side * Pi / 2;
-                DestructibleStructure? prev = null;
-                for (int j = 0; j < 9; j++)
-                {
-                    if (side == 0 && col == 0 && j < 5) continue;
-                    if (col == 0 && j == 6) continue;
-                    var pos = p + V(col * .91f, .06f + j * .51f, 1.89f).Rotated(Vector3.Up, yaw);
-                    var brick = Block(pos, V(.91f, .515f, .54f), false, yaw);
-                    if (prev != null) brick.Supports.Add(prev);
-                    else if (j > 0) brick.Supports.Add(top[^1]);
-                    prev = brick;
-                }
-                top.Add(prev!);
-            }
-        var deck = Block(p + Y(4.5f), V(5.4f, .28f, 5.4f), true, 0, top.ToArray());
-        var poles = new List<DestructibleStructure>();
-        foreach (int i in new[] { -1, 1 }) foreach (int j in new[] { -1, 1 })
-                poles.Add(Block(p + V(2 * i, 5.92f, 2 * j), V(.26f, 2.6f, .26f), true, 0, deck));
-        for (int i = 0; i < 4; i++)
-        {
-            float yaw = i * Pi / 2;
-            Block(p + V(0, 5.42f, 2.29f).Rotated(Vector3.Up, yaw), V(4.8f, .14f, .13f), true, yaw, deck);
-            for (int k = -2; k <= 2; k++)
-                Block(p + V(k * .95f, 5, 2.29f).Rotated(Vector3.Up, yaw), V(.12f, .79f, .12f), true, yaw, deck);
-        }
-        var roof = Block(p + Y(7.27f), V(5.7f, .2f, 5.7f), true, 0, poles.ToArray());
-        Tube(roof.Visual, Art.Iron, Y(.1f), Y(2.7f), 4.05f, .12f, 4).RotationDegrees = Y(45);
     }
     private void Skyline()
     {

@@ -15,7 +15,7 @@ public partial class PlayerController : CharacterBody3D
     private Vector3? pendingWarp;
     public Vector3 Forward => Facing(Rotation.Y);
     public Vector3 Chest => Position + Y(1.22f);
-    public bool Invincible => roll is > .16f and < .54f;
+    public bool Invincible => roll is >= .16f and <= .54f;
     private readonly HashSet<Key> keys = [];
     private bool left, right, lockPressed, heavy, queued;
     private float yaw, pitch = -.17f, roll, attack, attackLength, comboTime, shot, recoil, regenWait, stun, blinkSafe;
@@ -29,7 +29,7 @@ public partial class PlayerController : CharacterBody3D
         game = g; Blinks = new(g.Spells.Cost("blink")); Cylinder = new(g.Spells); Position = PlainsGenerator.Land(0, 9) + Y(.1f);
         CollisionLayer = 16; CollisionMask = 7; FloorSnapLength = .46f;
         Add(g, this); Collider(this, capsule, Y(.89f));
-        rig = new(this, g.Art, Role.Assassin);
+        rig = new(this, Role.Assassin);
         Camera = Add(g, new Camera3D { Current = true, Near = .055f, Far = 160, Fov = 61 });
         Camera.Position = Position + V(.67f, 2.36f, 4.2f);
     }
@@ -83,7 +83,7 @@ public partial class PlayerController : CharacterBody3D
         Target = game.Enemies.Where(e => e.Alive && Position.DistanceTo(e.Position) < 29 &&
             Facing(yaw).Dot(Flat(e.Position - Position).Normalized()) > .12f && DamageSystem.Ray(this, Chest, e.Chest, 2).Body == null)
             .OrderBy(e => Position.DistanceTo(e.Position) - Facing(yaw).Dot(Flat(e.Position - Position).Normalized()) * 8).FirstOrDefault();
-        if (Target == null) game.Message("No knight in sight");
+        if (Target == null) game.Message("No enemy in sight");
     }
     private void View(float dt)
     {
@@ -124,7 +124,7 @@ public partial class PlayerController : CharacterBody3D
         game.Fx.Teleport(rig, origin, point, Blinks.Overcasting);
         Camera.Position += point - origin; Position = point; Velocity = Vector3.Zero;
         Mana -= cost; Blinks.Spend(); blinkSafe = .14f; punch = 11;
-        roll = stun = 0; rig.Roll.Rotation = default;
+        roll = stun = 0;
         game.Sound.Play(Cue.Blink);
     }
     private void StartSwing(bool strong)
@@ -138,6 +138,7 @@ public partial class PlayerController : CharacterBody3D
         Rotation = Y(victim != null ? Heading(victim.Position - Position) : Target != null ? Heading(Target.Position - Position) : yaw);
         game.Sound.Play(Cue.Swing, strong ? 1.4f : .93f);
     }
+    public bool IncomingSlash => attack > 0 && !hit && victim == null && attack - .54f * attackLength <= .19f;
     private void Slash()
     {
         float reach = (heavy ? 2.73f : 2.41f) + (Aura.Blade ? .88f : 0);
@@ -155,6 +156,7 @@ public partial class PlayerController : CharacterBody3D
         foreach (var e in game.Enemies)
         {
             if (!e.Alive || !Connect(e.Chest, e)) continue;
+            if (e.Deflect()) { attack = 0; queued = false; stun = .42f; return; }
             e.Hurt(new(e == victim && e.Vulnerable ? game.Spells.Weapon("riposte") : power, type, e.Chest, Forward));
             contact = true;
         }
@@ -163,7 +165,7 @@ public partial class PlayerController : CharacterBody3D
             if (!b.Alive) continue;
             var p = b.Closest(center);
             if (Abs(p.Y - center.Y) > .51f || !Connect(p, b)) continue;
-            b.Damage(new(power, type, p, Forward)); contact = true;
+            b.Damage(new(heavy && !b.Wooden ? power * 1.55f : power, type, p, Forward)); contact = true;
         }
         if (contact) game.Freeze(heavy ? .094f : .055f);
     }
@@ -178,7 +180,7 @@ public partial class PlayerController : CharacterBody3D
         if ((p - Chest).Dot(-Camera.Basis.Z) < .1f) p = Chest - Camera.Basis.Z * 2;
         // Aim the physical barrel before tracing, including on the class-switch frame.
         Rotation = Y(yaw);
-        rig.Pose(0, 0, -1, false, false, true, pitch, 0);
+        rig.Hero(0, 0, -1, 0, false, true, pitch, 0, false, false, 0, Cylinder.Angle);
         var muzzle = rig.Muzzle;
         var block = DamageSystem.Ray(this, Chest, muzzle, 3);
         if (block.Body != null) { p = block.Point; muzzle = Chest; }
@@ -241,23 +243,21 @@ public partial class PlayerController : CharacterBody3D
         {
             roll = Max(0, roll - dt * (roll < .16f && Aura.Body > 0 ? 2 : 1));
             motion = rollDir * (Invincible ? 9.5f : 1.8f);
-            rig.Roll.Rotation = V(-Tau * SmoothStep(.01f, .54f, .62f - roll), 0, 0);
+
         }
         else if (attack > 0) motion = Forward * (attack / attackLength > .5f ? 1.21f : .18f);
         else if (Gunner || Target != null || !move.IsZeroApprox() || Parry.Remaining > 0)
             Rotation = Y(LerpAngle(Rotation.Y, Gunner || Target != null || Parry.Remaining > 0 ? yaw : Heading(dir), 1 - Exp(-dt * 21)));
         Velocity = motion + Y(IsOnFloor() ? -.5f : Velocity.Y - dt * 23); MoveAndSlide();
         float phase = attack > 0 ? 1 - attack / attackLength : -1;
-        rig.Pose(dt, motion.Length(), phase, combo == 1, Parry.Remaining > 0, Gunner, pitch, recoil, stun > 0 ? .27f : 0);
-        rig.Drum.Rotation = V(0, 0, Cylinder.Angle);
-        rig.Reinforce(Aura.Body > 0);
-        rig.Edge.Visible = Aura.Blade; rig.Halo.LightEnergy = Aura.Body > 0 ? 2.05f : Aura.Blade ? .67f : 0;
+        rig.Hero(dt, motion.Length(), phase, attackLength, Parry.Remaining > 0, Gunner, pitch, recoil, roll > 0, combo == 1, shot, Cylinder.Angle);
+        rig.Infuse(Aura.Body > 0, Aura.Blade, dt);
         if (Aura.Body > 0 || Aura.Blade) game.Fx.Aura(rig, Chest, dt);
         if (attack > 0)
         {
             if (phase is > .22f and < .77f)
             {
-                game.Fx.Slash(previousTip, rig.Tip, rig.RightFist, Aura.Blade);
+                game.Fx.Slash(previousTip, rig.Tip, rig.BladeBase, Aura.Blade);
             }
             previousTip = rig.Tip;
             if (phase >= .46f && !hit) { Slash(); hit = true; }
