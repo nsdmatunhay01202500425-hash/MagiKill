@@ -1,0 +1,18 @@
+public sealed class ParrySystem
+{
+    public float Remaining { get; private set; }
+    public bool Open => Remaining > .35f && Remaining <= .60f;
+    public void Raise() => Remaining = .64f;
+    public void Reset() => Remaining = 0;
+    public void Tick(float dt) => Remaining = Max(0, Remaining - dt);
+    public bool Deflect(GameRoot game, EnemyKnight enemy)
+    {
+        if (!Open) return false;
+        Reset(); enemy.Stagger(2.15f);
+        game.Freeze(.115f);
+        game.Fx.Sparks(game.Player.Chest + game.Player.Forward * .64f, "ffbe53", 32);
+        game.Sound.Play(Cue.Parry);
+        game.Message("PARRY    /    LMB  •  Riposte", 1.5f);
+        return true;
+    }
+}

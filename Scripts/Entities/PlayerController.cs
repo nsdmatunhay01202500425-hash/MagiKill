@@ -1,0 +1,262 @@
+public partial class PlayerController : CharacterBody3D
+{
+    private GameRoot game = null!;
+    private KnightRig rig = null!;
+    public Camera3D Camera = null!;
+    public EnemyKnight? Target;
+    public RevolverCylinder Cylinder = null!;
+    public readonly ParrySystem Parry = new();
+    public readonly AuraController Aura = new();
+    public bool Gunner, Hints, Aiming;
+    public float Hp = 100, Stamina = 100, Mana = 100, BlinkDelay;
+    public Vector3 Forward => Facing(Rotation.Y);
+    public Vector3 Chest => Position + Y(1.22f);
+    public bool Invincible => roll is > .16f and < .54f;
+    private readonly HashSet<Key> keys = [];
+    private bool left, right, lockPressed, heavy, queued;
+    private float yaw, pitch = -.17f, roll, attack, attackLength, comboTime, shot, recoil, regenWait, stun, blinkSafe;
+    private int combo;
+    private Vector3 rollDir, previousTip;
+    private bool hit;
+    private EnemyKnight? victim;
+    private readonly CapsuleShape3D capsule = new() { Radius = .36f, Height = 1.89f };
+    public void Spawn(GameRoot g)
+    {
+        game = g; Cylinder = new(g.Spells); Position = PlainsGenerator.Land(0, 9) + Y(.1f);
+        CollisionLayer = 16; CollisionMask = 7; FloorSnapLength = .46f;
+        Add(g, this); Collider(this, capsule, Y(.945f));
+        rig = new(this, g.Art, true);
+        Camera = Add(g, new Camera3D { Current = true, Near = .055f, Far = 160, Fov = 61 });
+        Camera.Position = Position + V(.67f, 2.36f, 4.2f);
+    }
+    public void Read(InputEvent e)
+    {
+        if (e is InputEventMouseMotion m && Target == null)
+        {
+            float gain = game.MouseSpeed * (Aiming ? .56f : 1);
+            yaw -= m.Relative.X * gain; pitch = Clamp(pitch - m.Relative.Y * gain, -1.15f, .62f);
+        }
+        if (e is InputEventKey { Pressed: true, Echo: false } k) keys.Add(k.Keycode);
+        if (e is InputEventMouseButton { Pressed: true } b)
+        {
+            left |= b.ButtonIndex == MouseButton.Left;
+            right |= b.ButtonIndex == MouseButton.Right;
+            lockPressed |= b.ButtonIndex == MouseButton.Middle;
+        }
+    }
+    public void Receive(EnemyKnight enemy)
+    {
+        if (Invincible || blinkSafe > 0 || Hp <= 0) return;
+        if (!Gunner && Forward.Dot(Flat(enemy.Position - Position).Normalized()) > -.1f && Parry.Deflect(game, enemy)) return;
+        Hp = Max(0, Hp - 24); stun = .26f; attack = 0; queued = false;
+        Cylinder.Cancel(); game.Freeze(.066f); game.Sound.Play(Cue.Impact);
+        game.Fx.Sparks(Chest, "b6361b", 11);
+        if (Hp == 0)
+        {
+            rig.Root.CreateTween().TweenProperty(rig.Root, "rotation:x", -1.47f, .6f);
+            game.Toast = "";
+        }
+    }
+    private bool Spend(float cost)
+    {
+        if (Stamina < cost) { game.Message("Stamina depleted", .58f); return false; }
+        Stamina -= cost; regenWait = .92f; return true;
+    }
+    private void Switch(bool gun)
+    {
+        if (Gunner == gun) return;
+        Gunner = gun; Aura.Clear(); Cylinder.Cancel(); Parry.Reset(); attack = 0; queued = false; combo = 0; shot = 0;
+        game.Sound.Play(Cue.Click);
+    }
+    private void Lock()
+    {
+        if (Target != null) { Target = null; return; }
+        Target = game.Enemies.Where(e => e.Alive && Position.DistanceTo(e.Position) < 29 &&
+            Facing(yaw).Dot(Flat(e.Position - Position).Normalized()) > .12f && DamageSystem.Ray(this, Chest, e.Chest, 2).Body == null)
+            .OrderBy(e => Position.DistanceTo(e.Position) - Facing(yaw).Dot(Flat(e.Position - Position).Normalized()) * 8).FirstOrDefault();
+        if (Target == null) game.Message("No knight in sight");
+    }
+    private void View(float dt)
+    {
+        if (Target != null)
+        {
+            var delta = Target.Chest - Chest;
+            if (!Target.Alive || delta.Length() > 32 || DamageSystem.Ray(this, Chest, Target.Chest, 2).Body != null) Target = null;
+            else
+            {
+                yaw = LerpAngle(yaw, Heading(delta), 1 - Exp(-dt * 18));
+                pitch = Lerp(pitch, Atan2(delta.Y - .55f, Flat(delta).Length() + 4), 1 - Exp(-dt * 14));
+            }
+        }
+        var pivot = Chest + Y(.32f);
+        Camera.Rotation = V(pitch, yaw, 0);
+        float offset = Gunner ? (Aiming ? .78f : 1.08f) : Target != null ? .84f : .78f;
+        var end = pivot + Camera.Basis.X * offset + Camera.Basis.Z * (Aiming ? 1.94f : Gunner ? 3.04f : 3.88f);
+        var wanted = Camera.Position.Lerp(end, 1 - Exp(-dt * 20));
+        var obstacle = DamageSystem.Ray(this, pivot, wanted, 3);
+        Camera.Position = obstacle.Body == null ? wanted : obstacle.Point + (pivot - wanted).Normalized() * .21f;
+        Camera.Fov = Lerp(Camera.Fov, Aiming ? 43 : 61, 1 - Exp(-dt * 12));
+        if (Target != null) Camera.LookAt(Target.Chest + Y(.12f));
+    }
+
+    // Sweep a capsule in short terrain-following segments, including the final landing.
+    public void Blink(Vector3 dir)
+    {
+        float cost = game.Spells.Cost("blink");
+        if (!Gunner || BlinkDelay > 0 || Mana < cost) return;
+        var origin = Position; var point = origin;
+        var query = new PhysicsShapeQueryParameters3D { Shape = capsule, CollisionMask = 6, Margin = .045f };
+        var space = GetWorld3D().DirectSpaceState;
+        for (int i = 1; i <= 20; i++)
+        {
+            var next = origin + dir * (i * .5f);
+            var floor = DamageSystem.Ray(this, next + Y(4), next - Y(4), 1);
+            if (floor.Body == null) break;
+            next = floor.Point + Y(.04f);
+            query.Transform = new(Basis.Identity, point + Y(.945f)); query.Motion = next - point;
+            var fraction = space.CastMotion(query)[0];
+            query.Motion = Vector3.Zero; query.Transform = new(Basis.Identity, next + Y(.945f));
+            if (fraction < 1 || space.IntersectShape(query, 1).Count != 0) break;
+            point = next;
+        }
+        if (origin.DistanceTo(point) < .48f) { game.Message("Path blocked"); return; }
+        game.Fx.Mist(Chest, true); Camera.Position += point - origin; Position = point;
+        Mana -= cost; BlinkDelay = 1.55f; blinkSafe = .17f;
+        game.Fx.Mist(Chest, true); game.Sound.Play(Cue.Blink);
+    }
+    private void StartSwing(bool strong)
+    {
+        victim = game.Enemies.FirstOrDefault(e => e.Alive && e.Vulnerable && Position.DistanceTo(e.Position) < 2.85f && DamageSystem.Ray(this, Chest, e.Chest, 2).Body == null);
+        if (!Spend(victim != null ? 8 : strong ? 27 : 15)) return;
+        heavy = strong; hit = false; queued = false;
+        combo = strong || comboTime <= 0 ? 0 : (combo + 1) % 3;
+        attackLength = (victim != null ? .65f : strong ? .98f : .54f + combo * .063f) / (Aura.Body > 0 ? 1.35f : 1);
+        attack = attackLength; comboTime = attackLength + .52f;
+        Rotation = Y(victim != null ? Heading(victim.Position - Position) : Target != null ? Heading(Target.Position - Position) : yaw);
+        game.Sound.Play(Cue.Swing, strong ? 1.4f : .93f);
+    }
+    private void Slash()
+    {
+        float reach = (heavy ? 2.73f : 2.41f) + (Aura.Blade ? .88f : 0);
+        float power = game.Spells.Weapon(heavy ? "heavy" : "light") * (Aura.Blade ? 1.58f : 1) * (1 + combo * .12f);
+        var type = Aura.Blade ? DamageType.AuraSlash : DamageType.Physical;
+        var center = Position + Y(heavy ? .81f : 1.09f);
+        bool Connect(Vector3 p, Node3D body)
+        {
+            var d = p - center;
+            if (d.Length() > reach || Flat(d).Normalized().Dot(Forward) < .22f) return false;
+            var obstacle = DamageSystem.Ray(this, center, p, 2).Body;
+            return obstacle == null || obstacle == body;
+        }
+        bool contact = false;
+        foreach (var e in game.Enemies)
+        {
+            if (!e.Alive || !Connect(e.Chest, e)) continue;
+            e.Hurt(new(e == victim && e.Vulnerable ? game.Spells.Weapon("riposte") : power, type, e.Chest, Forward));
+            contact = true;
+        }
+        foreach (var b in game.Props)
+        {
+            if (!b.Alive) continue;
+            var p = b.Closest(center);
+            if (Abs(p.Y - center.Y) > .51f || !Connect(p, b)) continue;
+            b.Damage(new(power, type, p, Forward)); contact = true;
+        }
+        if (contact) game.Freeze(heavy ? .094f : .055f);
+    }
+    private void Shoot()
+    {
+        if (shot > 0) return;
+        if (Cylinder.Next is not Ammo id) { game.Sound.Play(Cue.Click); game.Message("Empty chamber    /    R  Reload"); return; }
+        var spell = game.Spells[id];
+        if (Mana < spell.Mana) { game.Message("Waiting for mana"); return; }
+        var camera = Camera.GlobalPosition;
+        var p = Target?.Chest ?? DamageSystem.Ray(this, camera, camera - Camera.Basis.Z * 85).Point;
+        if ((p - Chest).Dot(-Camera.Basis.Z) < .1f) p = Chest - Camera.Basis.Z * 2;
+        // Aim the physical barrel before tracing, including on the class-switch frame.
+        Rotation = Y(yaw);
+        rig.Pose(0, 0, -1, false, false, true, pitch, 0);
+        var muzzle = rig.Muzzle;
+        var block = DamageSystem.Ray(this, Chest, muzzle, 3);
+        if (block.Body != null) { p = block.Point; muzzle = Chest; }
+        var dir = (p - muzzle).Normalized();
+        if (!Aiming && Target == null && block.Body == null) dir = (dir + V(game.Rng.RandfRange(-.017f, .017f), game.Rng.RandfRange(-.017f, .017f), 0)).Normalized();
+        game.Fx.Shoot(muzzle, dir, spell);
+        Cylinder.Spend(); Mana -= spell.Mana; shot = .35f; recoil = .32f;
+    }
+    private void GunInput(Vector3 dir)
+    {
+        if (keys.Contains(Key.Q)) Blink(dir);
+        if (keys.Contains(Key.Key3)) Cylinder.Select(Ammo.StandardBullet);
+        if (keys.Contains(Key.Key4)) Cylinder.Select(Ammo.FireballCartridge);
+        if (keys.Contains(Key.Key5)) Cylinder.Select(Ammo.LightningCartridge);
+        if (keys.Contains(Key.Z) || keys.Contains(Key.X)) Cylinder.Select((Ammo)(((int)Cylinder.Selected + (keys.Contains(Key.X) ? 1 : 2)) % 3));
+        if (keys.Contains(Key.R))
+        {
+            if (Cylinder.Loading) Cylinder.Cancel(); else Cylinder.Reload();
+        }
+        if (left) Shoot();
+    }
+    public void Tick(float dt)
+    {
+        regenWait -= dt; shot -= dt; stun -= dt; comboTime -= dt; blinkSafe -= dt; BlinkDelay = Max(0, BlinkDelay - dt);
+        recoil = MoveToward(recoil, 0, dt * 1.96f);
+        if (regenWait <= 0) Stamina = Min(100, Stamina + dt * 24);
+        Mana = Min(100, Mana + dt * 5.2f); Aura.Tick(dt); Parry.Tick(dt);
+        if (Cylinder.Tick(dt)) game.Sound.Play(Cue.Click);
+        if (keys.Contains(Key.Key1)) Switch(false);
+        if (keys.Contains(Key.Key2)) Switch(true);
+        if (lockPressed || keys.Contains(Key.Tab)) Lock();
+        Aiming = Gunner && Input.IsMouseButtonPressed(MouseButton.Right);
+        View(dt);
+        float Axis(Key a, Key b) => (Input.IsKeyPressed(a) ? 1 : 0) - (Input.IsKeyPressed(b) ? 1 : 0);
+        var move = V(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W)).Rotated(Vector3.Up, yaw).Normalized();
+        var dir = move.IsZeroApprox() ? Facing(yaw) : move;
+        if (roll <= 0 && stun <= 0 && attack <= 0 && Parry.Remaining <= 0)
+        {
+            if ((keys.Contains(Key.Space) || keys.Contains(Key.Shift)) && Spend(23))
+            {
+                roll = .62f; rollDir = dir; Rotation = Y(Heading(dir)); Cylinder.Cancel();
+                game.Fx.Mist(Position); game.Sound.Play(Cue.Roll);
+            }
+            else if (Gunner) GunInput(dir);
+            else
+            {
+                if (keys.Contains(Key.E)) Aura.Infuse();
+                if (keys.Contains(Key.C)) Aura.Reinforce();
+                if (keys.Contains(Key.F) && Spend(10)) Parry.Raise();
+                else if (left || right || queued) { queued = false; StartSwing(right); }
+            }
+        }
+        else if (left && attack > 0 && attack < .28f && !heavy) queued = true;
+        var motion = move * (Aiming ? 2.45f : Aura.Body > 0 ? 6.4f : 4.75f);
+        if (stun > 0 || Parry.Remaining > 0) motion *= .18f;
+        if (roll > 0)
+        {
+            roll = Max(0, roll - dt * (roll < .16f && Aura.Body > 0 ? 2 : 1));
+            motion = rollDir * (Invincible ? 9.5f : 1.8f);
+            rig.Roll.Rotation = V(-Tau * SmoothStep(.01f, .54f, .62f - roll), 0, 0);
+        }
+        else if (attack > 0) motion = Forward * (attack / attackLength > .5f ? 1.21f : .18f);
+        else if (Gunner || Target != null || !move.IsZeroApprox() || Parry.Remaining > 0)
+            Rotation = Y(LerpAngle(Rotation.Y, Gunner || Target != null || Parry.Remaining > 0 ? yaw : Heading(dir), 1 - Exp(-dt * 21)));
+        Velocity = motion + Y(IsOnFloor() ? -.5f : Velocity.Y - dt * 23); MoveAndSlide();
+        float phase = attack > 0 ? 1 - attack / attackLength : -1;
+        rig.Pose(dt, motion.Length(), phase, combo == 1, Parry.Remaining > 0, Gunner, pitch, recoil, stun > 0 ? .27f : 0);
+        rig.Drum.Rotation = V(0, 0, Cylinder.Angle);
+        rig.Reinforce(Aura.Body > 0);
+        rig.Edge.Visible = Aura.Blade; rig.Halo.LightEnergy = Aura.Body > 0 ? 2.05f : Aura.Blade ? .67f : 0;
+        if (attack > 0)
+        {
+            if (phase is > .22f and < .77f)
+            {
+                game.Fx.Line(previousTip, rig.Tip, Aura.Blade ? "ffac26" : "afb7bf", Aura.Blade ? .043f : .013f, .145f);
+                if (Aura.Blade) game.Fx.Line(previousTip.Lerp(Chest, .17f), rig.Tip.Lerp(Chest, .17f), "ff7322", .012f, .19f);
+            }
+            previousTip = rig.Tip;
+            if (phase >= .46f && !hit) { Slash(); hit = true; }
+            attack = Max(0, attack - dt);
+        }
+        keys.Clear(); left = right = lockPressed = false;
+    }
+}
