@@ -9,8 +9,8 @@ public sealed class ParrySystem
     {
         if (!Open) return false;
         Reset(); enemy.Stagger(2.15f);
-        game.Freeze(.115f);
-        game.Fx.Sparks(game.Player.Chest + game.Player.Forward * .64f, "ffbe53", 32);
+        game.Freeze(.07f);
+        game.Fx.Parry(game.Player.Chest + game.Player.Forward * .64f, game.Player.Forward);
         game.Sound.Play(Cue.Parry);
         game.Message("PARRY    /    LMB  •  Riposte", 1.5f);
         return true;

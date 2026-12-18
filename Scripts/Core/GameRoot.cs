@@ -14,6 +14,7 @@ public partial class GameRoot : Node3D
     public string Toast = "";
     private float toastTime, stop;
     private SmokeTest? smoke;
+    private EffectCheck? effects;
     private readonly ConfigFile settings = new();
     private const string FileName = "user://settings.cfg";
     public override void _Ready()
@@ -25,10 +26,21 @@ public partial class GameRoot : Node3D
         Art = new(); Fx = new(this); Sound = Add(this, new ProceduralAudio());
         new PlainsGenerator(this).Generate();
         Player = new(); Player.Spawn(this);
-        foreach (var at in new[] { PlainsGenerator.Land(0, -2), PlainsGenerator.Land(-7, -16), PlainsGenerator.Land(10, -6) }) new EnemyKnight().Spawn(this, at);
+        new EnemyKnight().Spawn(this, PlainsGenerator.Land(0, -2), false);
+        new EnemyKnight().Spawn(this, PlainsGenerator.Land(9, -7), true);
+        if (OS.GetCmdlineUserArgs().Contains("--inspect-models"))
+        {
+            Player.Camera.Position = V(0, 1.33f, 13.2f);
+            Player.Camera.LookAt(V(0, 1.18f, 9));
+            Player.Position = PlainsGenerator.Land(-1.75f, 9); Player.Rotation = Y(Pi);
+            Enemies[0].Position = PlainsGenerator.Land(0, 9);
+            Enemies[1].Position = PlainsGenerator.Land(1.75f, 9);
+            Paused = true; return;
+        }
         Add(Add(this, new CanvasLayer()), new HudOverlay { Game = this });
         Input.MouseMode = Input.MouseModeEnum.Captured;
         if (OS.GetCmdlineUserArgs().Contains("--smoke-test")) smoke = new(this);
+        if (OS.GetCmdlineUserArgs().Contains("--effect-check")) effects = new(this);
         GD.Print($"MagiKill ready | {Props.Count} destructibles | {Enemies.Count} knights");
     }
     public void Freeze(float duration) => stop = Max(stop, duration);
@@ -58,6 +70,7 @@ public partial class GameRoot : Node3D
     public override void _PhysicsProcess(double delta)
     {
         if (Paused) return;
+        if (effects != null) { effects.Step(); return; }
         float dt = (float)delta;
         if ((stop -= dt) > 0) return;
         smoke?.Step();

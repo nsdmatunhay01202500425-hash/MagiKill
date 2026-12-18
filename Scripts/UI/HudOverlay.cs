@@ -47,7 +47,23 @@ public partial class HudOverlay : Control
         Text(cyl.Loading ? "LOADING" : "R   /   LOAD", x, center.Y - 23, 14, gold);
         var selected = Game.Spells[cyl.Selected];
         Text(selected.Name, x, center.Y + 6, 22, selected.Color);
-        Text(P.BlinkDelay > 0 ? $"Blink   {P.BlinkDelay:F1}s" : P.Mana < Game.Spells.Cost("blink") ? "Blink   •   Low mana" : "Q    Blink", x, center.Y + 37, 16, ivory);
+        var pool = P.Blinks;
+        var cyan = new Color("89e8ff");
+        Text("Q   Blink", x, center.Y + 37, 16, ivory);
+        for (int i = 0; i < 3; i++)
+        {
+            var at = new Vector2(x + 79 + 19 * i, center.Y + 31);
+            float fill = pool.Fill(i);
+            if (fill >= 1)
+            {
+                for (int j = 10; j >= 5; j -= 2) DrawCircle(at, j, new Color(cyan, .15f));
+                DrawCircle(at, 3, Colors.White);
+            }
+            else if (fill > 0) DrawArc(at, 7, -Pi / 2, Tau * fill - Pi / 2, 22, cyan, 1.7f, true);
+            Diamond(at, 6, fill >= 1 ? cyan : new Color("50697b"));
+        }
+        Text(pool.Overcasting ? $"Overcast  ·  {pool.Cost} MP" : $"{pool.Cost} MP", x, center.Y + 61, 14,
+            P.Mana < pool.Cost ? new Color("ff8769") : pool.Overcasting ? new Color("d3a4ff") : cyan);
     }
     public override void _Process(double delta) => QueueRedraw();
     public override void _Draw()
@@ -60,15 +76,17 @@ public partial class HudOverlay : Control
         Bar(32, 61, 291, 12, P.Hp / 100, "ad3831");
         Bar(32, 84, 247, 8, P.Stamina / 100, "759665");
         Bar(32, 103, 207, 7, P.Mana / 100, "487fbe");
+        if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
         Bar(32, 121, 207, 7, P.Aura.Energy / 100, "df9e36");
         Text("THE  ASHEN  WATCH", screen.X - 228, 46, 16, gold);
-        Text($"Hollows slain     {3 - left} / 3", screen.X - 227, 73, 18, ivory);
+        Text($"Watchers slain     {Game.Enemies.Count - left} / {Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
         foreach (var e in Game.Enemies)
         {
             if (!e.Alive || P.Camera.IsPositionBehind(e.Chest) || P.Position.DistanceTo(e.Position) > 16 && P.Target != e) continue;
             if (P.Target != e && e.Mode == EnemyKnight.State.Patrol) continue;
             var pos = P.Camera.UnprojectPosition(e.Position + Y(2.31f));
             Bar(pos.X - 51, pos.Y, 102, 6, e.Hp / 145, "a33b2d");
+            Text(e.Mage ? "GRIM KNIGHT" : e.Infused ? "VARKHEN   •   AURA" : "VARKHEN", pos.X, pos.Y - 28, 14, e.Mage ? new Color("b0bdff") : gold, true);
             if (e.Vulnerable) Text("RIPOSTE", pos.X, pos.Y - 9, 14, gold, true);
             if (e.Mode == EnemyKnight.State.Windup) Diamond(pos + Vector2.Up * 16, 7, new("ff9e55"));
         }

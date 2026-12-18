@@ -6,3 +6,6 @@ obj/
 .idea/
 *.user
 *.log
+
+# Local models from the supplied archives
+/assets/models/

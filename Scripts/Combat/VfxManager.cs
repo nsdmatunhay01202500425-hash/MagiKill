@@ -1,140 +1,227 @@
-public sealed class VfxManager(GameRoot g)
+public sealed partial class VfxManager
 {
-    private sealed class Fleck(Node3D n, Vector3 vel, float life, float fall)
-    {
-        public Node3D Node = n;
-        public Vector3 Speed = vel, Scale = n.Scale;
-        public float Time = life, Duration = life, Gravity = fall;
-    }
-    private sealed class Orb(Node3D model, Vector3 velocity, float damage)
-    {
-        public Node3D Node = model;
-        public Vector3 Velocity = velocity;
-        public float Power = damage, Life = 3;
-    }
-    private readonly List<Fleck> active = [];
+    private readonly GameRoot g;
+    private readonly ParticleField particles;
+    private readonly Shader sealShader = ArcaneSeal.MakeShader();
+    private readonly List<ArcaneSeal> seals = [];
     private readonly List<Orb> shots = [];
+    private readonly List<Pending> pending = [];
+    private readonly List<Fragment> debris = [];
     private readonly Dictionary<string, Material> colors = [];
-    private readonly Mesh sphere = new SphereMesh { Radius = 1, Height = 2, RadialSegments = 8, Rings = 4 };
-    private readonly Mesh cube = new BoxMesh();
-    private float R(float a, float b) => g.Rng.RandfRange(a, b);
+    private readonly Mesh chipMesh = new BoxMesh(), stoneMesh = new SphereMesh { Height = 1, Radius = .5f, RadialSegments = 6, Rings = 3 };
+    private readonly RandomNumberGenerator random = new() { Seed = 6371 };
+    private sealed class Orb(Node3D node, Vector3 velocity, float power, bool hostile)
+    {
+        public readonly Node3D Node = node;
+        public readonly Vector3 Velocity = velocity;
+        public readonly float Power = power;
+        public readonly bool Hostile = hostile;
+        public float Life = 3;
+    }
+    private sealed record Pending(ArcaneSeal Seal, Spell Spell, Vector3 Origin, Vector3 Direction, KnightRig? Rig);
+    private sealed class Fragment(Node3D node, Vector3 velocity, Vector3 angular, float life)
+    {
+        public readonly Node3D Node = node;
+        public Vector3 Speed = velocity, Spin = angular;
+        public float Life = life;
+    }
+    public VfxManager(GameRoot game)
+    {
+        g = game; particles = new(g);
+    }
+    public int SpellCircles { get; private set; }
+    public int SpellsLaunched { get; private set; }
+    public int MageShots { get; private set; }
+    public int LiveParticles => particles.Count;
+    public Vector3 LastShotCenter { get; private set; }
+    public Vector3 LastSealCenter { get; private set; }
+    private float R(float a, float b) => random.RandfRange(a, b);
     private Vector3 Jitter() => V(R(-1, 1), R(-1, 1), R(-1, 1));
     private Material ColorMat(string c)
     {
         if (!colors.TryGetValue(c, out var m)) colors[c] = m = Glow(c, 4);
         return m;
     }
-    private void FleckAt(Vector3 p, Material mat, Vector3 velocity, float life, Vector3 size, float gravity, bool round = false)
-    {
-        if (active.Count > 560) return;
-        var n = ShowMesh(g, round ? sphere : cube, mat, p);
-        n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        n.Quaternion = new Quaternion(Vector3.Up, velocity.Normalized());
-        n.Scale = size; active.Add(new(n, velocity, life, gravity));
-    }
+    private int lightCount;
     public void Flash(Vector3 p, string hex, float energy, float duration, float range = 5)
     {
+        if (lightCount >= 18) return;
+        lightCount++;
         var n = Add(g, new OmniLight3D { Position = p, LightColor = new(hex), LightEnergy = energy, OmniRange = range });
-        var t = n.CreateTween(); t.TweenProperty(n, "light_energy", 0, duration); t.TweenCallback(Callable.From(n.QueueFree));
+        var t = n.CreateTween(); t.TweenProperty(n, "light_energy", 0, duration);
+        t.TweenCallback(Callable.From(() => { lightCount--; n.QueueFree(); }));
     }
     public void Sparks(Vector3 p, string hex, int count = 12)
     {
         for (int i = 0; i < count; i++)
-            FleckAt(p, ColorMat(hex), Jitter() * R(1, 5) + Y(1.5f), R(.14f, .57f), V(.019f, R(.07f, .26f), .019f), 8);
-        Flash(p, hex, 2, .17f);
+            particles.Emit(p, Jitter() * R(1, 5) + Y(1.5f), hex, R(.012f, .032f), R(.18f, .65f), 8, 1.35f, .4f, stretch: .73f, bounce: true);
+        Flash(p, hex, 1.6f, .14f);
     }
-    public void Chips(Vector3 p, bool wood, int count = 5)
+    public void Chips(Vector3 p, bool wood, int count = 5, Vector3 direction = default)
     {
+        var dir = Flat(direction).Normalized();
+        for (int i = 0; i < count && debris.Count < 112; i++)
+        {
+            var vel = dir * R(1, 4) + Jitter() * V(2, wood ? .7f : 2, 2) + Y(R(.3f, 2.1f));
+            var node = ShowMesh(g, wood ? chipMesh : stoneMesh, wood ? g.Art.Heart : g.Art.Stone, p);
+            node.Scale = wood ? V(.02f, .018f, R(.062f, .19f)) : Vector3.One * R(.045f, .126f);
+            node.Quaternion = new Quaternion(Vector3.Back, vel.Normalized());
+            debris.Add(new(node, vel, Jitter() * 14, R(.42f, 1.2f)));
+        }
         for (int i = 0; i < count; i++)
-            FleckAt(p, wood ? g.Art.Heart : g.Art.Stone, Jitter() * 3 + Y(2), R(.24f, .72f), wood ? V(.045f, .24f, .033f) : Vector3.One * R(.04f, .14f), 10);
+        {
+            particles.Emit(p + Jitter() * .18f, dir * .6f + Jitter() * 1.7f + Y(.63f), wood ? "b99a6c" : "77787a",
+                wood ? .21f : .59f, R(.47f, 1.63f), -.16f, 1.52f, 1.4f, true, .53f);
+            if (wood) particles.Emit(p, Jitter() * V(3, .44f, 3), "d9ae71", .012f, .73f, 1.5f, 1.8f, .4f, opacity: .5f);
+        }
     }
     public void Mist(Vector3 p, bool dark = false)
     {
-        for (int i = 0; i < 17; i++)
-            FleckAt(p + Jitter() * .35f, dark ? g.Art.Black : g.Art.Grass, Jitter() * 1.33f + Y(1), R(.27f, .73f), Vector3.One * R(.078f, dark ? .39f : .16f), -.7f, true);
-        if (dark) Sparks(p, "99b7ff", 16);
+        for (int i = 0; i < 16; i++) particles.Emit(p + Jitter() * .26f, Jitter() * 1.25f + Y(.54f),
+            dark ? "171320" : "8c7861", R(.24f, .62f), R(.41f, .97f), -.31f, 1.57f, 2.6f, true, .67f);
     }
     public void Flame(Vector3 p, float scale)
     {
-        for (int i = 0; i < 5; i++)
-            FleckAt(p + Jitter() * .31f, ColorMat(i % 2 == 0 ? "ff5010" : "ffab2c"), Y(R(1, 2.3f)) + Jitter() * .45f, R(.23f, .47f), V(.078f, .26f, .075f) * scale, -1, true);
-        FleckAt(p + Y(.5f), g.Art.Black, Y(1.33f) + Jitter() * .37f, .88f, V(.23f, .22f, .26f), -.4f, true);
+        float s = Clamp(scale, .64f, 1.6f);
+        for (int i = 0; i < 6; i++)
+        {
+            var origin = p + Jitter() * .23f;
+            var v = Y(R(.8f, 1.8f)) + Jitter() * .37f;
+            particles.Emit(origin, v, "ffd580", .136f * s, .28f, -1.2f, .65f, 1.6f, stretch: .45f);
+            particles.Emit(origin + Y(.07f), v, "ff4512", .22f * s, .58f, -.54f, .6f, 2.9f, opacity: .69f, stretch: .59f);
+            particles.Emit(origin, v + Jitter() * .71f, "ff3511", R(.01f, .032f), R(.63f, 1.51f), -.62f, .6f, 2.4f, stretch: .67f);
+        }
+        particles.Emit(p + Y(.45f), Y(1.11f) + Jitter() * .31f, "25232a", .73f, 1.69f, -.36f, .42f, 1.65f, true, .77f);
         Flash(p, "ff6b24", R(.9f, 2.5f), .26f, 3);
     }
     public void Explosion(Vector3 p)
     {
         Sparks(p, "ff7a18", 52); Mist(p, true);
-        for (int i = 0; i < 24; i++) FleckAt(p, ColorMat(i % 2 == 0 ? "ff4e18" : "ffaf44"), Jitter() * 6, .46f, Vector3.One * R(.17f, .68f), -2, true);
+        for (int i = 0; i < 26; i++) particles.Emit(p, Jitter() * 6, i % 2 == 0 ? "ff4815" : "ffbd5f", R(.45f, 1.14f), .52f, -2, 1.5f, 1.32f);
+        Wave(p, Vector3.Up, "ff8838", 6.5f);
         Flash(p, "ff7224", 10, .47f, 10); g.Sound.Play(Cue.Fire);
     }
-    public void Line(Vector3 a, Vector3 b, string hex, float width, float life)
+    public void Line(Vector3 a, Vector3 b, string color, float width, float life)
     {
         if (a.DistanceSquaredTo(b) < .00001f) return;
-        var n = Tube(g, ColorMat(hex), a, b, width, width * .65f, 5);
+        var n = Tube(g, ColorMat(color), a, b, width, width * .65f, 5);
         n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        active.Add(new(n, default, life, 0));
+        var tween = n.CreateTween(); tween.TweenProperty(n, "scale", V(.01f, 1, .01f), life);
+        tween.TweenCallback(Callable.From(n.QueueFree));
     }
     private void Bolt(Vector3 p, Vector3 end, float width)
     {
-        int steps = Clamp((int)(p.DistanceTo(end) * 2), 5, 60);
+        int steps = Clamp((int)(p.DistanceTo(end) * 2), 5, 42);
         var last = p;
         for (int i = 1; i <= steps; i++)
         {
             var next = i == steps ? end : p.Lerp(end, (float)i / steps) + Jitter() * .24f;
-            Line(last, next, "a5dfff", width, .21f);
+            Line(last, next, "6ee7ff", width, .21f);
+            Line(last, next, "ffffff", width * .56f, .25f);
             if (i % 4 == 1) Line(next, next + Jitter() * .84f, "579eff", width * .44f, .17f);
             last = next;
         }
     }
-    public void Shoot(Vector3 from, Vector3 dir, Spell spell)
+    private void Wave(Vector3 center, Vector3 normal, string color, float size)
+    {
+        seals.Add(new(g, sealShader, SealKind.Wave, center, normal, size, .25f, .09f, color, "ffffff"));
+    }
+    public ArcaneSeal Sign(Vector3 center, Vector3 normal)
+    {
+        var seal = new ArcaneSeal(g, sealShader, SealKind.Rune, center, normal, 1.6f, .86f, .42f, "a866ff", "80edff");
+        seals.Add(seal); return seal;
+    }
+    public void Cast(Vector3 p, Vector3 dir)
+    {
+        MageShots++; Sparks(p, "945cff", 24); Wave(p, dir, "81f0ff", 2.5f);
+        Projectile(p, dir, 17, true); g.Sound.Play(Cue.Thunder, .51f);
+    }
+    private void Projectile(Vector3 from, Vector3 dir, float power, bool hostile)
+    {
+        var n = Pivot(g, from);
+        Oval(n, ColorMat(hostile ? "a968ff" : "ff9426"), default, Vector3.One * .139f);
+        Add(n, new OmniLight3D { LightColor = new(hostile ? "996afa" : "ff6d25"), LightEnergy = 3, OmniRange = 4 });
+        shots.Add(new(n, dir * (hostile ? 13 : 25), power, hostile));
+    }
+    public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null)
     {
         g.Sound.Play(Cue.Click, .65f);
-        if (spell.Type == DamageType.Fire)
+        if (spell.Type == DamageType.Physical)
         {
-            var n = Pivot(g, from);
-            Oval(n, ColorMat("ff842b"), default, Vector3.One * .19f);
-            Add(n, new OmniLight3D { LightColor = new("ff6d25"), LightEnergy = 3, OmniRange = 4 });
-            shots.Add(new(n, dir * 25, spell.Power)); g.Sound.Play(Cue.Fire, .52f); return;
+            var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
+            Line(from, p, "ffd891", .011f, .07f); Flash(from, "ffc574", 3, .11f);
+            if (body != null) Sparks(p, "ffc48e", 6);
+            g.Sound.Play(Cue.Shot);
+            DamageSystem.Apply(body, new(spell.Power, spell.Type, p, dir)); return;
+        }
+        bool fire = spell.Type == DamageType.Fire;
+        string color = fire ? "ff7a1a" : "6ee7ff";
+        var seal = new ArcaneSeal(g, sealShader, fire ? SealKind.Fire : SealKind.Lightning, from + dir * .12f, dir, .85f, .08f, .35f,
+            color, fire ? "ffd580" : "ffffff");
+        SpellCircles++; seals.Add(seal); pending.Add(new(seal, spell, from, dir, rig));
+        for (int i = 0; i < 21; i++) particles.Emit(seal.Center, Jitter() * 1.67f, color, .017f, R(.13f, .4f), .6f, 1, 2, stretch: .63f);
+    }
+    private void Launch(Pending q, Vector3 from)
+    {
+        var dir = q.Direction;
+        LastSealCenter = q.Seal.Center; LastShotCenter = from + dir * .12f; SpellsLaunched++;
+        bool fire = q.Spell.Type == DamageType.Fire;
+        string color = fire ? "ff7a1a" : "6ee7ff";
+        Wave(LastSealCenter, dir, color, 1.96f); Flash(from, color, 4, .17f);
+        if (fire)
+        {
+            Projectile(from, dir, q.Spell.Power, false); g.Sound.Play(Cue.Fire, .52f); return;
         }
         var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
-        if (spell.Type == DamageType.Lightning)
-        {
-            Bolt(from, p, .043f); Bolt(p, p + Y(23), .087f);
-            Bolt(p, p + V(.85f, 5.7f, -.3f), .027f);
-            Bolt(p, p + V(-1.16f, 4.2f, .11f), .019f);
-            Sparks(from, "88bdff", 9);
-            Flash(p - dir * .53f, "81bcff", 17, .31f, 12); Sparks(p, "aaddff", 25); g.Sound.Play(Cue.Thunder);
-            foreach (var b in g.Props)
-                if (b.Alive && b != body && b.Closest(p).DistanceTo(p) < 1.05f) b.Damage(new(spell.Power, spell.Type, p, dir));
-        }
-        else
-        {
-            Line(from, p, "ffd891", .011f, .07f);
-            Flash(from, "ffc574", 3, .11f); if (body != null) Sparks(p, "ffc48e", 6); g.Sound.Play(Cue.Shot);
-        }
-        DamageSystem.Apply(body, new(spell.Power, spell.Type, p, dir));
+        Bolt(from, p, .034f); Bolt(p, p + Y(23), .081f); Bolt(p, p + V(.85f, 5.7f, -.3f), .027f);
+        Bolt(p, p + V(-1.16f, 4.2f, .11f), .019f); Sparks(from, "88bdff", 9);
+        Flash(p - dir * .53f, "81bcff", 17, .31f, 12); Sparks(p, "aaddff", 25); g.Sound.Play(Cue.Thunder);
+        foreach (var b in g.Props)
+            if (b.Alive && b != body && b.Closest(p).DistanceTo(p) < 1.05f) b.Damage(new(q.Spell.Power, DamageType.Lightning, p, dir));
+        DamageSystem.Apply(body, new(q.Spell.Power, DamageType.Lightning, p, dir));
     }
     public void Tick(float dt)
     {
+        for (int i = seals.Count - 1; i >= 0; i--) if (!seals[i].Tick(dt)) seals.RemoveAt(i);
+        for (int i = pending.Count - 1; i >= 0; i--)
+        {
+            var q = pending[i]; var from = q.Origin;
+            if (q.Rig != null && q.Rig.Gun.Visible && q.Rig.Muzzle.DistanceTo(from) < .64f &&
+                DamageSystem.Ray(g.Player, g.Player.Chest, q.Rig.Muzzle, 3).Body == null) from = q.Rig.Muzzle;
+            q.Seal.Face(from + q.Direction * .12f, q.Direction);
+            if (q.Seal.Age < .08f) continue;
+            Launch(q, from); pending.RemoveAt(i);
+        }
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i]; var p = s.Node.Position;
-            var result = DamageSystem.Ray(g, p, p + s.Velocity * dt);
+            var result = DamageSystem.Ray(g, p, p + s.Velocity * dt, s.Hostile ? 19u : 7u);
             s.Node.Position = result.Point;
-            FleckAt(p, ColorMat("ff6712"), Jitter(), .25f, Vector3.One * .13f, 0, true);
+            var spin = Facing(s.Life * 34);
+            particles.Emit(p, spin * 2, s.Hostile ? "8f5cff" : "ff6817", .36f, .25f, 0, 3, 2);
+            particles.Emit(p, Jitter() * 2, s.Hostile ? "6ee7ff" : "ffc567", .044f, .37f, 1, 2, 3, stretch: .45f);
+            if (!s.Hostile) particles.Emit(p, Y(.61f), "463533", .35f, .41f, -1, 1, 2, true, .6f);
             if (result.Body != null || (s.Life -= dt) <= 0)
             {
-                DamageSystem.Blast(g, result.Point, s.Power);
+                if (s.Hostile)
+                {
+                    if (result.Body == g.Player) g.Player.ArcaneDamage(s.Power);
+                    MartialImpact(result.Point, s.Velocity.Normalized());
+                }
+                else DamageSystem.Blast(g, result.Point, s.Power);
                 s.Node.QueueFree(); shots.RemoveAt(i);
             }
         }
-        for (int i = active.Count - 1; i >= 0; i--)
+        for (int i = debris.Count - 1; i >= 0; i--)
         {
-            var f = active[i];
-            if ((f.Time -= dt) <= 0) { f.Node.QueueFree(); active.RemoveAt(i); continue; }
-            f.Speed -= Y(f.Gravity * dt); f.Node.Position += f.Speed * dt;
-            float size = Min(1, f.Time / f.Duration * 1.4f);
-            f.Node.Scale = f.Scale * V(size, f.Speed.IsZeroApprox() ? 1 : size, size);
+            var f = debris[i];
+            if ((f.Life -= dt) <= 0) { f.Node.QueueFree(); debris.RemoveAt(i); continue; }
+            f.Speed = (f.Speed - Y(dt * 10)) * Exp(-.75f * dt);
+            f.Node.Position += f.Speed * dt; f.Node.Rotation += f.Spin * dt;
+            var pos = f.Node.Position; float h = PlainsGenerator.Ground(pos.X, pos.Z);
+            if (pos.Y < h && f.Speed.Y < 0) { f.Speed = V(f.Speed.X, -f.Speed.Y * .55f, f.Speed.Z) * .64f; f.Spin *= .53f; }
+            if (f.Life < .18f) f.Node.Scale *= Exp(-dt * 16);
         }
+        particles.Tick(dt);
     }
 }

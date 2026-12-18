@@ -111,7 +111,7 @@ public partial class DestructibleStructure : StaticBody3D, IDestructible
         if (dir.IsZeroApprox()) dir = Vector3.Right;
         body.LinearVelocity = dir * (cut.HasValue ? 1.4f : 3.2f) + Y(1.35f);
         body.AngularVelocity = Vector3.Up.Cross(dir) * (Upright ? 1.55f : 4.2f);
-        G.Fx.Chips(Position + Y(low - Size.Y / 2 + .1f), Wooden, 14);
+        G.Fx.Chips(Position + Y(low - Size.Y / 2 + .03f), Wooden, 14, direction);
         G.Sound.Play(Cue.Rubble, .5f);
         G.Remains.Add(body);
     }
