@@ -1,5 +1,6 @@
 public partial class HudOverlay : Control
 {
+    public bool Study, GuardStudy;
     public GameRoot Game = null!;
     private PlayerController P => Game.Player;
     private readonly Color gold = new("d7b675"), ivory = new("f1e8d5"), ink = new("0b0f14ea");
@@ -65,16 +66,74 @@ public partial class HudOverlay : Control
         Text(pool.Overcasting ? $"Overcast  ·  {pool.Cost} MP" : $"{pool.Cost} MP", x, center.Y + 61, 14,
             P.Mana < pool.Cost ? new Color("ff8769") : pool.Overcasting ? new Color("d3a4ff") : cyan);
     }
+    private void BitePanel(float mid, float h)
+    {
+        if (!Study && P.Broken > 0) Text($"POISE BROKEN    {P.Broken:F1}s", mid, h * .66f, 24, gold, true);
+        if (P.Grappler != null)
+        {
+            float y = h * (P.Mounted?.835f:.76f);
+            DrawRect(new(mid-192, y-66, 384, 138), ink);
+            Text(P.Mounted?$"EVADE    {P.Answered+1} / 9":"BREAK FREE",mid,y-38,19,gold,true);
+            DrawRect(new(mid-32,y-26,64,62),gold,false,2);
+            Text(P.CurrentPrompt.ToString(),mid,y+20,41,P.Mounted && P.Responded ? new Color(P.Matches[P.Answered]?"81dba5":"ff6056"):ivory,true);
+            Text(P.Mounted?$"{P.Correct} / 9":$"{P.Correct} / 8",mid-116,y+11,25,ivory,true);
+            Text($"{P.TimeLeft:F1} s",mid+116,y+11,25,P.TimeLeft<2 ? new Color("ff7265"):ivory,true);
+            for(int j=0;j<(P.Mounted?9:10);j++)
+            {
+                var tint=j<P.Answered ? P.Matches[j] ? new Color("81dba5") : new Color("f56363")
+                    : j==P.Answered ? gold : new Color("504d56");
+                DrawRect(new(mid-162+j*(P.Mounted?37:33),y+47,27,5),tint);
+            }
+            Bar(mid-162,y+60,324,3,P.Mounted ? 1-P.StrikePhase/PlayerController.Beat : P.TimeLeft/6,"df9e36");
+        }
+        else if (Game.Toast != "") Text(Game.Toast, mid, h * .78f, 24, gold, true);
+    }
     public override void _Process(double delta) => QueueRedraw();
     public override void _Draw()
     {
         screen = GetViewportRect().Size;
         float mid = screen.X / 2, h = screen.Y;
+        foreach(var enemy in Game.Enemies)
+        {
+            if(GuardStudy || !enemy.Marked || !enemy.Visible || P.Camera.IsPositionBehind(enemy.Chest))continue;
+            var p=P.Camera.UnprojectPosition(enemy.Chest);
+            float radius=14+3*Sin(enemy.Exposure*17);
+            for(int j=4;j>0;j--)DrawCircle(p,radius+j*4,new Color(1,0,.09f,.15f));
+            DrawCircle(p,radius,new Color("eb0027"));
+            DrawCircle(p,radius-2,new Color("ffbca6"),false,1.7f,true);
+            DrawLine(p-Vector2.Right*41,p+Vector2.Right*41,new Color("ff3046"),2);
+            Diamond(p,7,ivory); Text("LMB   DEATHBLOW",p.X,p.Y+48,16,ivory,true);
+        }
+        if(GuardStudy)
+        {
+            if(P.Target?.Kind==Role.Varkhen)
+            {
+                var label=P.GuardFeedback;
+                var tint=label=="DEFLECT"?new Color("ffb042"):label=="BLOCK"?new Color("cce1ff"):ivory;
+                Text(label,mid,h-87,22,tint,true);
+                Bar(mid-171,h-67,342,9,P.Posture/100,"eeac3e");
+                Text("PLAYER POSTURE",mid,h-32,14,gold,true);
+            }
+            return;
+        }
+        if(P.Grappler==null)
+        {
+            var enemy=P.Target??Game.Enemies.Where(e=>e.Alive && e.Visible && e.Mode!=EnemyKnight.State.Patrol && P.Position.DistanceTo(e.Position)<18).MinBy(e=>e.Position.DistanceSquaredTo(P.Position));
+            if(enemy!=null && enemy.Alive)
+            {
+                float y=Study?h-88:55;
+                Text(enemy.Title+(enemy.GodTime>0?$"    /    LIGHTNING GOD   {enemy.GodTime:F1}s":""),mid,y-13,17,enemy.GodTime>0?new Color("ffd740"):ivory,true);
+                Bar(mid-188,y,376,7,enemy.Hp/enemy.MaxHp,"b83239");
+                Bar(mid-158,y+17,316,9,enemy.Posture/100,"f2a539");
+                Text("POSTURE",mid,y+47,13,gold,true);
+            }
+        }
+        if (Study) { BitePanel(mid,h); return; }
         for (int i = 0; i < 9; i++) DrawRect(new Rect2(Vector2.One * i * 6, screen - Vector2.One * i * 12), new Color(.014f, .008f, .01f, .039f), false, 6);
         int left = Game.Enemies.Count(e => e.Alive);
         Text(P.Gunner ? "A R C A N E   G U N N E R" : "S W O R D S M A N", 51, 45, 16, ivory);
         Diamond(new(33, 39), 8, gold);
-        Bar(32, 61, 291, 12, P.Hp / 100, "ad3831");
+        Bar(32, 61, 291, 12, P.Hp / PlayerController.MaxHp, "ad3831");
         Bar(32, 84, 247, 8, P.Stamina / 100, "759665");
         Bar(32, 103, 207, 7, P.Mana / 100, "487fbe");
         if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
@@ -101,11 +160,11 @@ public partial class HudOverlay : Control
             if (P.Target != e && e.Mode == EnemyKnight.State.Patrol) continue;
             var pos = P.Camera.UnprojectPosition(e.Position + Y(CharacterModel.Height(e.Kind) + .31f));
             Bar(pos.X - 51, pos.Y, 102, 6, e.Hp / e.MaxHp, "a33b2d");
-            Text(e.Title + (e.Infused ? "  •  AURA" : ""), pos.X, pos.Y - 28, 14, e.Kind switch { Role.Revenant => new Color("b0bdff"), Role.Demon => new Color("ff7184"), Role.Scourger => new Color("65ff99"), _ => gold }, true);
-            if (e.Vulnerable) Text("RIPOSTE", pos.X, pos.Y - 9, 14, gold, true);
+            Text(e.Title + (e.Shielded ? "  •  WARD" : e.Infused ? "  •  AURA" : ""), pos.X, pos.Y - 28, 14, e.Kind switch { Role.Revenant => new Color("b0bdff"), Role.Demon or Role.Crimson => new Color("ff7184"), Role.Scourger => new Color("65ff99"), _ => gold }, true);
+            Bar(pos.X-45,pos.Y+13,90,4,e.Posture/100,"f2a539");
             if (e.Mode == EnemyKnight.State.Windup) Diamond(pos + Vector2.Up * 16, 7, new("ff9e55"));
         }
-        if (P.Target != null)
+        if (P.Target != null && !P.Target.Marked && !P.Mounted)
         {
             var aim = P.Camera.UnprojectPosition(P.Target.Chest);
             DrawCircle(aim, 12, ivory, false, 1.65f, true); Diamond(aim, 4, gold);
@@ -125,7 +184,9 @@ public partial class HudOverlay : Control
             Text(P.Aura.Body > 0 ? $"C    REINFORCED   {P.Aura.Body:F1}s" : "C    Reinforce", 34, h - 48, 18, P.Aura.Body > 0 ? gold : ivory);
         }
         Text("H    Controls", P.Gunner ? 34 : screen.X - 151, h - 43, 16, gold);
-        if (Game.Toast != "") Text(Game.Toast, mid, h * .78f, 24, gold, true);
+        Bar(32, 145, 234, 10, P.Broken>0 ? 0 : P.Posture/100, P.Posture<25?"ff5831":"eaaa46");
+        Text(P.GuardFeedback,278,155,14,gold);
+        BitePanel(mid,h);
         if (P.Hints || Game.Paused)
         {
             float x = mid - 307, y = h / 2 - 216;
@@ -134,7 +195,7 @@ public partial class HudOverlay : Control
             Text(Game.Paused ? "P A U S E D" : "F I E L D   G U I D E", mid, y + 47, 22, gold, true);
             string[] rows = ["WASD    Move      /      Mouse    Look      /      Tab or MMB    Lock",
                 "Space or Shift    Roll      /      Esc    Pause      /      F5    Restart",
-                "1    S W O R D S M A N","LMB    Combo or riposte      /      RMB    Heavy      /      F    Parry",
+                "1    S W O R D S M A N","LMB    Cuts or deathblow     /     RMB    Deflect or hold guard     /     R    Heavy",
                 "E    Toggle blade infusion      /      C    Reinforce body",
                 "2    A R C A N E   G U N N E R","LMB    Fire      /      RMB    Steady      /      Q    Blink",
                 "3    Lead      /      4    Fireball      /      5    Lightning      /      Z X    Cycle",

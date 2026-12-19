@@ -81,7 +81,14 @@ def apply_boxing(name,t,out,names,nodes,folder):
     combo=name=='MartialCombo'
     jump=name in ('SupermanPunch','FlyingKnee')
     spin=name=='SpinningBackfist'
-    kick=name in ('FlyingKnee','Roundhouse')
+    sweep=name=='SpinKickCombo'
+    kick=name in ('FlyingKnee','Roundhouse','SpinKickCombo')
+    barrage=name=='MagicBarrage'
+    if barrage:
+        # Lead and rear hands alternate. Reserve a longer beat for the last cross.
+        beats=[.22,.33,.44,.55,.66,.77,.88,1.1]
+        series=[pulse(at,.093 if i<7 else .157,.111 if i<7 else .19) for i,at in enumerate(beats)]
+        leadHits=sum(series[::2]);rearHits=sum(series[1::2]);finish=series[-1]
     lead=name=='LiverStrike'
     hit={'TeleportPunch':.54,'EnhancedMagicPunch':.58,'LiverStrike':.42,'SpinningBackfist':.64,
         'SupermanPunch':.63,'FlyingKnee':.5,'Roundhouse':.56}.get(name,.52)
@@ -100,7 +107,17 @@ def apply_boxing(name,t,out,names,nodes,folder):
     advance=.023*bounce
     yaw=0*z
     mocap={}
-    if combo:
+    if barrage:
+        wind=pulse(.112,.112,.1)
+        drive=leadHits+rearHits
+        hip=-9+15*(rearHits-leadHits)+21*finish-11*wind
+        shoulder=-8+35*(rearHits-leadHits)+16*finish-16*wind
+        lean=8+6*drive+9*finish
+        tilt=4*(leadHits-rearHits)
+        shift=.04*(rearHits-leadHits)+.036*finish
+        drop-=.066*wind+.033*drive+.034*pulse(.985)
+        advance+=.047*drive+.064*finish
+    elif combo:
         # CMU 13_17, jab and cross. Keep the observed pelvis/shoulder delay.
         frame=curve(t,(0,1177),(.10,1190),(.24,1209),(.37,1221),(.51,1237),(.72,1258),(.90,1267),(1.24,1275))
         p,r=capture(folder,'13_17')
@@ -131,9 +148,26 @@ def apply_boxing(name,t,out,names,nodes,folder):
         if spin:
             yaw=-360*step(t,.16,.88)
             hip=-16+12*coil;shoulder=-20+18*drive
-        if name=='Roundhouse':
-            hip+=54*drive;shoulder+=19*drive;lean-=36*drive;tilt+=17*drive
-            drop+=.11*drive
+        if name=='Roundhouse' or sweep:
+            # Collect the leg before extending it. Turn the belt ahead of the shoulders.
+            first=pulse(.26,.126,.108) if sweep else z
+            at=.59 if sweep else .56
+            second=pulse(at,.114,.127)
+            drive=first+second
+            chamber=step(t,.065 if sweep else .21,.185 if sweep else .426)*(1-step(t,at+.102,at+.321))
+            support=step(t,.012 if sweep else .04,.174 if sweep else .286)*(1-step(t,at+.186,t[-1]))
+            swivel=step(t,at-.213,at+.052)*(1-step(t,at+.075,at+.344))
+            yaw=360*step(t,.243,.750) if sweep else z
+            hip=-16+45*first+85*swivel if not sweep else -16+40*first+56*second
+            shoulder=-22+33*first+45*second
+            if sweep:
+                # Complete the turn as the second kick comes through the target.
+                yaw=360*step(t,.256,.637)
+            lean=8-10*chamber-14*drive
+            tilt=-3-15*chamber-9*drive
+            shift=.118*support
+            advance=.095*support
+            drop=-.094-.067*pulse(.074 if sweep else .163,.073,.109)+.056*chamber-.07*pulse(at+.248,.095,.12)
     # Cancel the projected controller travel under the planted leg. The other
     # foot advances during its lift. The rear foot catches up under the hips.
     travel={
@@ -155,12 +189,17 @@ def apply_boxing(name,t,out,names,nodes,folder):
         left=side=='L'
         k=lambda prefix:prefix+'_'+side
         active=(jab+hook if left else cross) if combo else drive if (lead==left and not kick) else z
+        if barrage:active=leadHits if left else rearHits
         pro=e(-6*active,-sign*24*active,sign*7*active)
         rot(k('Shoulder'),pro)
         joint=chest+torso.apply(pos(k('Shoulder')))+(torso*pro).apply(pos(k('UpperArm')))
         wrist=V(sign*.195,.09+sign*.023*bounce,.275 if left else .205)
         elbow=V(sign*.45,-1,-.09)
-        if combo:
+        if barrage:
+            wrist+=(V(.038*sign,.106+.057*np.sin(t*15),.807+.09*finish)-wrist)*active[:,None]
+            wrist+=V(0,.04*(rearHits if left else leadHits),0)
+            elbow+=V(sign*.13*active,.38*active,0)
+        elif combo:
             extension=jab if left else cross
             captured=mocap[side.lower()]
             aim=.58*captured+.42*V(.035*sign,.10,.79)
@@ -183,7 +222,8 @@ def apply_boxing(name,t,out,names,nodes,folder):
                     wrist+=V(-.16*coil,-.18*coil,-.33*coil)
                 wrist+=(aim-wrist)*active[:,None]
             elif kick:
-                wrist+=V(sign*.29*drive,-.25*drive,(-.32 if left else -.5)*drive)
+                if left:wrist+=V(.06*drive,.045*drive,-.04*drive)
+                else:wrist+=V(-.31*drive,-.32*drive,-.55*drive)
             else:wrist+=V(.035*drive,.04*drive,-.04*drive)
         wrist=e(0,yaw).apply(wrist)
         arm,fore,hand=solve(pos(k('Forearm')),pos(k('Hand')),chest+wrist-joint,e(0,yaw).apply(elbow),torso*pro)
@@ -191,7 +231,11 @@ def apply_boxing(name,t,out,names,nodes,folder):
         rot(k('Hand'),e(-8+6*active,sign*10,sign*32*active))
         # Resting stagger, lead step, heel turn, trailing catch and guard recovery.
         stride=0*z;raiseFoot=0*z;toe=0*z;pivot=0*z
-        if combo:
+        if barrage:
+            stride=0*z
+            raiseFoot=.054*pulse(.107,.1,.106) if left else .043*pulse(.989,.073,.092)
+            if not left:toe=.065*rearHits;pivot=32*rearHits
+        elif combo:
             if left:
                 stride=.245*step(t,.055,.224)+.157*step(t,.89,1.12)-travel
                 raiseFoot=.088*pulse(.132,.085,.088)+.067*pulse(1,.105,.125)
@@ -214,25 +258,43 @@ def apply_boxing(name,t,out,names,nodes,folder):
                 raiseFoot=.104*pulse(stepAt,.11,.11)
                 if not left and not lead:toe=.13*drive
         legJoint=origin+h.apply(pos(k('Thigh')))
-        target=V(sign*.192,.102+raiseFoot+toe,(.245 if left else -.205)+stride)
-        kneePole=V(sign*.38,0,1)
+        target=V(sign*.143,.102+raiseFoot+toe,(.245 if left else -.205)+stride)
+        kneePole=V(sign*.15,0,1)
         if jump:
             air=pulse(hit-.04,.27,.26)
             target+=V(0,.45*air,(-.31 if left else .24)*air)
             if name=='FlyingKnee' and not left:
-                target+=V(0,.40*drive,.25*drive);kneePole=V(-.08,.73,1)
+                tuck=pulse(.475,.201,.229)
+                target+=V(0,.58*tuck,-.134*tuck);kneePole=V(-.05,.63,1)
             if name=='SupermanPunch' and not left:target+=V(0,.15*drive,-.59*drive)
-        if name=='Roundhouse':
-            if left:pivot=107*drive
+        footPitch=(raiseFoot+toe)*172
+        footYaw=yaw+pivot+sign*11
+        if name=='Roundhouse' or sweep:
+            if left:
+                # Ball of support foot stays under the hip during the pivot.
+                pivot=yaw+65*first+(43*second if sweep else 101*swivel)
+                footYaw=11+pivot
+                footPitch=13*chamber
+                base=V(.143,.102+.032*chamber,.245+stride)
+                target=base+V(0,0,.06)-e(0,pivot).apply(V(0,0,.06))
+                kneePole=e(0,pivot*.68 if not sweep else pivot).apply(V(.12,0,1))
             else:
-                sweep=-.77+1.54*step(t,.42,.69)
-                target+=(V(sweep,1.43,.70)-target)*drive[:,None]
-                kneePole=V(-.5,.89,.85)
+                # Knee leads, shin unfolds into a curved strike and folds back before landing.
+                rest=V(-.143,.102,-.205)
+                folded=e(0,yaw).apply(V(-.255,.738,.048))
+                target=rest+(folded-rest)*chamber[:,None]
+                arc=(step(t,at-.107,at+.115)-.5)*1.08
+                strike=V(arc,1.34,.97)
+                target+=(strike-target)*second[:,None]
+                if sweep:target+=(V(-.36+.68*step(t,.18,.34),.84,.955)-target)*first[:,None]
+                kneePole=e(0,yaw).apply(V(-.15-.69*chamber,.62*chamber,1))
+                footPitch=39*chamber+24*drive
+                footYaw=yaw-11+63*drive
         if spin:
             target=e(0,yaw).apply(target);kneePole=e(0,yaw).apply(kneePole)
         thigh,shin,foot=solve(pos(k('Shin')),pos(k('Foot')),target-legJoint,kneePole,h)
         rot(k('Thigh'),thigh);rot(k('Shin'),shin)
-        rot(k('Foot'),foot.inv()*e((raiseFoot+toe)*172,yaw+pivot+sign*11,0))
+        rot(k('Foot'),foot.inv()*e(footPitch,footYaw,0))
     for i,k in enumerate(['Cloak_Top','Cloak_Mid','Cloak_Bot']):
         delay=np.interp(t-.046*(i+1),t,shoulder)
         rot(k,e(4+2*bounce+4*(cross+hook+drive),-.16*(shoulder-delay),2*bounce-tilt*.22))

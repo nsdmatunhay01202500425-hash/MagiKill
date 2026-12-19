@@ -15,12 +15,14 @@ public partial class GameRoot : Node3D
     private float toastTime, stop;
     private SmokeTest? smoke;
     private MotionReel? reel;
+    private EncounterReel? encounters;
     private EffectCheck? effects;
     private readonly ConfigFile settings = new();
     private const string FileName = "user://settings.cfg";
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        if (OS.GetCmdlineUserArgs().Contains("--encounters")) { encounters = new(this); return; }
         if (OS.GetCmdlineUserArgs().Contains("--motion-reel")) { reel = new(this); return; }
         if (FileAccess.FileExists(FileName)) settings.Load(FileName);
         MouseSpeed = Clamp(settings.GetValue("input", "sensitivity", MouseSpeed).AsSingle(), .0005f, .009f);
@@ -34,6 +36,7 @@ public partial class GameRoot : Node3D
         Spawn(Role.Marksman, -12, -28);
         Spawn(Role.Soldier, -11, -22); Spawn(Role.Soldier, -15, -24);
         Spawn(Role.Soldier, -19, -27); Spawn(Role.Soldier, -18, -21);
+        Spawn(Role.Crimson, -16, 0);
         if (OS.GetCmdlineUserArgs().Contains("--inspect-models"))
         {
             var cast = new CharacterBody3D[] { Player, Enemies[0], Enemies[1], Enemies[2], Enemies[4], Enemies[5], Enemies[3] };
@@ -53,12 +56,14 @@ public partial class GameRoot : Node3D
     public void Message(string value, float time = 1.2f) { Toast = value; toastTime = time; }
     public override void _Input(InputEvent e)
     {
+        if (encounters != null) { if (e is InputEventKey { Pressed:true, Keycode:Key.Escape }) GetTree().Quit(); return; }
         if (reel != null && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) GetTree().Quit();
         if (Player == null) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             if (k.Keycode == Key.Escape)
             {
+                if (!Paused) Player.Read(new InputEventMouseButton { ButtonIndex=MouseButton.Right, Pressed=false });
                 Paused = !Paused; Input.MouseMode = Paused ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
                 GetTree().Paused = Paused; return;
             }
@@ -76,6 +81,7 @@ public partial class GameRoot : Node3D
     }
     public override void _PhysicsProcess(double delta)
     {
+        if (encounters != null) { encounters.Tick((float)delta); return; }
         if (reel != null) { reel.Tick((float)delta); return; }
         if (Paused) return;
         if (effects != null) { effects.Step(); return; }

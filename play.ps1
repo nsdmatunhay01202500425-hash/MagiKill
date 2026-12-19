@@ -24,7 +24,7 @@ if ((Test-Path -LiteralPath 'assets/models/scourger_beast_rigged.zip.001') -and
 }
 $missing = @($required | Where-Object { -not (Test-Path -LiteralPath "assets/$_") })
 if ($missing.Count) {
-    throw "Extract the complete Footwork Edition. Missing files: $($missing -join ', ')"
+    throw "Extract the complete Runes archive. Missing files: $($missing -join ', ')"
 }
 & "$PSScriptRoot/build-offline.ps1" -Godot $engine
 if ($LASTEXITCODE) { throw 'MagiKill build failed.' }

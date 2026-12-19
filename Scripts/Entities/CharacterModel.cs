@@ -1,4 +1,4 @@
-public enum Role { Assassin, Varkhen, Revenant, Demon, Marksman, Soldier, Scourger }
+public enum Role { Assassin, Varkhen, Revenant, Demon, Marksman, Soldier, Scourger, Crimson }
 
 public static class Assets
 {
@@ -24,8 +24,8 @@ public static class Assets
 public sealed class CharacterModel
 {
     private static readonly string[] files = ["player_assassin","varkhen_aura_knight","grim_knight_mage",
-        "kings_demon_necromancer","undead_marksman","cursed_soldier","scourger_beast"];
-    private static readonly float[] heights = [1.78f, 2.15f, 2, 2.4f, 1.85f, 1.85f, 2.4f];
+        "kings_demon_necromancer","undead_marksman","cursed_soldier","scourger_beast","player_assassin"];
+    private static readonly float[] heights = [1.78f, 2.15f, 2, 2.4f, 1.85f, 1.85f, 2.4f, 1.78f];
     public static float Height(Role role) => heights[(int)role];
     public readonly Node3D Body;
     public readonly Skeleton3D Bones;
@@ -33,6 +33,8 @@ public sealed class CharacterModel
     public readonly AnimationPlayer Player;
     public readonly Dictionary<string, Node3D> Sockets = [];
     private readonly BoneAttachment3D[] attachments;
+    private readonly Node3D? scourgerArmature;
+    private readonly Quaternion homeOrientation;
     public string Clip { get; private set; } = "";
     public float Length(string clip) => (float)Player.GetAnimation(clip).Length;
     public CharacterModel(Node3D parent, Role role)
@@ -45,17 +47,44 @@ public sealed class CharacterModel
         attachments = Bones.GetChildren().OfType<BoneAttachment3D>().ToArray();
         Parts = Body.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
         foreach (var mesh in Parts) mesh.ExtraCullMargin = 3;
+        if (role == Role.Crimson)
+        {
+            Player.GetAnimationLibrary("").AddAnimation("Stagger", Player.GetAnimation("PoiseBreak"));
+            foreach (var mesh in Parts)
+                for (int k = 0; k < mesh.Mesh.GetSurfaceCount(); k++)
+                    if (mesh.GetActiveMaterial(k) is StandardMaterial3D source)
+                    {
+                        var crimson = (StandardMaterial3D)source.Duplicate();
+                        crimson.AlbedoColor = new Color("e01634");
+                        crimson.EmissionEnabled = true; crimson.Emission = new Color("520513");
+                        crimson.EmissionEnergyMultiplier = .56f;
+                        mesh.SetSurfaceOverrideMaterial(k, crimson);
+                    }
+            var crown = Add(Bones, new BoneAttachment3D { BoneName = "Head" });
+            var gilt = Mat("b98155", .8f, .29f);
+            for (int j=-3; j<=3; j++)
+            {
+                float x = .049f*j;
+                Tube(crown,gilt,V(x,.041f,.028f),V(x*1.42f,.185f+.023f*Abs(j),-.043f),.026f,.001f);
+            }
+            Oval(crown,Glow("fc304d",2),V(0,.09f,.141f),V(.026f,.048f,.022f));
+        }
         if (role == Role.Demon) DemonSkin.Correct(Parts.Single());
         foreach (var n in Body.FindChildren("*", "Node3D", true, false).OfType<Node3D>())
             Sockets[n.Name.ToString()] = n;
         foreach (var name in Player.GetAnimationList())
-            Player.GetAnimation(name).LoopMode = name is "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+            Player.GetAnimation(name).LoopMode = name is "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
         // Object_83's vertices are offset from the rifle node's origin. Use the
         // actual barrel and bayonet endpoints in that node's local coordinates.
         if (role == Role.Marksman)
         {
             Sockets["MuzzleAnchor"].Position = V(-32.64f, 28.32f, 10.42f);
             Sockets["BayonetTip"].Position = V(-36.674f, 28.32f, 12.347f);
+        }
+        if (role == Role.Scourger)
+        {
+            scourgerArmature = Assets.Part(Body, "Scourger Armature_173");
+            homeOrientation = scourgerArmature.Quaternion;
         }
         Play("Idle", 0);
         GD.Print($"MODEL {role} | {Bones.GetBoneCount()} bones | {Player.GetAnimationList().Length} clips");
@@ -65,13 +94,26 @@ public sealed class CharacterModel
         if (Clip != name || restart)
         {
             if (restart && Clip == name) Player.Stop();
-            double blend = Clip.Length == 0 ? 0 : name.StartsWith("Hit") || name == "ShootRecoil" ? .035 :
-                name is "Idle" or "Run" or "Walk" or "Brake" ? .129 : .065;
+            double blend = Clip.Length == 0 ? 0 :
+                name is "DeflectLeft" or "DeflectRight" or "BlockRecoil" or "BlockGlance" ? .022 :
+                name=="Parry" ? .041 : name.StartsWith("Hit") || name == "ShootRecoil" ? .035 :
+                name is "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "Brake" ? .129 : .065;
             Player.Play(name, blend);
             if (startPhase > 0) Player.Seek(startPhase * Length(name));
             Clip = name;
         }
         Player.Advance(dt * speed);
+        // Rear Attack keys a half-turn on the armature parent. Godot drops
+        // constant tracks in the other clips, so an interrupted turn can stick.
+        if (scourgerArmature != null)
+        {
+            if (name != "Rear Attack") scourgerArmature.Quaternion = homeOrientation;
+            else
+            {
+                float recover = SmoothStep(1.67f, Length(name) - .05f, (float)Player.CurrentAnimationPosition);
+                scourgerArmature.Quaternion = scourgerArmature.Quaternion.Slerp(homeOrientation, recover);
+            }
+        }
         Sync();
     }
     public void Sync()

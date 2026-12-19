@@ -302,8 +302,6 @@ def build(src,dest):
             shift(hips,-.049*twist,-.083*load+.022*strike,.079*strike-.04*load)
             lean(11*strike-6*load,16*twist,6*twist)
             bend(19*load)
-            if name=='SpinKickCombo':
-                turn('Thigh_R',-27*strike,0,-14*strike);turn('Shin_R',-18*strike+27*load)
             if name in ('MartialCombo','TeleportPunch','EnhancedMagicPunch'):
                 for s in 'LR':
                     reach=sum(pulse(h,.099) for j,h in enumerate(beats) if ('L' if name=='MartialCombo' and j==0 else 'R')==s)
@@ -342,24 +340,153 @@ def build(src,dest):
             bend(14*load);cloth(twist,8*strike)
     extras={'StrafeLeft':.77,'StrafeRight':.77,'Retreat':.78,'Brake':.29*mass,
             'HitFront':.37*mass,'HitBack':.41*mass,'HitLeft':.38*mass,'HitRight':.38*mass,'Death':1.27*mass}
+    if hero:extras.update(DeflectLeft=.24,DeflectRight=.24,BlockRecoil=.245,BlockGlance=.26)
     if hero:extras.update(Backhand=.603,ComboFinish=.666,HeavyCleave=.98,Riposte=.65,Reload=1.48,BlinkStep=.24)
-    if knight:lengths['Attack3_OverheadSlam']=1.85
+    if hero:extras.update(BraceBite=.84,PoiseBreak=1.,CrimsonHover=1.36,CrimsonFire=.85,WindSlice=.76,CrimsonWard=.7,AirDash=.19)
+    if soldier:extras.update(Run=.58,SwiftArts=1.09,BiteLaunch=.63,BiteHold=.84)
+    if mage:extras.update(RainingSpears=4.46,ForgeGreatsword=1.96,AstralCleave=.91,SlipStep=.32,SwordTrinity=1.88,SpearTrinity=1.88,SpearPickup=.70,SpearFlurry=1.78)
+    if rifle:extras.update(EscapeStep=.34)
+    if knight:
+        lengths['Attack3_OverheadSlam']=1.85
+        extras.update(Attack5_Eclipse=2.31,UmbralBlink=.29)
     if rifle or soldier:extras['Rise']=1.1
-    if beast:extras['Bound']=.63
+    extras.update(LeanLeft=.34,LeanRight=.34)
+    if knight:extras.update(ScarletSeven=2.,CrimsonWave=1.38,CrossLeft=.33,CrossRight=.33)
+    if mage:extras.update(CatchLeft=.33,CatchRight=.33,GoldThrust=.386)
+    if beast:extras.update(Bound=.63,DashStaff=.76,StaffCombo=1.05,SkyTackle=1.11,MountStrike=.411111,Feint=.38)
     if mage:
         lengths['MartialCombo']=1.24
-        extras.update(GuardStep=.68,LiverStrike=.88,SpinningBackfist=1.12,SupermanPunch=1.14,FlyingKnee=.99,Roundhouse=1.04)
+        extras.update(MagicBarrage=1.39,GuardStep=.68,LiverStrike=.88,SpinningBackfist=1.12,SupermanPunch=1.14,FlyingKnee=.99,Roundhouse=1.04)
     diagonals={'ForwardLeft':(1,1),'ForwardRight':(-1,1),'BackLeft':(1,-1),'BackRight':(-1,-1)}
     extras.update({k:.76*mass for k in diagonals})
     extras.update(TurnLeft=.44*mass,TurnRight=.44*mass)
     if witch:extras['HoverTurn']=.85
     results={}
     for name,length in {**lengths,**extras}.items():
-        t=np.linspace(0,length,round(length*40)+1)
+        t=np.linspace(0,length,round(length*(100 if name in ("DeflectLeft","DeflectRight","BlockGlance","BlockRecoil","RainingSpears","MagicBarrage","Roundhouse","SpinKickCombo") else 40))+1)
         u=t/length;zero=np.zeros_like(u)
         out={}
-        if mage and name in ('Idle','MartialCombo','EnhancedMagicPunch','TeleportPunch','LiverStrike',
-                             'SpinningBackfist','SupermanPunch','FlyingKnee','Roundhouse'):
+        if name in ('LeanLeft','LeanRight'):
+            sign=1 if name=='LeanLeft' else -1
+            out=sample('Idle',t)
+            p=smooth(0,.103,t)*(1-smooth(.132,.34,t))
+            w=sign*p
+            shift(hips,.119*w,-.087*p,.039*p)
+            turn(hips,0,14*w,-6*w)
+            lean(17*p,21*w,-29*w)
+            turn(head,5*p,-9*w,-9*w)
+            bend(34*p);cloth(w,16*p)
+            for foot in ('Foot_L','Foot_R','Foot.L_5','Foot.R_45','foot.L_3','foot.R_11','Foot.L_92','Foot.R_89'):
+                if foot in names:turn(foot,4*p,-18*w)
+        elif name in ('StaffCombo','DashStaff','SkyTackle','MountStrike','Feint'):
+            out=sample('Idle',t)
+            def peak(at,width=.15):return np.exp(-((t-at)/width)**2)
+            if name=='MountStrike':
+                p=smooth(.155,.375,t)
+                shift(hips,0,-.48-.12*p,0)
+                lean(-14+57*p,14-33*p,-12+20*p)
+                turn('UpperArm.R_136',-91+120*p,-26+42*p)
+                turn('Forearm.R_134',-33+58*p)
+                turn('UpperArm.L_101',28+24*p)
+                for thigh,knee,side in [('Thigh.L_19','Knee.L_7',1),('Thigh.R_64','Knee.R_47',-1)]:
+                    turn(thigh,-62,0,side*31);turn(knee,96)
+                cloth(1-2*p,26*p)
+            elif name=='SkyTackle':
+                jump=peak(.28,.17);flight=smooth(.41,.51,t)*(1-smooth(.82,1.08,t))
+                lean(17*jump+24*flight,0,8*jump)
+                turn(hips,48*flight);turn(head,-38*flight)
+                turn('UpperArm.R_136',-60*flight,31*jump)
+                turn('UpperArm.L_101',-72*flight,-31*jump)
+                cloth(jump-flight,55*flight)
+            else:
+                a=.41 if name=='DashStaff' else .215
+                sweep=smooth(a-.137,a+.13,t)*2-1
+                stab=peak(.512,.101) if name=='StaffCombo' else 0
+                smash=peak(.825,.106) if name=='StaffCombo' else 0
+                k=(1-smooth(a+.13,a+.29,t))*sweep
+                shift(hips,.08*k,-.08-.12*smash,.14*stab)
+                lean(12+16*stab+27*smash,46*k+21*stab,-11*k)
+                turn('UpperArm.R_136',-20-37*stab+45*smash,62*k)
+                turn('Forearm.R_134',-12+33*stab,17*k)
+                turn('UpperArm.L_101',19,-21*k)
+                cloth(k,24*smash)
+        elif (hero and name=='Parry') or name in ('DeflectLeft','DeflectRight','BlockRecoil','BlockGlance','RainingSpears','ScarletSeven','CrimsonWave','CrossLeft','CrossRight','CatchLeft','CatchRight','GoldThrust','ForgeGreatsword','SwordTrinity','SpearTrinity','SpearPickup','SpearFlurry','Attack5_Eclipse'):
+            from weapon_arts import weapon_pose
+            weapon_pose(name,t,out,names,nodes)
+        elif name=='UmbralBlink':
+            p=sin(pi*u)**2
+            lean(26*p,34*sin(2*pi*u),-17*p);shift(hips,.094*sin(2*pi*u),-.17*p,.059*p)
+            bend(45*p);turn('UpperArm_R',-48*p,26*p);cloth(sin(2*pi*u),23*p)
+        elif soldier and name=='Run':
+            out=sample('Walk',u*lengths['Walk'])
+            w=sin(2*pi*u)
+            shift(hips,.022*w,-.035-.046*cos(4*pi*u),.054)
+            lean(14+4*cos(4*pi*u),15*w,-3*w)
+            for sign,limb,arm in [(-1,'ArmIK.r_87','Upper Arm.R_41'),(1,'ArmIK.l_69','Upper Arm.L_34')]:
+                shift(limb,sign*.06,.055-.07*sign*w,-sign*.16*w)
+                turn(arm,26*sign*w)
+        elif name=='SwiftArts':
+            out=sample('Attack1_SlashCombo',u*lengths['Attack1_SlashCombo'])
+            angle=curve(t,(0,0),(.118,-1),(.29,1),(.435,.75),(.59,-1),(.77,-.49),(.9,1),(1.09,0))
+            snap=sum(np.exp(-((t-k)/.085)**2) for k in [.233,.538,.869])
+            shift(root,0,-.061*snap,.072*snap)
+            lean(14*snap,28*angle,9*angle)
+            turn('Upper Arm.R_41',-37*snap,36*angle,-21*angle)
+            shift('ArmIK.r_87',.38*angle,.11*snap,.35*snap)
+            turn('Hand.R_86',-35*snap,42*angle)
+        elif name in ('BiteLaunch','BiteHold'):
+            out=sample('Idle',u*lengths['Idle'])
+            leap=name=='BiteLaunch'
+            surge=smooth(.04,.46,u) if leap else 1+.09*sin(4*pi*u)
+            air=sin(pi*u)**2 if leap else .08*sin(4*pi*u)
+            shift(root,-.16*surge,.37*air,.19*surge)
+            lean(22*surge-13*air,6*sin(2*pi*u),-6*surge)
+            turn(head,-13*surge+7*sin(4*pi*u),9*surge)
+            bend(35*air+13*surge)
+            for sign,limb,arm in [(-1,'ArmIK.r_87','Upper Arm.R_41'),(1,'ArmIK.l_69','Upper Arm.L_34')]:
+                shift(limb,-sign*.104*surge,.394*surge,.57*surge)
+                turn(arm,-65*surge,-12*sign*surge)
+        elif name in ('PoiseBreak','BraceBite'):
+            w=sin(4*pi*u)
+            if name=='PoiseBreak':
+                power=curve(u,(0,0),(.12,1),(.57,.8),(.84,.56),(1,0))
+                bend(51*power);shift(hips,0,-.178*power,-.064*power)
+                lean(37*power,9*power,-7*power);turn(head,17*power)
+                turn('UpperArm_R',32*power);turn('UpperArm_L',-17*power)
+            else:
+                bend(34+6*w);shift(hips,.033*sin(2*pi*u),-.095+.021*w,-.08)
+                lean(-14+6*w,7*sin(2*pi*u),5*w)
+                for sign,side in [(1,'L'),(-1,'R')]:
+                    turn('UpperArm_'+side,-72+7*w,sign*8,sign*8,True)
+                    turn('Forearm_'+side,-52+14*w,0,0,True)
+            cloth(w,8*w)
+        elif name in ('CrimsonHover','CrimsonFire','WindSlice','CrimsonWard','AirDash'):
+            w=sin(2*pi*u);wind=sin(pi*u)
+            cast=0*wind if name=='CrimsonHover' else wind
+            sweep=sin(2*pi*u) if name=='WindSlice' else 0*w
+            dash=cast if name=='AirDash' else 0*w
+            shift(hips,.025*w,.057*w-.11*dash,.065*cast)
+            lean(4*w+32*dash,32*sweep,6*w)
+            for sign,side in [(1,'L'),(-1,'R')]:
+                turn('UpperArm_'+side,-21-59*cast+82*dash,sign*7+52*sweep,sign*(34+8*w+17*cast),True)
+                turn('Forearm_'+side,-39+27*cast,0,0,True)
+                turn('Thigh_'+side,-22*sign+6*w);turn('Shin_'+side,29+13*sign);turn('Foot_'+side,20)
+            cloth(w,14+26*dash)
+        elif name in ('AstralCleave','SlipStep','EscapeStep'):
+            out=sample('Idle',u*lengths['Idle'])
+            wind=sin(pi*u)
+            if name in ('SlipStep','EscapeStep'):
+                shift(hips,.07*sin(2*pi*u),-.145*wind,0)
+                lean(21*wind,8*wind,-17*wind);bend(32*wind)
+            elif name=='AstralCleave':
+                swing=curve(u,(0,0),(.39,1),(.52,.87),(.68,-.45),(.82,-.52),(1,0))
+                lean(17*wind-21*swing,44*swing,11*wind)
+                turn('UpperArm_R',-78*wind-88*swing,15*swing,-24*wind,True)
+                turn('Forearm_R',-22*wind,0,0,True)
+                bend(27*wind);shift(hips,0,-.09*wind,.085*wind)
+            cloth(sin(2*pi*u),15*wind)
+        elif mage and name in ('Idle','MartialCombo','EnhancedMagicPunch','TeleportPunch','LiverStrike',
+                             'SpinningBackfist','SupermanPunch','FlyingKnee','Roundhouse','SpinKickCombo','MagicBarrage'):
             apply_boxing(name,t,out,names,nodes,folder)
         elif name in ('TurnLeft','TurnRight'):
             sign=1 if name=='TurnLeft' else -1

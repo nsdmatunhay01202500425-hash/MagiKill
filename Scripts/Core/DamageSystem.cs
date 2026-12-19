@@ -26,7 +26,7 @@ public static class DamageSystem
     public static void Apply(Node3D? body, Hit h)
     {
         if (body is IDestructible prop) prop.Damage(h);
-        if (body is EnemyKnight e) e.Hurt(h);
+        if (body is EnemyKnight e) e.PlayerHit(h,projectile:true);
     }
     public static void Blast(GameRoot g, Vector3 p, float power)
     {
@@ -38,7 +38,7 @@ public static class DamageSystem
         foreach (var e in g.Enemies)
         {
             var delta = e.Chest - p;
-            if (delta.Length() < 4) e.Hurt(new(power * (1 - delta.Length() / 5), DamageType.Fire, p, delta.Normalized()));
+            if (delta.Length() < 4) e.PlayerHit(new(power * (1 - delta.Length() / 5), DamageType.Fire, p, delta.Normalized()),projectile:true);
         }
         g.Fx.Explosion(p);
     }

@@ -16,6 +16,7 @@ public sealed partial class VfxManager
         public readonly Vector3 Velocity = velocity;
         public readonly float Power = power;
         public readonly bool Hostile = hostile;
+        public readonly HashSet<EnemyKnight> Checked = [];
         public float Life = 3;
     }
     private sealed record Pending(ArcaneSeal Seal, Spell Spell, Vector3 Origin, Vector3 Direction, KnightRig? Rig);
@@ -157,9 +158,9 @@ public sealed partial class VfxManager
     public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null)
     {
         g.Sound.Play(Cue.Click, .65f);
-        foreach (var e in g.Enemies) e.Evade(from, dir, 83);
         if (spell.Type == DamageType.Physical)
         {
+            foreach (var e in g.Enemies) e.Evade(from, dir, 83);
             var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
             Line(from, p, "ffd891", .011f, .07f); Flash(from, "ffc574", 3, .11f);
             if (body != null) Sparks(p, "ffc48e", 6);
@@ -185,6 +186,7 @@ public sealed partial class VfxManager
         {
             Projectile(from, dir, q.Spell.Power, false); g.Sound.Play(Cue.Fire, .52f); return;
         }
+        foreach (var e in g.Enemies) e.Evade(from, dir, 83, true);
         var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
         Bolt(from, p, .034f); Bolt(p, p + Y(23), .081f); Bolt(p, p + V(.85f, 5.7f, -.3f), .027f);
         Bolt(p, p + V(-1.16f, 4.2f, .11f), .019f); Sparks(from, "88bdff", 9);
@@ -196,6 +198,7 @@ public sealed partial class VfxManager
     public void Tick(float dt)
     {
         BloodTick(dt);
+        SkyTick(dt); SweepTick(dt);
         for (int i = seals.Count - 1; i >= 0; i--) if (!seals[i].Tick(dt)) seals.RemoveAt(i);
         for (int i = pending.Count - 1; i >= 0; i--)
         {
@@ -209,7 +212,13 @@ public sealed partial class VfxManager
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i]; var p = s.Node.Position;
-            if (!s.Hostile) foreach (var e in g.Enemies) e.Evade(p, s.Velocity.Normalized(), 4);
+            if (!s.Hostile)
+                foreach (var e in g.Enemies)
+                {
+                    // Only one dodge roll per actor for this fireball, including a failed roll.
+                    if (e.Kind is not (Role.Revenant or Role.Scourger or Role.Varkhen) || p.DistanceTo(e.Chest)>4 || !s.Checked.Add(e)) continue;
+                    e.Evade(p, s.Velocity.Normalized(), 4, true);
+                }
             var result = DamageSystem.Ray(g, p, p + s.Velocity * dt, s.Hostile ? 19u : 7u);
             s.Node.Position = result.Point;
             var spin = Facing(s.Life * 34);

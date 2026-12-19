@@ -39,6 +39,8 @@ public sealed class PlainsGenerator(GameRoot g)
             SunAngleMax = 9,
             SunCurve = .13f
         };
+        bool forward=RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
+        if(forward)g.GetViewport().ScreenSpaceAA=Viewport.ScreenSpaceAAEnum.Fxaa;
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
@@ -52,7 +54,7 @@ public sealed class PlainsGenerator(GameRoot g)
             FogDensity = .021f,
             FogLightColor = new("74838a"),
             FogSkyAffect = .32f,
-            VolumetricFogEnabled = true,
+            VolumetricFogEnabled = forward,
             VolumetricFogDensity = .012f,
             VolumetricFogLength = 62,
             VolumetricFogAlbedo = new("939faa"),
@@ -60,15 +62,15 @@ public sealed class PlainsGenerator(GameRoot g)
             GlowEnabled = true,
             GlowIntensity = 1.15f,
             GlowBloom = .04f,
-            SsaoEnabled = true,
+            SsaoEnabled = forward,
             SsaoIntensity = 1.4f,
             SsaoRadius = 1.16f,
-            SdfgiEnabled = g.Gi,
+            SdfgiEnabled = forward && g.Gi,
             SdfgiCascades = 2
         };
         Add(g, new WorldEnvironment { Environment = env });
         Add(g, new DirectionalLight3D { RotationDegrees = V(-24, -125, 0), LightColor = new("ffe4c1"), LightEnergy = 1.53f, LightAngularDistance = 2.3f, ShadowEnabled = true, DirectionalShadowMaxDistance = 64, ShadowBlur = 1.3f });
-        Add(g, new FogVolume
+        if(forward)Add(g, new FogVolume
         {
             Size = V(109, 2.5f, 95),
             Position = V(0, .25f, -4),
@@ -78,7 +80,7 @@ public sealed class PlainsGenerator(GameRoot g)
         {
             var edge = Facing(i * Pi / 2) * 60;
             var size = i % 2 == 0 ? V(122, 13, 20) : V(20, 13, 122);
-            Add(g, new FogVolume { Position = edge, Size = size, Material = new FogMaterial { Density = .21f, Albedo = new("8b9597"), EdgeFade = 1 } });
+            if(forward)Add(g, new FogVolume { Position = edge, Size = size, Material = new FogMaterial { Density = .21f, Albedo = new("8b9597"), EdgeFade = 1 } });
             var bound = Add(g, new StaticBody3D { Position = edge, CollisionLayer = 2 });
             Collider(bound, new BoxShape3D { Size = i % 2 == 0 ? V(121, 15, 1) : V(1, 15, 121) });
         }

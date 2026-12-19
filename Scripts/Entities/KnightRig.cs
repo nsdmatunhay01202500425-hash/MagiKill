@@ -38,6 +38,17 @@ public sealed class KnightRig
         }
         if (role == Role.Varkhen)
         {
+            gold=Glow("ff1a2e",4); Halo.LightColor=new("ff1a2e"); Halo.OmniRange=4.4f;
+            var rim=new ShaderMaterial {Shader=new Shader {Code="""
+                shader_type spatial;
+                render_mode blend_add, unshaded, depth_draw_never;
+                void fragment(){
+                    float edge=pow(1.-abs(dot(NORMAL,VIEW)),3.);
+                    ALBEDO=vec3(2.6,.012,.034);
+                    ALPHA=edge*.82;
+                }
+                """}};
+            foreach(var part in Model.Parts) if(part.Skin!=null) part.MaterialOverlay=rim;
             blade = Socket("BladeBase"); tip = Socket("BladeTip");
             edge = Tube(Root, gold, default, Y(1), .056f, .014f, 6);
             edge.Visible = false;
@@ -56,7 +67,7 @@ public sealed class KnightRig
         clock += dt;
         float pulse = .77f + .22f * Sin(clock * 8);
         Halo.GlobalPosition = At("AuraAnchor");
-        Halo.LightEnergy = (body ? 2.3f : weapon ? .8f : 0) * pulse;
+        Halo.LightEnergy = Kind==Role.Varkhen ? 5.7f*pulse : (body ? 2.3f : weapon ? .8f : 0) * pulse;
         edge.Visible = weapon;
         gold.EmissionEnergyMultiplier = 4.1f * pulse;
         if (Kind == Role.Varkhen && weapon)
@@ -76,7 +87,7 @@ public sealed class KnightRig
         else
         {
             float rate = phase >= 0 && clip == attack ? Model.Length(clip) / length :
-                clip == "DodgeRoll" ? .65f / .62f * rollRate : clip == "Parry" ? .45f / .64f : 1;
+                clip == "DodgeRoll" ? .65f / .62f * rollRate : 1;
             Model.Play(clip, dt, rate, phase == 0 && dt > 0);
             MotionRig.Finish(dt);
         }
@@ -107,7 +118,9 @@ public sealed class KnightRig
                 rot = rest.Lerp(slash, SmoothStep(0, .2f, t) * (1 - SmoothStep(.72f, 1, t)));
             }
             if (clip == "Death") rot = V(-1.57f, -1.1f, 0);
-            Sword.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(rot);
+            if (clip is "Parry" or "DeflectLeft" or "DeflectRight" or "BlockGlance" or "BlockRecoil")
+                Sword.GlobalBasis=Socket("WeaponSocket_R").GlobalBasis.Orthonormalized();
+            else Sword.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(rot);
         }
     }
 }

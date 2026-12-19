@@ -96,7 +96,7 @@ public sealed class ParticleField
     public void Tick(float dt)
     {
         int a = 0, b = 0;
-        var view = g.Player.Camera.GlobalBasis;
+        var view = g.GetViewport().GetCamera3D().GlobalBasis;
         for (int i = Count - 1; i >= 0; i--)
         {
             ref var p = ref particles[i];

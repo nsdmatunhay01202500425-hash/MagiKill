@@ -1,4 +1,4 @@
-public enum Cue { Parry, Swing, Click, Shot, Fire, Thunder, Blink, Rubble, Crackle, Roll, Impact, Fizzle }
+public enum Cue { Block, Expose, Slip, Parry, Swing, Click, Shot, Fire, Thunder, Blink, Rubble, Crackle, Roll, Impact, Fizzle }
 public partial class ProceduralAudio : AudioStreamPlayer
 {
     private const int Rate = 24000;
@@ -51,6 +51,9 @@ public partial class ProceduralAudio : AudioStreamPlayer
         float sweep = Sin(Pi * f);
         float value = v.Id switch
         {
+            Cue.Block => (1.4f*v.Low+grit*.44f+Sin(1920*t)+.45f*Sin(4564*t))*Exp(-28*t),
+            Cue.Expose => (grit*Exp(-48*t)+Sin(16233*t)+Sin(24738*t)*.67f)*Exp(-13*t),
+            Cue.Slip => sweep*(v.Low*2.2f+n*.14f)*Exp(-4*t),
             Cue.Parry => (Sin(Tau * 1782 * t) + .58f * Sin(Tau * 3049 * t) + .42f * Sin(Tau * 4213 * t) + grit * Exp(-90 * t)) * Exp(-6 * t),
             Cue.Click => (grit * .65f + Sin(Tau * 1130 * t)) * Exp(-115 * (t % .058f)),
             Cue.Shot => (n * 2 * Exp(-30 * t) + v.Low * 4 + Sin(Tau * (176 - 230 * t) * t) * Exp(-15 * t)) * Exp(-6 * t),

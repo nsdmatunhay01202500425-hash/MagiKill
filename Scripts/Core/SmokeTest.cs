@@ -30,6 +30,7 @@ public sealed class SmokeTest(GameRoot g)
         catch (Exception e) { GD.PushError(e.ToString()); g.GetTree().Quit(1); }
     }
     private void KeyDown(Key k) => P.Read(new InputEventKey { Keycode = k, Pressed = true });
+    private void Guard(bool down=true) => P.Read(new InputEventMouseButton { ButtonIndex=MouseButton.Right,Pressed=down });
     private void Click() => P.Read(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
     private void PlayerFrames(int frames)
     {
@@ -42,6 +43,7 @@ public sealed class SmokeTest(GameRoot g)
     private void Park(EnemyKnight e) => e.Position = PlainsGenerator.Land(-42 + g.Enemies.IndexOf(e) * 3, 38) + Y(.04f);
     private void Stage(EnemyKnight e, float distance)
     {
+        P.ResetEncounter();
         P.Position = PlainsGenerator.Land(-6, 26) + Y(.04f); P.Rotation = default; P.Hp = 100;
         e.Position = PlainsGenerator.Land(-6, 26 - distance) + Y(.04f); e.Rotation = Y(Pi);
     }
@@ -50,7 +52,13 @@ public sealed class SmokeTest(GameRoot g)
         yield return 0;
         var v = g.Enemies[0]; var m = g.Enemies[1]; var d = g.Enemies[2]; var b = g.Enemies[3]; var r = g.Enemies[4]; var s = g.Enemies[5];
         var cast = new[] { P.Rig, v.Rig, m.Rig, d.Rig, r.Rig, s.Rig, b.Rig };
-        int[] counts = [28, 23, 31, 23, 22, 23, 25]; int[] bones = [22, 22, 22, 17, 89, 80, 160];
+        var crimson=g.Enemies.Single(e=>e.Kind==Role.Crimson);
+        Check(crimson.Rig.Model.Player.HasAnimation("Stagger") && crimson.Rig.Model.Player.HasAnimation("CrimsonHover") &&
+            crimson.Rig.Model.Parts.Any(mesh => mesh.GetActiveMaterial(0) is StandardMaterial3D mat && mat.AlbedoColor.R>mat.AlbedoColor.G*3),
+            "crimson variant has tinted materials and flight and stagger tracks");
+        Check(DamageSystem.Ray(crimson,crimson.Chest,crimson.Chest+Y(6),2).Body==null,
+            "crimson mage has clearance for takeoff");
+        int[] counts = [41, 31, 45, 25, 25, 29, 32]; int[] bones = [22, 22, 22, 17, 89, 80, 160];
         string[] sockets = ["WeaponSocket_R WeaponSocket_L AuraAnchor","BladeBase BladeTip AuraAnchor",
             "FistAnchor_L FistAnchor_R SpearSocket_R SpatialRiftAnchor HandSignAnchor",
             "CastAnchor_L CastAnchor_R BloodOrbAnchor SummonAnchor","WeaponSocket_R MuzzleAnchor BayonetTip",
@@ -90,8 +98,41 @@ public sealed class SmokeTest(GameRoot g)
         KeyDown(Key.Space); PlayerFrames(4); Check(!P.Invincible && P.Stamina < 80, "roll startup and stamina");
         PlayerFrames(2); P.Receive(v); Check(P.Invincible && P.Hp == 100, "roll invulnerability");
         PlayerFrames(22); Check(!P.Invincible, "roll recovery"); PlayerFrames(16);
-        Stage(v, 1.8f); KeyDown(Key.F); PlayerFrames(4); Check(!P.Parry.Open, "parry startup"); PlayerFrames(2);
-        P.Receive(v); Check(P.Hp == 100 && v.Vulnerable, "parry stagger"); Click(); PlayerFrames(25); Check(v.Hp == v.MaxHp - 155, "riposte damage"); PlayerFrames(24); Park(v);
+        Stage(v,1.8f);yield return 0;
+        Click();PlayerFrames(4); Guard();PlayerFrames(1);
+        Check(P.GuardFeedback=="GUARD" && P.Rig.Model.Clip=="Parry" && P.Parry.Open && !P.IncomingSlash,"RMB cancels startup");
+        PlayerFrames(10);P.Receive(v,24);
+        Check(P.GuardFeedback=="DEFLECT" && P.Rig.Model.Clip=="DeflectLeft","timed contact starts left redirect");
+        Check(P.Hp==100 && P.Posture==100 && v.Posture==77 && !P.Parry.Open,"press 167 ms before impact deflects, no chip");
+        P.Receive(v,24);
+        Check(P.GuardFeedback=="BLOCK" && P.Rig.Model.Clip=="BlockGlance","strong untimed hit pushes blade off line");
+        Check(P.Hp<100 && P.Hp>95 && P.Posture<67 && P.Broken==0,"held guard only blocks the next hit");
+        P.Receive(v,46);
+        float low=P.Posture;
+        Guard(false);Guard();PlayerFrames(1);P.Receive(v,33);
+        Check(P.Rig.Model.Clip=="DeflectRight","second timed hit reverses blade direction");
+        Check(low is >0 and <3 && P.Posture==low && P.Broken==0,"perfect deflect at near-empty posture");
+        PlayerFrames(13);P.Receive(v,12);
+        Check(P.Broken==1.1f && P.Posture==0 && !P.Parry.Active,"late guard breaks for 1.1s");
+        Guard(false);PlayerFrames(65);Check(P.Broken>0,"still broken at 65 ticks");
+        PlayerFrames(1);Check(P.Broken==0,"unlocked at 66 ticks");
+        PlayerFrames(31);float slow=P.Posture;Guard();PlayerFrames(30);
+        Check(slow>0 && P.Posture-slow>slow*1.6f,"guard accelerates posture recovery");
+        Stage(v,2.43f);v.Begin("ScarletSeven");
+        int startSeven=v.Strikes;
+        float leftTip=0,rightTip=0;
+        for(int frame=0;frame<120;frame++)
+        {
+            if(Enumerable.Range(0,7).Any(n=>frame==RoundToInt((.12f+.27f*n)*60))) {Guard(false); Guard();}
+            P.Tick(Dt);Actor(v,1);
+            if(P.Rig.Model.Clip=="DeflectLeft")leftTip=Min(leftTip,P.ToLocal(P.Rig.Tip).X);
+            if(P.Rig.Model.Clip=="DeflectRight")rightTip=Max(rightTip,P.ToLocal(P.Rig.Tip).X);
+        }
+        Check(leftTip<-.52f && rightTip>.52f,$"wrist-driven blade redirects {leftTip:F2} to {rightTip:F2} m");
+        Check(v.Strikes-startSeven==7 && P.Hp==100 && P.Posture==100 && v.Marked,$"all seven deflected in 2s, weakness on final contact, {v.Strikes-startSeven} sweeps, HP {P.Hp}, posture {P.Posture}");
+        Guard(false);Click(); PlayerFrames(26);
+        Check(IsEqualApprox(v.Hp,v.MaxHp*.4f) && !v.Marked,"lunge strips 60 percent of boss HP");
+        PlayerFrames(24); Park(v);P.ResetEncounter(); P.Stamina=100;
         P.Position = PlainsGenerator.Land(-4, 6.72f) + Y(.04f);
         KeyDown(Key.E); KeyDown(Key.C); Click(); PlayerFrames(23);
         Check(!g.Props.OfType<DestructibleTree>().First().Alive && P.Aura.Body > 0 && P.Rig.Glowing && g.Remains.Count > 0, "infused player tree cut, falling top and boost");
@@ -141,20 +182,24 @@ public sealed class SmokeTest(GameRoot g)
         Check(oak.Burning, "projectile collision ignites tree");
         yield return 0;
         foreach (var (e, move, count) in new (EnemyKnight, string, int)[]{
-            (v,"Attack1_HeavySlash",1),(v,"Attack2_DoubleSweep",2),(v,"Attack3_OverheadSlam",1),(v,"Attack4_ThrustLunge",1),
-            (m,"MartialCombo",3),(m,"LiverStrike",1),(m,"Roundhouse",1),(m,"SupermanPunch",1),
+            (v,"Attack1_HeavySlash",1),(v,"Attack2_DoubleSweep",2),(v,"Attack5_Eclipse",3),(v,"Attack3_OverheadSlam",1),(v,"Attack4_ThrustLunge",1),
+            (m,"MagicBarrage",8),(m,"MartialCombo",3),(m,"LiverStrike",1),(m,"Roundhouse",1),(m,"SupermanPunch",1),
             (m,"SpinningBackfist",1),(m,"FlyingKnee",1),(m,"SpinKickCombo",2),(m,"TeleportPunch",1),(m,"EnhancedMagicPunch",1),
-            (s,"Attack1_SlashCombo",2),(s,"Attack2_LungingCleave",1),(s,"Slash",1),
+            (s,"SwiftArts",3),(s,"Attack1_SlashCombo",2),(s,"Attack2_LungingCleave",1),(s,"Slash",1),
             (r,"BayonetStab",1),(b,"Plunge Attack",1),(b,"Rear Attack",1),(b,"Attack3_WhirlwindCleave",2)})
         {
             Stage(e, move == "TeleportPunch" ? 5 : 1.79f); int hits = e.Strikes; e.Begin(move);
             Actor(e, CeilToInt(e.Rig.Model.Length(move) * 60) + 1);
             Check(e.Strikes - hits == count && P.Hp < 100, $"{move} {e.Strikes - hits} impacts, HP {P.Hp}");
+            if (move == "MagicBarrage") Check(P.Hp == 71, "seven light punches followed by one finisher");
             if (move == "TeleportPunch") Check(e.Warps == 1, "teleport behind player");
             Park(e); yield return 0;
         }
         Stage(m, 3); m.Begin("SummonSpearFromSpace"); Actor(m, 52); Check(m.Rig.Spear.Visible, "spatial spear drawn");
-        int last = m.Strikes; Actor(m, 95); Check(!m.Rig.Spear.Visible && m.Strikes - last == 2, "spear combo and dismissal");
+        int last=m.Strikes; Actor(m,72);
+        Check(!m.Rig.Spear.Visible && m.Strikes-last==2 && m.Action=="SpearTrinity","two spatial thrusts flow into sweep sequence");
+        Actor(m,235);
+        Check(m.SpearTime==0 && m.Strikes-last==12,"two thrusts, sweep slash stab and seven stabs before expiry");
         m.Begin("HandSignCast"); Actor(m, 47); Check(Fx.MageShots == 1, "hand sign projectile"); Park(m);
         Stage(d, 16); d.Begin("CastRedOrb"); Actor(d, 30); Check(Fx.BloodLaunches == 1, "red orb");
         d.Begin("CastBloodArrows"); Actor(d, 41); Check(d.FormingArrows == 4, "four blood arrows form");
@@ -167,8 +212,37 @@ public sealed class SmokeTest(GameRoot g)
             Stage(e, 1.92f); e.Begin("Parry"); Actor(e, 5); Check(!e.Deflect(), e.Title + " guard startup"); Actor(e, 5);
             Check(e.Deflect(), e.Title + " deflection"); Actor(e, 12); Check(!e.Deflect(), e.Title + " guard expires"); Park(e);
         }
-        Stage(b, 21); Fx.Shoot(P.Chest, (b.Chest - P.Chest).Normalized(), g.Spells[Ammo.StandardBullet]); Actor(b, 69);
-        Check(b.Chain == 7 && b.Hp == b.MaxHp, $"seven rapid projectile dodges ({b.Chain})");
+        // Measure the visible skeleton, since a correct controller yaw alone
+        // cannot catch a rotation left on the model by a previous attack.
+        float Look()
+        {
+            var sk = b.Rig.Model.Bones;
+            Vector3 Bone(string id) => sk.ToGlobal(sk.GetBoneGlobalPose(sk.FindBone(id)).Origin);
+            return Flat(Bone("Head_153") - Bone("Pelvis_163")).Normalized().Dot(Flat(P.Position - b.Position).Normalized());
+        }
+        Stage(b, 21); b.Begin("Rear Attack"); Actor(b, 138);
+        Check(Look() > .85f, $"rear strike recovers facing {Look():F2}");
+        b.Begin("Rear Attack"); Actor(b, 84);
+        int prior = b.Warps;
+        void FireAtBeast(Ammo ammo) => Fx.Shoot(P.Chest, (b.Chest - P.Chest).Normalized(), g.Spells[ammo]);
+        FireAtBeast(Ammo.StandardBullet); Actor(b, 46);
+        Check(b.Warps == prior + 1 && b.Chain == 1 && b.Hp == b.MaxHp, "one bullet causes one blink even after recovery");
+        Check(Look() > .8f && Flat(b.Velocity).Dot(P.Position - b.Position) > 0, $"blink interrupt restores visible forward chase {Look():F2}");
+        for (int i = 2; i <= 7; i++)
+        {
+            Stage(b, 12);
+            var ammo = i == 2 ? Ammo.FireballCartridge : i == 3 ? Ammo.LightningCartridge : Ammo.StandardBullet;
+            FireAtBeast(ammo);
+            Actor(b, i == 2 ? 41 : 13);
+            Check(b.Warps == prior + i && b.Chain == i && Look() > .73f, $"shot {i} {ammo} chain {b.Chain}, facing {Look():F2}");
+        }
+        Stage(b, 4); yield return 0;
+        Check(DamageSystem.Ray(P, P.Chest, b.Chest).Body == b, "unobstructed eighth shot");
+        float health = b.Hp; FireAtBeast(Ammo.StandardBullet);
+        Check(b.Warps == prior + 7 && b.Hp < health, "eighth shot lands during blink cooldown");
+        Stage(b, 23); b.Stagger(7.1f); Actor(b, 434);
+        FireAtBeast(Ammo.StandardBullet);
+        Check(b.Chain == 1 && b.Warps == prior + 8, "blink chain recharges after seven seconds");
         foreach (var e in new[] { v, b })
         {
             Stage(e, 5); e.Begin(e == b ? "GreenAuraSurge" : "AuraCharge"); Actor(e, 48); Check(e.Infused, e.Title + " aura"); Park(e);
@@ -184,14 +258,19 @@ public sealed class SmokeTest(GameRoot g)
         // Exercise AI selection without forcing attack clips. Start at close
         // range and keep the target alive through a complete move rotation.
         foreach (var (enemy, expected) in new (EnemyKnight, string)[]{
-            (v,"Attack1_HeavySlash Attack2_DoubleSweep Attack3_OverheadSlam Attack4_ThrustLunge"),
-            (m,"HandSignCast TeleportPunch MartialCombo LiverStrike SpinningBackfist Roundhouse SupermanPunch FlyingKnee SpinKickCombo EnhancedMagicPunch SummonSpearFromSpace SpearThrustCombo"),
-            (s,"Attack1_SlashCombo Attack2_LungingCleave Slash"),
-            (b,"Plunge_Attack Rear_Attack Attack3_WhirlwindCleave")})
+            (v,"ScarletSeven CrimsonWave Attack1_HeavySlash Attack2_DoubleSweep Attack5_Eclipse Attack3_OverheadSlam Attack4_ThrustLunge"),
+            (m,"HandSignCast TeleportPunch MartialCombo MagicBarrage RainingSpears SpearPickup GoldThrust SpearTrinity SpearFlurry ForgeGreatsword SwordTrinity LiverStrike SpinningBackfist Roundhouse SupermanPunch FlyingKnee SpinKickCombo EnhancedMagicPunch SummonSpearFromSpace SpearThrustCombo"),
+            (s,"SwiftArts Attack1_SlashCombo Attack2_LungingCleave Slash"),
+            (b,"Plunge_Attack Rear_Attack Attack3_WhirlwindCleave SkyTackle DashStaff StaffCombo Feint")})
         {
             Stage(enemy, 1.9f); var missing = expected.Split(' ').ToHashSet();
-            for (int k = 0; k < 1870 && missing.Count > 0; k++)
+            for (int k = 0; k < (enemy==b?6900:3450) && missing.Count > 0; k++)
             {
+                if (enemy == s || enemy==b)
+                {
+                    if (P.Grappler != null) KeyDown((Key)P.Prompts[P.Answered]);
+                    P.Tick(Dt);
+                }
                 P.Hp = 100; Actor(enemy, 1); missing.Remove(enemy.Action.Replace(' ', '_'));
                 if (k % 60 == 0) yield return 0;
             }
@@ -200,26 +279,35 @@ public sealed class SmokeTest(GameRoot g)
         }
         Stage(r, 12); int priorShots = r.Shots; Actor(r, 150);
         Check(r.Shots > priorShots, "marksman chooses ranged attack");
-        Stage(r, 2); Actor(r, 2); Check(r.Action == "BayonetStab", "marksman swaps to stab");
+        for(int i=1;i<=3;i++)
+        {
+            Stage(r, 2); yield return 0; Actor(r, 2);
+            Check(r.Escapes==i && Flat(r.Position-P.Position).Length()>4, $"marksman escape {i}, count {r.Escapes}, action {r.Action}, distance {r.Position.DistanceTo(P.Position):F2}");
+            Actor(r,55);
+        }
+        Stage(r, 2); Actor(r, 2); Check(r.Action == "BayonetStab", "marksman swaps to stab after third escape");
         Actor(r, 58); var separation = r.Position.DistanceTo(P.Position); Actor(r, 24);
         Check(r.Position.DistanceTo(P.Position) > separation + .45f, "marksman backstep");
         Park(r);
         Stage(d, 4); int beforeEscape = d.Warps; Actor(d, 180); Check(d.Warps > beforeEscape && d.Position.DistanceTo(P.Position) > 12, "necromancer AI escapes into casting range");
         Park(d);
+        PlayerFrames(200); // Let previously fired shots resolve before isolating melee.
         // Input-driven guard reaction and an actual sword contact.
         foreach (var enemy in new[] { s, b })
         {
-            Stage(enemy, 2); enemy.Stagger(.05f); Actor(enemy, 5);
+            Stage(enemy, 2); yield return 0; enemy.Stagger(.05f); Actor(enemy, 5);
             int previous = enemy.Deflections;
             P.Hp = 100; P.Stamina = 100; PlayerFrames(40); Click();
             for (int k = 0; k < 19; k++) { P.Tick(Dt); enemy.Tick(Dt); Fx.Tick(Dt); }
-            Check(enemy.Deflections > previous, enemy.Title + " reactive guard catches a player slash");
+            Check(enemy.Deflections > previous, enemy.Title + $" reactive guard catches a player slash, {enemy.Action}, {P.Rig.Model.Clip}, {P.Hp}");
             Park(enemy); yield return 0;
         }
         Stage(s, 1.7f); P.Hp = 100; P.Stamina = 100; PlayerFrames(40);
-        s.Begin("Attack1_SlashCombo"); Actor(s, 18); KeyDown(Key.F);
+        s.Begin("Attack1_SlashCombo"); Actor(s, 18); Guard();
         for (int k = 0; k < 12; k++) { P.Tick(Dt); s.Tick(Dt); Fx.Tick(Dt); }
-        Check(s.Vulnerable && P.Hp == 100, "soldier attack parried into stagger");
+        Check(!s.Marked && P.Hp==100,"first soldier hit deflected, second still live");
+        Actor(s,13);Guard(false);Guard();PlayerFrames(1);Actor(s,6);
+        Check(s.Marked && P.Hp==100,"both soldier attacks individually deflected"); Guard(false);
         Park(s); PlayerFrames(46);
         var rock = wall[4]; DamageSystem.Blast(g, rock.Position, 86);
         Check(!rock.Alive, "fireball fractures stone on direct blast");
@@ -249,7 +337,7 @@ public sealed class SmokeTest(GameRoot g)
         PlayerFrames(17); Click(); PlayerFrames(18);
         Check(P.Rig.Model.Clip == "ComboFinish", "queued finishing cut");
         PlayerFrames(42); P.Stamina = 100;
-        P.Read(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true });
+        KeyDown(Key.R);
         PlayerFrames(9); Check(P.Rig.Model.Clip == "HeavyCleave", "independent heavy animation");
         PlayerFrames(60);
         foreach (var rig in cast)
@@ -279,7 +367,7 @@ public sealed class SmokeTest(GameRoot g)
                     (Vector3.Back, "retreat"), (V(1, 0, -1).Normalized(), "diagonal") })
                 {
                     var vel = rig.Root.GlobalBasis * direction * (rig.Kind == Role.Assassin ? 4.7f : 2.05f);
-                    float drift = 0, lift = 0;
+                    float drift = 0, lift = 0, width = 0;
                     bool[] held = [false, false];
                     int samples = 0;
                     Vector3[] reference = new Vector3[2];
@@ -297,6 +385,8 @@ public sealed class SmokeTest(GameRoot g)
                         for (int side = 0; side < 2; side++)
                         {
                             var foot = sk.ToGlobal(sk.GetBoneGlobalPose(feet[side]).Origin);
+                            if (direction == Vector3.Forward)
+                                width = Max(width, Abs((foot - sk.ToGlobal(sk.GetBoneGlobalPose(feet[1 - side]).Origin)).Dot(rig.Root.GlobalBasis.X)));
                             if (bank.InStance(side))
                             {
                                 if (held[side]) { drift = Max(drift, Flat(foot - reference[side]).Length()); samples++; }
@@ -306,6 +396,8 @@ public sealed class SmokeTest(GameRoot g)
                             held[side] = bank.InStance(side);
                         }
                     }
+                    if (direction == Vector3.Forward)
+                        Check(width < .27f, $"{rig.Kind} maximum forward step separation {width * 100:F1} cm");
                     Check(samples > 24 && drift < .016f && lift > .19f, $"{rig.Kind} {label} support drift {drift*100:F2} cm, ankle apex {lift:F2} m, {samples} samples");
                 }
             }
@@ -327,6 +419,30 @@ public sealed class SmokeTest(GameRoot g)
             Check(reach[0] - reach[1] > .19f && reach[2] - reach[3] > .19f && reach[4] > .42f,
                 "Grim Knight jab, return, cross, return, hook in metres " + string.Join(", ", reach.Select(x => x.ToString("F2"))));
         }
+        foreach (var (move, contact) in new[] { ("SpinKickCombo", .26f), ("SpinKickCombo", .59f), ("Roundhouse", .56f) })
+        {
+            var rig = m.Rig;
+            var sk = rig.Model.Bones;
+            Vector3 Ankle(string side) => rig.Root.ToLocal(sk.ToGlobal(sk.GetBoneGlobalPose(sk.FindBone("Foot_" + side)).Origin));
+            rig.Model.Play(move, 0, 1, true);
+            // Advance the same blend and speed as the physics loop up to impact.
+            float rate = Motion.AttackRate(move);
+            void Sample(float duration)
+            {
+                for (float elapsed = 0; elapsed < duration; elapsed += Dt * rate)
+                {
+                    float delta = Min(Dt, (duration - elapsed) / rate);
+                    rig.Model.Play(move, delta, rate);
+                    rig.MotionRig.Finish(delta);
+                }
+            }
+            Sample(contact);
+            float height = Ankle("R").Y, support = Ankle("L").Y;
+            float reach = -Ankle("R").Z;
+            Sample(rig.Model.Length(move) - contact);
+            Check(height > .72f && support < .19f && reach > .58f && Ankle("R").Y < .16f,
+                $"{move} at {contact:F2} s, boot height {height:F2}, forward {reach:F2}, planted ankle {support:F2}, landing {Ankle("R").Y:F2}");
+        }
         // The same contact key must trigger once in normal and Aura playback.
         foreach (bool boosted in new[]{false,true})
         {
@@ -334,7 +450,7 @@ public sealed class SmokeTest(GameRoot g)
             if(boosted) { v.Begin("AuraCharge"); Actor(v,45); }
             else { v.Stagger(8.3f); Actor(v,490); }
             Check(v.Infused==boosted, $"slam playback speed selected, boosted={boosted}");
-            var slash = v.Strikes;
+            var slash = v.Strikes; int quakes=Fx.Quakes;
             v.Begin("Attack3_OverheadSlam");
             bool beforeContact=true;
             float impact=-1;
@@ -346,9 +462,10 @@ public sealed class SmokeTest(GameRoot g)
                 if(v.Strikes>slash && impact<0)impact=(float)at;
             }
             Check(beforeContact, $"no early damage, boosted={boosted}");
-            Check(v.Strikes==slash+1 && impact>=.949f && impact<.973f, $"single slam hit at clip time {impact:F4}, boosted={boosted}");
+            Check(Fx.Quakes==quakes+1 && v.Strikes==slash+1 && impact>=.949f && impact<.973f, $"single slam hit at clip time {impact:F4}, boosted={boosted}");
             Park(v);
         }
+        P.ResetEncounter();
         foreach (var (dir, name) in new (Vector3, string)[]{(Vector3.Back,"HitFront"),(Vector3.Forward,"HitBack"),
             (Vector3.Right,"HitLeft"),(Vector3.Left,"HitRight")})
         {
@@ -370,11 +487,287 @@ public sealed class SmokeTest(GameRoot g)
             Check(Abs(AtRate(30) - AtRate(120)) < .001f, name + " same displacement at 30 and 120 Hz");
         }
         Check(Fx.LiveParticles <= 1500, "particle budget");
+        var boots=r.Rig.Model.Bones;
+        float twist=0;
+        r.Rig.MotionRig.FlatStage=true;
+        foreach(var travel in new[]{Vector3.Forward, Vector3.Back, Vector3.Right})
+        {
+            for(int step=0;step<85;step++)
+            {
+                var speed=r.Rig.Root.GlobalBasis * travel * 2.6f;
+                r.Rig.Root.GlobalPosition+=speed*Dt; r.Rig.MotionRig.Travel(r.Rig.Root,speed,Dt);
+                for(int foot=0;foot<2;foot++)
+                {
+                    int index=boots.FindBone(foot==0?"foot.R_11":"foot.L_3");
+                    var actual=boots.GetBoneGlobalPose(index).Basis.Orthonormalized();
+                    var rest=boots.GetBoneGlobalRest(index).Basis.Orthonormalized();
+                    if(r.Rig.MotionRig.InStance(foot))twist=Max(twist,actual.GetRotationQuaternion().AngleTo(rest.GetRotationQuaternion()));
+                }
+            }
+        }
+        r.Rig.Root.Position=default; r.Rig.MotionRig.FlatStage=false;
+        Check(twist<.01f,$"marksman maximum planted boot twist {RadToDeg(twist):F2} degrees");
+        P.ResetEncounter(); P.Hp=100;
+        P.ArcaneDamage(6); PlayerFrames(122); P.ArcaneDamage(4);
+        Check(P.Broken==0 && P.PoiseDamage==4,"old damage expires from rolling poise window");
+        P.ArcaneDamage(6);
+        Check(P.Broken==1 && P.PoiseDamage==0,"cumulative ten percent breaks poise");
+        PlayerFrames(59); Check(P.Broken>0 && P.Rig.Model.Clip=="PoiseBreak","stagger lasts through frame 59");
+        PlayerFrames(1); Check(P.Broken==0,"one second poise recovery");
+        for(int attempt=0;attempt<3;attempt++)
+        {
+            var attacker=g.Enemies[6+attempt];
+            Stage(attacker,3.2f); yield return 0;
+            P.ArcaneDamage(10);
+            for(int n=0;n<32;n++) { P.Tick(Dt); Actor(attacker,1); }
+            Check(P.Grappler==attacker && attacker.Action=="BiteHold" && P.Prompts.All(c=>"WASD".Contains(c)), $"bite launch {attempt+1} starts hold");
+            if(P.Grappler!=null)
+            {
+                Check(P.CurrentPrompt==P.Prompts[0],"only the active prompt is selected");
+                P.Read(new InputEventKey { Keycode=Key.W, Echo=true, Pressed=true }); KeyDown(Key.F);
+                Check(P.Answered==0,"ignore held and unrelated keys");
+                if(attempt==2) { PlayerFrames(362); }
+                else
+                {
+                    for(int j=0;j<10 && P.Grappler!=null;j++)
+                    {
+                        char letter=P.Prompts[j];
+                        KeyDown((Key)(j<(attempt==0?2:3) ? letter=='W'?'A':'W' : letter));
+                    }
+                }
+                Check(P.Grappler==null && P.Hp==(attempt==0?90:85),$"bite result {attempt+1} HP {P.Hp}");
+            }
+            Check(P.CurrentPrompt==' ',"no active letter after escape or failure");
+            Park(attacker);
+        }
+        var mage=g.Enemies.Single(e=>e.Kind==Role.Crimson);
+        Stage(mage,5); yield return 0;
+        int fire=Fx.FlameCasts, wind=Fx.WindCasts;
+        Actor(mage,36);
+        Check(mage.Shielded && mage.Flight>9 && mage.Position.Y-P.Position.Y>2,"crimson takeoff and shield");
+        float hp=mage.Hp; mage.Hurt(new(25,DamageType.Physical,mage.Chest,Vector3.Left));
+        Check(mage.Hp==hp,"shield absorbs incoming attack");
+        Actor(mage,82);
+        Check(mage.AirSteps is >=1 and <=4,$"first dash chain {mage.AirSteps}");
+        Actor(mage,483);
+        Check(mage.Flight<=.001f && mage.Position.Y-P.Position.Y<1 && Fx.FlameCasts>fire && Fx.WindCasts>wind,
+            $"ten second flight and landing, {Fx.FlameCasts-fire} fireballs, {Fx.WindCasts-wind} wind slices");
+        mage.Stagger(3.4f); Actor(mage,184);
+        Check(!mage.Shielded,"crimson barrier expires and restores vulnerability");
+        Park(mage);
+        Stage(m,6);
+        int spears=Fx.RainLaunched, impacts=Fx.RainImpacts;
+        m.Begin("RainingSpears");
+        int circles=Fx.RainCircles,big=Fx.GoldCircles;
+        Actor(m,10);
+        Check(Fx.RainCircles==circles+3 && m.DrawnSpears==0 && m.RearGates(0),"vertical runes appear behind Grim before the spear tips");
+        Actor(m,26);
+        Check(m.DrawnSpears==3 && Fx.RainLaunched==spears,"first three tips emerge horizontally");
+        Actor(m,10);Check(Fx.RainLaunched-spears==3,"three launched");
+        Actor(m,26);Check(m.DrawnSpears==3 && m.RearGates(3),"second volley horizontal");
+        Actor(m,13);Check(Fx.RainLaunched-spears==6,"six launched");
+        Actor(m,26);Check(m.DrawnSpears==3 && m.RearGates(6),"third volley horizontal");
+        Actor(m,13);Check(Fx.RainLaunched-spears==9 && Fx.RainCircles-circles==10 && Fx.GoldCircles-big==1,"nine launched and one golden gate");
+        Actor(m,25); var tenth=m.GoldenDraw;
+        var grip=m.GoldGrip;
+        Check(tenth!=null && m.DrawnSpears==1 && (grip-m.Position).Dot(m.GlobalBasis.X)>.6f,"golden spear at right side");
+        float reachStart=grip.DistanceTo(m.Palm.Origin);
+        bool hover=true;
+        for(int frame=0;frame<60;frame++)
+        {
+            Actor(m,1);
+            hover &= m.GoldenDraw==tenth && grip.DistanceTo(m.GoldGrip)<.006f && m.GodTime==0;
+        }
+        float gap=grip.DistanceTo(m.Palm.Origin);
+        Check(hover && reachStart>.29f && gap<.135f,$"one-second hover, reaching hand gap {reachStart:F3} to {gap:F3} m");
+        Actor(m,13);
+        Check(m.GoldenDraw==tenth && m.Palm.Origin.DistanceTo(m.GoldGrip)<.01f && m.GoldGrip.Y>grip.Y+.28f,"same spear lifted at the animated palm before release");
+        int startWarps=m.Warps;
+        while(m.GodTime==0 && m.Action=="RainingSpears")Actor(m,1);
+        Check(Fx.RainLaunched-spears==10 && m.GodTime==6,"tenth throw triggers 6 seconds");
+        Actor(m,8);
+        Check(Fx.RainImpacts-impacts==10 && m.Action=="SpearPickup" && m.Warps==startWarps+1 && tenth==m.TenthSpear,$"teleport directly to landed spear, {Fx.RainImpacts-impacts} impacts, {m.Action}, {m.Warps-startWarps} warps, same {tenth==m.TenthSpear}");
+        Actor(m,10);
+        Check(m.SpearTime>5 && m.TenthSpear==tenth,$"same spear retrieved {m.SpearTime:F2}s");
+        int contacts=m.Strikes,flashes=Fx.GoldenFlashes;
+        var bearings=new HashSet<int>();
+        float firstContact=0;
+        for(int frame=18;frame<359;frame++)
+        {
+            int priorStrike=m.Strikes;
+            Actor(m,1); P.Hp=100;
+            if(m.Strikes!=priorStrike)
+            {
+                if(firstContact==0)firstContact=m.Elapsed;
+                bearings.Add(RoundToInt(Heading(m.Position-P.Position)*3));
+            }
+        }
+        Check(m.GodTime>0 && m.Strikes-contacts>=10 && bearings.Count>=4 && Fx.GoldenFlashes-flashes>=10 && firstContact is >=.18f and <=.24f,
+            $"golden strikes {m.Strikes-contacts}, angles {bearings.Count}, first warning {firstContact:F3}");
+        Actor(m,1); Check(m.GodTime==0 && m.SpearTime==0 && m.TenthSpear==null,"gold expires at tick 360");
+        Stage(m,4);int slamCount=m.GroundSlams; m.Begin("ForgeGreatsword");Actor(m,55);
+        Check(m.BladeTime>4.95f && m.Position.Y-P.Position.Y>2,"jump and equip above head height");
+        int startHits=m.Strikes;
+        Actor(m,44);
+        Check(m.GroundSlams==slamCount+1 && m.IsOnFloor() && m.Strikes==startHits+1,"airborne draw slams once on landing");
+        Actor(m,145);
+        Check(m.Strikes==startHits+4,$"slam then sword sweep slash stab, {m.Strikes-startHits} contacts");
+        Actor(m,109); Check(m.BladeTime>0,"sword retained before five seconds");
+        Actor(m,4);Check(m.BladeTime<=0,"sword dissipates at five seconds");
+        Check(EnemyKnight.DodgeRollSucceeds(false,.399f) && !EnemyKnight.DodgeRollSucceeds(false,.40f)
+            && EnemyKnight.DodgeRollSucceeds(true,.199f) && !EnemyKnight.DodgeRollSucceeds(true,.20f),"lead and elemental dodge thresholds");
+        Stage(m,9); m.Begin("Idle");yield return 0;
+        int beforeSlip=m.Warps;
+        // Sample the actual random skill against repeated threats, keeping paths clear.
+        for(int j=0;j<30 && m.Warps==beforeSlip;j++)
+            m.Evade(P.Chest,(m.Chest-P.Chest).Normalized(),83);
+        Check(m.Warps==beforeSlip+1 && m.Action=="SlipStep" && Flat(m.Position-P.Position).Length()>8,"lead dodge displaces Grim Knight");
+        Actor(m,18);Stage(m,9);m.Begin("Idle");yield return 0;
+        beforeSlip=m.Warps;
+        for(int j=0;j<64 && m.Warps==beforeSlip;j++)
+            m.Evade(P.Chest,(m.Chest-P.Chest).Normalized(),83,true);
+        Check(m.Warps==beforeSlip+1 && m.Action=="SlipStep","elemental dodge displaces Grim Knight");
+        P.ResetEncounter();Park(m);
+        Check(EnemyKnight.CanNightBlink(.39999f) && !EnemyKnight.CanNightBlink(.4f),"Varkhen blink threshold");
+        foreach (bool magic in new[]{false,true})
+        {
+            Stage(v,7); v.Begin("Idle"); yield return 0;
+            int initial=v.Warps;
+            var axis=(v.Chest-P.Chest).Normalized();
+            for(int attempt=0;attempt<48 && v.Warps==initial;attempt++)v.Evade(P.Chest,axis,83,magic);
+            Check(v.Warps==initial+1 && v.Action=="UmbralBlink" && Abs(v.Position.X-P.Position.X)>1.5f &&
+                Facing(v.Rotation.Y).Dot(Flat(P.Position-v.Position).Normalized())>.98f,$"Varkhen evades and faces player, elemental={magic}");
+        }
+        Park(v);
+        foreach (var tick in ThunderChecks(v,m,b))yield return tick;
         foreach (var e in g.Enemies) e.Hurt(new(500, DamageType.Physical, e.Chest, Vector3.Left));
         Check(g.Enemies.All(e => !e.Alive), "entire roster defeated");
         foreach (var e in g.Enemies) Actor(e, 24);
         Check(g.Enemies.All(e => e.Rig.Model.Clip == "Death" && e.Rig.Root.Rotation.IsZeroApprox()), "joint-driven enemy deaths");
         P.Hp = 1; P.ArcaneDamage(2); P.Fall(.24f);
         Check(P.Rig.Model.Clip == "Death", "joint-driven player death");
+    }
+
+    private IEnumerable<int> ThunderChecks(EnemyKnight v,EnemyKnight m,EnemyKnight beast)
+    {
+        Check(IsEqualApprox(EnemyKnight.SlipChance(1),.40f) && IsEqualApprox(EnemyKnight.SlipChance(.9f),.41f)
+            && IsEqualApprox(EnemyKnight.SlipChance(.56f),.44f) && IsEqualApprox(EnemyKnight.SlipChance(.1f),.5f)
+            && IsEqualApprox(EnemyKnight.SlipChance(0),.5f),"health-scaled dodge thresholds");
+        float RecoverAt(float hp)
+        {
+            Stage(v,2);P.Hp=hp;Guard();PlayerFrames(14);P.Receive(v,30);
+            PlayerFrames(60);float poise=P.Posture;PlayerFrames(26);Guard(false);return P.Posture-poise;
+        }
+        float fast=RecoverAt(100),slow=RecoverAt(22);
+        Check(fast>slow && slow>0,"guard recovery scales with HP");
+        foreach(var e in g.Enemies.DistinctBy(e=>e.Kind))
+        {
+            Stage(e,2); e.Stagger(1.1f);Actor(e,60);e.Begin("Idle");yield return 0;
+            var hp=e.Hp;
+            bool slip=!e.PlayerHit(new(1,DamageType.Physical,e.Chest,P.Forward),1,.39f);
+            Actor(e,6);
+            Check(slip && hp==e.Hp && e.Action.StartsWith("Lean") && e.Rig.Model.Clip==e.Action,e.Title+" animated slip");
+            e.PlayerHit(new(1,DamageType.Physical,e.Chest,P.Forward),1,0);
+            Check(hp==e.Hp+1,e.Title+" slip cooldown");
+            Park(e);
+        }
+        foreach(var e in new[]{v,m})
+        {
+            Stage(e,2); e.Begin("Idle");yield return 0;
+            var hp=e.Hp;
+            var prefix=e==v?"Cross":"Catch";
+            for(int j=0;j<2;j++)
+            {
+                e.PlayerHit(new(20,DamageType.Physical,e.Chest,P.Forward),e==v?.7999f:.2f,1);
+                Actor(e,5);
+                Check(e.Action==prefix+(j==0?"Left":"Right") && IsEqualApprox(e.Hp,hp-2*(j+1)),e.Title+" alternating deflection with 90 percent mitigation");
+                Actor(e,18);
+            }
+            if(e==v)
+            {
+                e.PlayerHit(new(10,DamageType.Physical,e.Chest,P.Forward),.8f,1);
+                Check(IsEqualApprox(e.Hp,hp-14),"80 percent threshold excludes 0.80");
+            }
+            Park(e);
+        }
+        Stage(m,6); yield return 0;
+        m.Begin("RainingSpears"); Actor(m,257);
+        P.ResetEncounter(); P.Hp=100;
+        int defended=m.Strikes;
+        for(int frame=0;frame<175 && !m.Marked;frame++)
+        {
+            if(m.Action=="GoldThrust" && m.Elapsed>=.1f && m.Elapsed<.12f)
+            {
+                Guard(false);Guard();
+            }
+            P.Tick(Dt);Actor(m,1);
+        }
+        Check(m.Marked && m.Strikes-defended is >=3 and <=5 && P.Hp==100 && P.Posture==100,
+            $"deflecting golden flank strikes exposes knight, {m.Strikes-defended} deflected");
+        Guard(false);Park(m);
+        Stage(v,6);yield return 0;
+        int waves=Fx.WavesCast; v.Begin("CrimsonWave");
+        Actor(v,56);Guard();PlayerFrames(1);Actor(v,21);
+        Check(Fx.WavesCast==waves+1 && v.Rig.Glowing && v.Rig.Halo.LightColor.R>.95f && v.Rig.Halo.LightColor.G<.2f &&
+            P.Hp==100 && !P.Parry.Open && P.Posture==100,"crimson aura, moving wave connects once and can be deflected");
+        Guard(false);Stage(v,2.4f); v.Begin("ScarletSeven"); Guard();
+        for(int i=0;i<120;i++) {P.Tick(Dt);Actor(v,1);}
+        Check(P.Rig.Model.Clip=="BlockRecoil","ordinary held hit shows braced recoil");
+        Check(v.Marked && P.Hp<100 && P.Posture>0 && P.Posture<50,"held guard wins majority while taking chip");
+        Guard(false);Actor(v,110);
+        Check(v.Marked,"execution remains open just before two seconds");
+        Actor(v,3);Check(!v.Marked && v.Posture==100,"unclaimed weakness expires and resets posture");
+        Park(v);
+        var grunt=g.Enemies.Last(e=>e.Kind==Role.Soldier);
+        Stage(grunt,2.86f);yield return 0;
+        grunt.Strain(100);Check(grunt.Marked && grunt.Vulnerable,"posture zero marks mob");
+        P.Rotation=Y(Pi);Click();PlayerFrames(2);
+        Check(grunt.Marked && P.Rig.Model.Clip!="Riposte","cannot execute behind player");
+        P.ResetEncounter(); P.Rotation=default;Click(); PlayerFrames(23);
+        Check(!grunt.Alive && P.Rig.Model.Clip=="Riposte","facing deathblow kills standard mob");
+        Park(grunt);
+        Stage(beast,6);yield return 0;
+        int hits=beast.Strikes;
+        beast.Begin("DashStaff");Actor(beast,30);
+        Check(beast.Strikes==hits+1 && P.Hp<100 && P.Position.DistanceTo(beast.Position)<2,"green dash closes and sweeps");
+        Stage(beast,2);beast.Begin("StaffCombo");Guard();
+        for(int i=0;i<61;i++) {P.Tick(Dt);Actor(beast,1);}
+        Check(beast.Strikes==hits+4 && beast.Marked && P.Hp>90,"staff sweep, stab, hit can each be blocked");
+        Guard(false);Actor(beast,126);
+        Stage(beast,2.3f);yield return 0;
+        beast.Begin("SkyTackle");Actor(beast,21);
+        Check(beast.Position.DistanceTo(P.Position)>5 && beast.Position.Y>P.Position.Y+.2f,"Scourger opens distance with airborne backstep");
+        KeyDown(Key.Space); PlayerFrames(6); Actor(beast,35);
+        Check(P.Invincible && !P.Mounted,"roll evades flying tackle");
+        for(int trial=0;trial<2;trial++)
+        {
+            Stage(beast,2.4f);beast.Begin("SkyTackle");yield return 0;
+            for(int i=0;i<65 && !P.Mounted;i++)Actor(beast,1);
+            Check(P.Mounted && beast.Action=="MountStrike","flying tackle initiates mount");
+            if(!P.Mounted)continue;
+            int baseline=beast.Strikes;float posture=beast.Posture;
+            for(int frame=0;frame<222;frame++)
+            {
+                if(frame==1)Check(Abs(P.Rig.Root.Rotation.X)>1.4f && beast.Rig.Root.GlobalPosition.DistanceTo(P.Position)<.5f && P.Camera.Position.Y<P.Chest.Y,
+                    "supine player, chest mount and low camera");
+                if(trial==0 && P.Mounted && !P.Responded)
+                {
+                    if(P.Answered==2)KeyDown(P.CurrentPrompt=='W'?Key.A:Key.W);
+                    KeyDown((Key)P.CurrentPrompt);
+                }
+                P.Tick(Dt); Actor(beast,1);
+                if(frame==220)Check(P.Mounted && P.Answered==8,"ninth strike still pending before 3.7 seconds");
+            }
+            Check(!P.Mounted && P.Answered==9 && P.Rig.Root.Rotation.IsZeroApprox() && beast.Strikes-baseline==9,
+                "exactly nine attempts and release at tick 222");
+            Check(trial==0 ? P.Correct==8 && P.Hp==95 && beast.Posture<posture && beast.Vulnerable : P.Correct==0 && P.Hp==55,
+                $"mount score {P.Correct}, HP {P.Hp}, cannot overwrite wrong key");
+            PlayerFrames(8);Check(P.Invincible,"get-up roll");
+            Actor(beast,124);yield return 0;
+        }
+        Stage(beast,2.6f);beast.Begin("SkyTackle");yield return 0;
+        Actor(beast,33);KeyDown(Key.Key2);PlayerFrames(1);P.Blink(Vector3.Right);
+        Actor(beast,29);Check(!P.Mounted && P.Hp==100 && P.Gunner,"blink clears tackle path");
+        Park(beast);P.ResetEncounter();
     }
 }

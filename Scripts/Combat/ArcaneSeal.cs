@@ -7,6 +7,7 @@ public sealed class ArcaneSeal
     public float Age { get; private set; }
     public bool Cancelled { get; private set; }
     public Vector3 Center { get; private set; }
+    internal Vector3 Normal=>plane.Basis.Z.Normalized();
     private readonly bool wave;
     public ArcaneSeal(Node3D world, Shader shader, SealKind kind, Vector3 center, Vector3 normal, float diameter, float buildup, float tail, string outer, string inner, Texture2D? texture = null)
     {

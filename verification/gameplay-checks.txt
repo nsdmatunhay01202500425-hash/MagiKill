@@ -1,360 +1,553 @@
 Godot Engine v4.5.1.stable.mono.official.f62fdbde1 - https://godotengine.org
 
-MODEL Assassin | 22 bones | 28 clips
-MODEL Varkhen | 22 bones | 23 clips
-MODEL Revenant | 22 bones | 31 clips
-MODEL Demon | 17 bones | 23 clips
-MODEL Scourger | 160 bones | 25 clips
-MODEL Marksman | 89 bones | 22 clips
-MODEL Soldier | 80 bones | 23 clips
-MODEL Soldier | 80 bones | 23 clips
-MODEL Soldier | 80 bones | 23 clips
-MODEL Soldier | 80 bones | 23 clips
-MagiKill ready | 157 destructibles | 9 enemies
-PASS 1 Assassin skin, bones, clips and texture
-PASS 2 Assassin sockets
-PASS 3 Assassin AimRevolver full playback / finite bone poses
-PASS 4 Assassin BackLeft full playback / finite bone poses
-PASS 5 Assassin BackRight full playback / finite bone poses
-PASS 6 Assassin Backhand full playback / finite bone poses
-PASS 7 Assassin BlinkStep full playback / finite bone poses
-PASS 8 Assassin Brake full playback / finite bone poses
-PASS 9 Assassin ComboFinish full playback / finite bone poses
-PASS 10 Assassin Death full playback / finite bone poses
-PASS 11 Assassin DodgeRoll full playback / finite bone poses
-PASS 12 Assassin ForwardLeft full playback / finite bone poses
-PASS 13 Assassin ForwardRight full playback / finite bone poses
-PASS 14 Assassin HeavyCleave full playback / finite bone poses
-PASS 15 Assassin HitBack full playback / finite bone poses
-PASS 16 Assassin HitFront full playback / finite bone poses
-PASS 17 Assassin HitLeft full playback / finite bone poses
-PASS 18 Assassin HitRight full playback / finite bone poses
-PASS 19 Assassin Idle full playback / finite bone poses
-PASS 20 Assassin Parry full playback / finite bone poses
-PASS 21 Assassin Reload full playback / finite bone poses
-PASS 22 Assassin Retreat full playback / finite bone poses
-PASS 23 Assassin Riposte full playback / finite bone poses
-PASS 24 Assassin Run full playback / finite bone poses
-PASS 25 Assassin ShootRecoil full playback / finite bone poses
-PASS 26 Assassin StrafeLeft full playback / finite bone poses
-PASS 27 Assassin StrafeRight full playback / finite bone poses
-PASS 28 Assassin SwordSlash full playback / finite bone poses
-PASS 29 Assassin TurnLeft full playback / finite bone poses
-PASS 30 Assassin TurnRight full playback / finite bone poses
-PASS 31 Varkhen skin, bones, clips and texture
-PASS 32 Varkhen sockets
-PASS 33 Varkhen Attack1_HeavySlash full playback / finite bone poses
-PASS 34 Varkhen Attack2_DoubleSweep full playback / finite bone poses
-PASS 35 Varkhen Attack3_OverheadSlam full playback / finite bone poses
-PASS 36 Varkhen Attack4_ThrustLunge full playback / finite bone poses
-PASS 37 Varkhen AuraCharge full playback / finite bone poses
-PASS 38 Varkhen BackLeft full playback / finite bone poses
-PASS 39 Varkhen BackRight full playback / finite bone poses
-PASS 40 Varkhen Brake full playback / finite bone poses
-PASS 41 Varkhen Death full playback / finite bone poses
-PASS 42 Varkhen ForwardLeft full playback / finite bone poses
-PASS 43 Varkhen ForwardRight full playback / finite bone poses
-PASS 44 Varkhen HitBack full playback / finite bone poses
-PASS 45 Varkhen HitFront full playback / finite bone poses
-PASS 46 Varkhen HitLeft full playback / finite bone poses
-PASS 47 Varkhen HitRight full playback / finite bone poses
-PASS 48 Varkhen Idle full playback / finite bone poses
-PASS 49 Varkhen Retreat full playback / finite bone poses
-PASS 50 Varkhen Stagger full playback / finite bone poses
-PASS 51 Varkhen StrafeLeft full playback / finite bone poses
-PASS 52 Varkhen StrafeRight full playback / finite bone poses
-PASS 53 Varkhen TurnLeft full playback / finite bone poses
-PASS 54 Varkhen TurnRight full playback / finite bone poses
-PASS 55 Varkhen Walk full playback / finite bone poses
-PASS 56 Revenant skin, bones, clips and texture
-PASS 57 Revenant sockets
-PASS 58 Revenant BackLeft full playback / finite bone poses
-PASS 59 Revenant BackRight full playback / finite bone poses
-PASS 60 Revenant Brake full playback / finite bone poses
-PASS 61 Revenant Death full playback / finite bone poses
-PASS 62 Revenant EnhancedMagicPunch full playback / finite bone poses
-PASS 63 Revenant FlyingKnee full playback / finite bone poses
-PASS 64 Revenant ForwardLeft full playback / finite bone poses
-PASS 65 Revenant ForwardRight full playback / finite bone poses
-PASS 66 Revenant GuardStep full playback / finite bone poses
-PASS 67 Revenant HandSignCast full playback / finite bone poses
-PASS 68 Revenant HitBack full playback / finite bone poses
-PASS 69 Revenant HitFront full playback / finite bone poses
-PASS 70 Revenant HitLeft full playback / finite bone poses
-PASS 71 Revenant HitRight full playback / finite bone poses
-PASS 72 Revenant Idle full playback / finite bone poses
-PASS 73 Revenant LiverStrike full playback / finite bone poses
-PASS 74 Revenant MartialCombo full playback / finite bone poses
-PASS 75 Revenant Retreat full playback / finite bone poses
-PASS 76 Revenant Roundhouse full playback / finite bone poses
-PASS 77 Revenant Run full playback / finite bone poses
-PASS 78 Revenant SpearThrustCombo full playback / finite bone poses
-PASS 79 Revenant SpinKickCombo full playback / finite bone poses
-PASS 80 Revenant SpinningBackfist full playback / finite bone poses
-PASS 81 Revenant Stagger full playback / finite bone poses
-PASS 82 Revenant StrafeLeft full playback / finite bone poses
-PASS 83 Revenant StrafeRight full playback / finite bone poses
-PASS 84 Revenant SummonSpearFromSpace full playback / finite bone poses
-PASS 85 Revenant SupermanPunch full playback / finite bone poses
-PASS 86 Revenant TeleportPunch full playback / finite bone poses
-PASS 87 Revenant TurnLeft full playback / finite bone poses
-PASS 88 Revenant TurnRight full playback / finite bone poses
-PASS 89 Demon skin, bones, clips and texture
-PASS 90 Demon sockets
-PASS 91 Demon BackLeft full playback / finite bone poses
-PASS 92 Demon BackRight full playback / finite bone poses
-PASS 93 Demon BlinkEscape full playback / finite bone poses
-PASS 94 Demon Brake full playback / finite bone poses
-PASS 95 Demon CastBloodArrows full playback / finite bone poses
-PASS 96 Demon CastRedOrb full playback / finite bone poses
-PASS 97 Demon Death full playback / finite bone poses
-PASS 98 Demon ForwardLeft full playback / finite bone poses
-PASS 99 Demon ForwardRight full playback / finite bone poses
-PASS 100 Demon HitBack full playback / finite bone poses
-PASS 101 Demon HitFront full playback / finite bone poses
-PASS 102 Demon HitLeft full playback / finite bone poses
-PASS 103 Demon HitRight full playback / finite bone poses
-PASS 104 Demon HoverTurn full playback / finite bone poses
-PASS 105 Demon Idle full playback / finite bone poses
-PASS 106 Demon Retreat full playback / finite bone poses
-PASS 107 Demon Run full playback / finite bone poses
-PASS 108 Demon Stagger full playback / finite bone poses
-PASS 109 Demon StrafeLeft full playback / finite bone poses
-PASS 110 Demon StrafeRight full playback / finite bone poses
-PASS 111 Demon SummonUndead full playback / finite bone poses
-PASS 112 Demon TurnLeft full playback / finite bone poses
-PASS 113 Demon TurnRight full playback / finite bone poses
-PASS 114 Marksman skin, bones, clips and texture
-PASS 115 Marksman sockets
-PASS 116 Marksman AimFire full playback / finite bone poses
-PASS 117 Marksman BackLeft full playback / finite bone poses
-PASS 118 Marksman BackRight full playback / finite bone poses
-PASS 119 Marksman BayonetStab full playback / finite bone poses
-PASS 120 Marksman Brake full playback / finite bone poses
-PASS 121 Marksman Death full playback / finite bone poses
-PASS 122 Marksman ForwardLeft full playback / finite bone poses
-PASS 123 Marksman ForwardRight full playback / finite bone poses
-PASS 124 Marksman HitBack full playback / finite bone poses
-PASS 125 Marksman HitFront full playback / finite bone poses
-PASS 126 Marksman HitLeft full playback / finite bone poses
-PASS 127 Marksman HitRight full playback / finite bone poses
-PASS 128 Marksman Idle full playback / finite bone poses
-PASS 129 Marksman Retreat full playback / finite bone poses
-PASS 130 Marksman Rise full playback / finite bone poses
-PASS 131 Marksman ShootRecoil full playback / finite bone poses
-PASS 132 Marksman Stagger full playback / finite bone poses
-PASS 133 Marksman StrafeLeft full playback / finite bone poses
-PASS 134 Marksman StrafeRight full playback / finite bone poses
-PASS 135 Marksman TurnLeft full playback / finite bone poses
-PASS 136 Marksman TurnRight full playback / finite bone poses
-PASS 137 Marksman Walk full playback / finite bone poses
-PASS 138 Soldier skin, bones, clips and texture
-PASS 139 Soldier sockets
-PASS 140 Soldier Attack1_SlashCombo full playback / finite bone poses
-PASS 141 Soldier Attack2_LungingCleave full playback / finite bone poses
-PASS 142 Soldier BackLeft full playback / finite bone poses
-PASS 143 Soldier BackRight full playback / finite bone poses
-PASS 144 Soldier Brake full playback / finite bone poses
-PASS 145 Soldier Death full playback / finite bone poses
-PASS 146 Soldier ForwardLeft full playback / finite bone poses
-PASS 147 Soldier ForwardRight full playback / finite bone poses
-PASS 148 Soldier HitBack full playback / finite bone poses
-PASS 149 Soldier HitFront full playback / finite bone poses
-PASS 150 Soldier HitLeft full playback / finite bone poses
-PASS 151 Soldier HitRight full playback / finite bone poses
-PASS 152 Soldier Idle full playback / finite bone poses
-PASS 153 Soldier Parry full playback / finite bone poses
-PASS 154 Soldier Retreat full playback / finite bone poses
-PASS 155 Soldier Rise full playback / finite bone poses
-PASS 156 Soldier Slash full playback / finite bone poses
-PASS 157 Soldier Stagger full playback / finite bone poses
-PASS 158 Soldier StrafeLeft full playback / finite bone poses
-PASS 159 Soldier StrafeRight full playback / finite bone poses
-PASS 160 Soldier TurnLeft full playback / finite bone poses
-PASS 161 Soldier TurnRight full playback / finite bone poses
-PASS 162 Soldier Walk full playback / finite bone poses
-PASS 163 Scourger skin, bones, clips and texture
-PASS 164 Scourger sockets
-PASS 165 Scourger Attack3_WhirlwindCleave full playback / finite bone poses
-PASS 166 Scourger BackLeft full playback / finite bone poses
-PASS 167 Scourger BackRight full playback / finite bone poses
-PASS 168 Scourger Bound full playback / finite bone poses
-PASS 169 Scourger Brake full playback / finite bone poses
-PASS 170 Scourger Death full playback / finite bone poses
-PASS 171 Scourger ForwardLeft full playback / finite bone poses
-PASS 172 Scourger ForwardRight full playback / finite bone poses
-PASS 173 Scourger GreenAuraSurge full playback / finite bone poses
-PASS 174 Scourger HitBack full playback / finite bone poses
-PASS 175 Scourger HitFront full playback / finite bone poses
-PASS 176 Scourger HitLeft full playback / finite bone poses
-PASS 177 Scourger HitRight full playback / finite bone poses
-PASS 178 Scourger Idle full playback / finite bone poses
-PASS 179 Scourger Parry full playback / finite bone poses
-PASS 180 Scourger Plunge Attack full playback / finite bone poses
-PASS 181 Scourger RapidBlinkDodge full playback / finite bone poses
-PASS 182 Scourger Rear Attack full playback / finite bone poses
-PASS 183 Scourger Retreat full playback / finite bone poses
-PASS 184 Scourger Stagger full playback / finite bone poses
-PASS 185 Scourger StrafeLeft full playback / finite bone poses
-PASS 186 Scourger StrafeRight full playback / finite bone poses
-PASS 187 Scourger TurnLeft full playback / finite bone poses
-PASS 188 Scourger TurnRight full playback / finite bone poses
-PASS 189 Scourger Walk full playback / finite bone poses
-PASS 190 target acquisition
-PASS 191 roll startup and stamina
-PASS 192 roll invulnerability
-PASS 193 roll recovery
-PASS 194 parry startup
-PASS 195 parry stagger
-PASS 196 riposte damage
-PASS 197 infused player tree cut, falling top and boost
-PASS 198 whitelist and class switch
-PASS 199 capsule stops at fence
-PASS 200 3 charges at 15 MP
-PASS 201 10 m warp and buffer
-PASS 202 queued blink
-PASS 203 overcast begins
-PASS 204 overcast escalation
-PASS 205 no warp on insufficient MP
-PASS 206 no hard chain limit with replenished mana
-PASS 207 independent first charge
-PASS 208 independent recharge complete
-PASS 209 1.5s idle reset
-PASS 210 lead bypasses sigil and cylinder rotates
-PASS 211 fire sigil buildup
-PASS 212 fire launch centered
-PASS 213 lightning launch centered
-PASS 214 mixed cartridge reload
-PASS 215 complete modular stone groups
-PASS 216 unsupported wall collapse
-PASS 217 unsupported tower rubble
-PASS 218 four pillars sliced and platform detached
-PASS 219 ignition and spread
-PASS 220 burnout and collapse
-PASS 221 projectile collision ignites tree
-PASS 222 Attack1_HeavySlash 1 impacts, HP 77
-PASS 223 Attack2_DoubleSweep 2 impacts, HP 72
-PASS 224 Attack3_OverheadSlam 1 impacts, HP 73
-PASS 225 Attack4_ThrustLunge 1 impacts, HP 74
-PASS 226 MartialCombo 3 impacts, HP 76
-PASS 227 LiverStrike 1 impacts, HP 86
-PASS 228 Roundhouse 1 impacts, HP 84
-PASS 229 SupermanPunch 1 impacts, HP 81
-PASS 230 SpinningBackfist 1 impacts, HP 84
-PASS 231 FlyingKnee 1 impacts, HP 83
-PASS 232 SpinKickCombo 2 impacts, HP 74
-PASS 233 TeleportPunch 1 impacts, HP 83
-PASS 234 teleport behind player
-PASS 235 EnhancedMagicPunch 1 impacts, HP 72
-PASS 236 Attack1_SlashCombo 2 impacts, HP 80
-PASS 237 Attack2_LungingCleave 1 impacts, HP 83
-PASS 238 Slash 1 impacts, HP 89
-PASS 239 BayonetStab 1 impacts, HP 86
-PASS 240 Plunge Attack 1 impacts, HP 78
-PASS 241 Rear Attack 1 impacts, HP 80
-PASS 242 Attack3_WhirlwindCleave 2 impacts, HP 72
-PASS 243 spatial spear drawn
-PASS 244 spear combo and dismissal
-PASS 245 hand sign projectile
-PASS 246 red orb
-PASS 247 four blood arrows form
-PASS 248 arrow volley launches
-PASS 249 crimson blink escape
-PASS 250 rifle lead, magic and recoil
-PASS 251 CURSED SOLDIER guard startup
-PASS 252 CURSED SOLDIER deflection
-PASS 253 CURSED SOLDIER guard expires
-PASS 254 THE SCOURGER guard startup
-PASS 255 THE SCOURGER deflection
-PASS 256 THE SCOURGER guard expires
-PASS 257 seven rapid projectile dodges (7)
-PASS 258 VARKHEN aura
-PASS 259 THE SCOURGER aura
-PASS 260 no multi-raise on one interval
-PASS 261 resurrection interval 1, total raised 1
-PASS 262 resurrection interval 2, total raised 2
-PASS 263 resurrection interval 3, total raised 2
-PASS 264 VARKHEN AI rotation
-PASS 265 GRIM KNIGHT AI rotation
-PASS 266 CURSED SOLDIER AI rotation
-PASS 267 THE SCOURGER AI rotation
-PASS 268 marksman chooses ranged attack
-PASS 269 marksman swaps to stab
-PASS 270 marksman backstep
-PASS 271 necromancer AI escapes into casting range
-PASS 272 CURSED SOLDIER reactive guard catches a player slash
-PASS 273 THE SCOURGER reactive guard catches a player slash
-PASS 274 soldier attack parried into stagger
-PASS 275 fireball fractures stone on direct blast
-PASS 276 lightning shot breaks modular block
-PASS 277 stagger cancels forming volley
-PASS 278 marksman muzzle in front and aligned
-PASS 279 expired sign cannot relaunch on delayed tick
-PASS 280 opening strike
-PASS 281 queued backhand
-PASS 282 queued finishing cut
-PASS 283 independent heavy animation
-PASS 284 Assassin diagonal selection
-PASS 285 Assassin left, right, reverse and stop selection
-PASS 286 Varkhen diagonal selection
-PASS 287 Varkhen left, right, reverse and stop selection
-PASS 288 Revenant diagonal selection
-PASS 289 Revenant left, right, reverse and stop selection
-PASS 290 Demon diagonal selection
-PASS 291 Demon left, right, reverse and stop selection
-PASS 292 Marksman diagonal selection
-PASS 293 Marksman left, right, reverse and stop selection
-PASS 294 Soldier diagonal selection
-PASS 295 Soldier left, right, reverse and stop selection
-PASS 296 Scourger diagonal selection
-PASS 297 Scourger left, right, reverse and stop selection
-PASS 298 Assassin planted turn
-PASS 299 Assassin forward support drift 0.00 cm, ankle apex 0.37 m, 46 samples
-PASS 300 Assassin strafe support drift 0.00 cm, ankle apex 0.31 m, 57 samples
-PASS 301 Assassin retreat support drift 0.00 cm, ankle apex 0.31 m, 54 samples
-PASS 302 Assassin diagonal support drift 0.00 cm, ankle apex 0.31 m, 55 samples
-PASS 303 Varkhen planted turn
-PASS 304 Varkhen forward support drift 0.00 cm, ankle apex 0.25 m, 68 samples
-PASS 305 Varkhen strafe support drift 0.00 cm, ankle apex 0.25 m, 89 samples
-PASS 306 Varkhen retreat support drift 0.00 cm, ankle apex 0.25 m, 89 samples
-PASS 307 Varkhen diagonal support drift 0.00 cm, ankle apex 0.25 m, 89 samples
-PASS 308 Revenant planted turn
-PASS 309 Revenant forward support drift 0.00 cm, ankle apex 0.25 m, 88 samples
-PASS 310 Revenant strafe support drift 0.00 cm, ankle apex 0.26 m, 88 samples
-PASS 311 Revenant retreat support drift 0.00 cm, ankle apex 0.26 m, 89 samples
-PASS 312 Revenant diagonal support drift 0.00 cm, ankle apex 0.26 m, 89 samples
-PASS 313 Demon planted turn
-PASS 314 Marksman planted turn
-PASS 315 Marksman forward support drift 0.00 cm, ankle apex 0.24 m, 69 samples
-PASS 316 Marksman strafe support drift 0.00 cm, ankle apex 0.24 m, 80 samples
-PASS 317 Marksman retreat support drift 0.00 cm, ankle apex 0.24 m, 82 samples
-PASS 318 Marksman diagonal support drift 0.00 cm, ankle apex 0.24 m, 83 samples
-PASS 319 Soldier planted turn
-PASS 320 Soldier forward support drift 0.00 cm, ankle apex 0.29 m, 78 samples
-PASS 321 Soldier strafe support drift 0.00 cm, ankle apex 0.29 m, 84 samples
-PASS 322 Soldier retreat support drift 0.00 cm, ankle apex 0.29 m, 81 samples
-PASS 323 Soldier diagonal support drift 0.00 cm, ankle apex 0.29 m, 80 samples
-PASS 324 Scourger planted turn
-PASS 325 Grim Knight jab, return, cross, return, hook in metres 0.92, 0.43, 0.96, 0.27, 0.60
-PASS 326 slam playback speed selected, boosted=False
-PASS 327 no early damage, boosted=False
-PASS 328 single slam hit at clip time 0.9667, boosted=False
-PASS 329 slam playback speed selected, boosted=True
-PASS 330 no early damage, boosted=True
-PASS 331 single slam hit at clip time 0.9660, boosted=True
-PASS 332 player HitFront
-PASS 333 player HitBack
-PASS 334 player HitLeft
-PASS 335 player HitRight
-PASS 336 DodgeRoll same displacement at 30 and 120 Hz
-PASS 337 Attack4_ThrustLunge same displacement at 30 and 120 Hz
-PASS 338 Plunge Attack same displacement at 30 and 120 Hz
-PASS 339 ComboFinish same displacement at 30 and 120 Hz
-PASS 340 SupermanPunch same displacement at 30 and 120 Hz
-PASS 341 FlyingKnee same displacement at 30 and 120 Hz
-PASS 342 MartialCombo same displacement at 30 and 120 Hz
-PASS 343 particle budget
-PASS 344 entire roster defeated
-PASS 345 joint-driven enemy deaths
-PASS 346 joint-driven player death
-SMOKE PASS 346 checks, 0 failures
+MODEL Assassin | 22 bones | 41 clips
+MODEL Varkhen | 22 bones | 31 clips
+MODEL Revenant | 22 bones | 45 clips
+MODEL Demon | 17 bones | 25 clips
+MODEL Scourger | 160 bones | 32 clips
+MODEL Marksman | 89 bones | 25 clips
+MODEL Soldier | 80 bones | 29 clips
+MODEL Soldier | 80 bones | 29 clips
+MODEL Soldier | 80 bones | 29 clips
+MODEL Soldier | 80 bones | 29 clips
+MODEL Crimson | 22 bones | 42 clips
+MagiKill ready | 157 destructibles | 10 enemies
+PASS 1 crimson variant has tinted materials and flight and stagger tracks
+PASS 2 crimson mage has clearance for takeoff
+PASS 3 Assassin skin, bones, clips and texture
+PASS 4 Assassin sockets
+PASS 5 Assassin AimRevolver full playback / finite bone poses
+PASS 6 Assassin AirDash full playback / finite bone poses
+PASS 7 Assassin BackLeft full playback / finite bone poses
+PASS 8 Assassin BackRight full playback / finite bone poses
+PASS 9 Assassin Backhand full playback / finite bone poses
+PASS 10 Assassin BlinkStep full playback / finite bone poses
+PASS 11 Assassin BlockGlance full playback / finite bone poses
+PASS 12 Assassin BlockRecoil full playback / finite bone poses
+PASS 13 Assassin BraceBite full playback / finite bone poses
+PASS 14 Assassin Brake full playback / finite bone poses
+PASS 15 Assassin ComboFinish full playback / finite bone poses
+PASS 16 Assassin CrimsonFire full playback / finite bone poses
+PASS 17 Assassin CrimsonHover full playback / finite bone poses
+PASS 18 Assassin CrimsonWard full playback / finite bone poses
+PASS 19 Assassin Death full playback / finite bone poses
+PASS 20 Assassin DeflectLeft full playback / finite bone poses
+PASS 21 Assassin DeflectRight full playback / finite bone poses
+PASS 22 Assassin DodgeRoll full playback / finite bone poses
+PASS 23 Assassin ForwardLeft full playback / finite bone poses
+PASS 24 Assassin ForwardRight full playback / finite bone poses
+PASS 25 Assassin HeavyCleave full playback / finite bone poses
+PASS 26 Assassin HitBack full playback / finite bone poses
+PASS 27 Assassin HitFront full playback / finite bone poses
+PASS 28 Assassin HitLeft full playback / finite bone poses
+PASS 29 Assassin HitRight full playback / finite bone poses
+PASS 30 Assassin Idle full playback / finite bone poses
+PASS 31 Assassin LeanLeft full playback / finite bone poses
+PASS 32 Assassin LeanRight full playback / finite bone poses
+PASS 33 Assassin Parry full playback / finite bone poses
+PASS 34 Assassin PoiseBreak full playback / finite bone poses
+PASS 35 Assassin Reload full playback / finite bone poses
+PASS 36 Assassin Retreat full playback / finite bone poses
+PASS 37 Assassin Riposte full playback / finite bone poses
+PASS 38 Assassin Run full playback / finite bone poses
+PASS 39 Assassin ShootRecoil full playback / finite bone poses
+PASS 40 Assassin StrafeLeft full playback / finite bone poses
+PASS 41 Assassin StrafeRight full playback / finite bone poses
+PASS 42 Assassin SwordSlash full playback / finite bone poses
+PASS 43 Assassin TurnLeft full playback / finite bone poses
+PASS 44 Assassin TurnRight full playback / finite bone poses
+PASS 45 Assassin WindSlice full playback / finite bone poses
+PASS 46 Varkhen skin, bones, clips and texture
+PASS 47 Varkhen sockets
+PASS 48 Varkhen Attack1_HeavySlash full playback / finite bone poses
+PASS 49 Varkhen Attack2_DoubleSweep full playback / finite bone poses
+PASS 50 Varkhen Attack3_OverheadSlam full playback / finite bone poses
+PASS 51 Varkhen Attack4_ThrustLunge full playback / finite bone poses
+PASS 52 Varkhen Attack5_Eclipse full playback / finite bone poses
+PASS 53 Varkhen AuraCharge full playback / finite bone poses
+PASS 54 Varkhen BackLeft full playback / finite bone poses
+PASS 55 Varkhen BackRight full playback / finite bone poses
+PASS 56 Varkhen Brake full playback / finite bone poses
+PASS 57 Varkhen CrimsonWave full playback / finite bone poses
+PASS 58 Varkhen CrossLeft full playback / finite bone poses
+PASS 59 Varkhen CrossRight full playback / finite bone poses
+PASS 60 Varkhen Death full playback / finite bone poses
+PASS 61 Varkhen ForwardLeft full playback / finite bone poses
+PASS 62 Varkhen ForwardRight full playback / finite bone poses
+PASS 63 Varkhen HitBack full playback / finite bone poses
+PASS 64 Varkhen HitFront full playback / finite bone poses
+PASS 65 Varkhen HitLeft full playback / finite bone poses
+PASS 66 Varkhen HitRight full playback / finite bone poses
+PASS 67 Varkhen Idle full playback / finite bone poses
+PASS 68 Varkhen LeanLeft full playback / finite bone poses
+PASS 69 Varkhen LeanRight full playback / finite bone poses
+PASS 70 Varkhen Retreat full playback / finite bone poses
+PASS 71 Varkhen ScarletSeven full playback / finite bone poses
+PASS 72 Varkhen Stagger full playback / finite bone poses
+PASS 73 Varkhen StrafeLeft full playback / finite bone poses
+PASS 74 Varkhen StrafeRight full playback / finite bone poses
+PASS 75 Varkhen TurnLeft full playback / finite bone poses
+PASS 76 Varkhen TurnRight full playback / finite bone poses
+PASS 77 Varkhen UmbralBlink full playback / finite bone poses
+PASS 78 Varkhen Walk full playback / finite bone poses
+PASS 79 Revenant skin, bones, clips and texture
+PASS 80 Revenant sockets
+PASS 81 Revenant AstralCleave full playback / finite bone poses
+PASS 82 Revenant BackLeft full playback / finite bone poses
+PASS 83 Revenant BackRight full playback / finite bone poses
+PASS 84 Revenant Brake full playback / finite bone poses
+PASS 85 Revenant CatchLeft full playback / finite bone poses
+PASS 86 Revenant CatchRight full playback / finite bone poses
+PASS 87 Revenant Death full playback / finite bone poses
+PASS 88 Revenant EnhancedMagicPunch full playback / finite bone poses
+PASS 89 Revenant FlyingKnee full playback / finite bone poses
+PASS 90 Revenant ForgeGreatsword full playback / finite bone poses
+PASS 91 Revenant ForwardLeft full playback / finite bone poses
+PASS 92 Revenant ForwardRight full playback / finite bone poses
+PASS 93 Revenant GoldThrust full playback / finite bone poses
+PASS 94 Revenant GuardStep full playback / finite bone poses
+PASS 95 Revenant HandSignCast full playback / finite bone poses
+PASS 96 Revenant HitBack full playback / finite bone poses
+PASS 97 Revenant HitFront full playback / finite bone poses
+PASS 98 Revenant HitLeft full playback / finite bone poses
+PASS 99 Revenant HitRight full playback / finite bone poses
+PASS 100 Revenant Idle full playback / finite bone poses
+PASS 101 Revenant LeanLeft full playback / finite bone poses
+PASS 102 Revenant LeanRight full playback / finite bone poses
+PASS 103 Revenant LiverStrike full playback / finite bone poses
+PASS 104 Revenant MagicBarrage full playback / finite bone poses
+PASS 105 Revenant MartialCombo full playback / finite bone poses
+PASS 106 Revenant RainingSpears full playback / finite bone poses
+PASS 107 Revenant Retreat full playback / finite bone poses
+PASS 108 Revenant Roundhouse full playback / finite bone poses
+PASS 109 Revenant Run full playback / finite bone poses
+PASS 110 Revenant SlipStep full playback / finite bone poses
+PASS 111 Revenant SpearFlurry full playback / finite bone poses
+PASS 112 Revenant SpearPickup full playback / finite bone poses
+PASS 113 Revenant SpearThrustCombo full playback / finite bone poses
+PASS 114 Revenant SpearTrinity full playback / finite bone poses
+PASS 115 Revenant SpinKickCombo full playback / finite bone poses
+PASS 116 Revenant SpinningBackfist full playback / finite bone poses
+PASS 117 Revenant Stagger full playback / finite bone poses
+PASS 118 Revenant StrafeLeft full playback / finite bone poses
+PASS 119 Revenant StrafeRight full playback / finite bone poses
+PASS 120 Revenant SummonSpearFromSpace full playback / finite bone poses
+PASS 121 Revenant SupermanPunch full playback / finite bone poses
+PASS 122 Revenant SwordTrinity full playback / finite bone poses
+PASS 123 Revenant TeleportPunch full playback / finite bone poses
+PASS 124 Revenant TurnLeft full playback / finite bone poses
+PASS 125 Revenant TurnRight full playback / finite bone poses
+PASS 126 Demon skin, bones, clips and texture
+PASS 127 Demon sockets
+PASS 128 Demon BackLeft full playback / finite bone poses
+PASS 129 Demon BackRight full playback / finite bone poses
+PASS 130 Demon BlinkEscape full playback / finite bone poses
+PASS 131 Demon Brake full playback / finite bone poses
+PASS 132 Demon CastBloodArrows full playback / finite bone poses
+PASS 133 Demon CastRedOrb full playback / finite bone poses
+PASS 134 Demon Death full playback / finite bone poses
+PASS 135 Demon ForwardLeft full playback / finite bone poses
+PASS 136 Demon ForwardRight full playback / finite bone poses
+PASS 137 Demon HitBack full playback / finite bone poses
+PASS 138 Demon HitFront full playback / finite bone poses
+PASS 139 Demon HitLeft full playback / finite bone poses
+PASS 140 Demon HitRight full playback / finite bone poses
+PASS 141 Demon HoverTurn full playback / finite bone poses
+PASS 142 Demon Idle full playback / finite bone poses
+PASS 143 Demon LeanLeft full playback / finite bone poses
+PASS 144 Demon LeanRight full playback / finite bone poses
+PASS 145 Demon Retreat full playback / finite bone poses
+PASS 146 Demon Run full playback / finite bone poses
+PASS 147 Demon Stagger full playback / finite bone poses
+PASS 148 Demon StrafeLeft full playback / finite bone poses
+PASS 149 Demon StrafeRight full playback / finite bone poses
+PASS 150 Demon SummonUndead full playback / finite bone poses
+PASS 151 Demon TurnLeft full playback / finite bone poses
+PASS 152 Demon TurnRight full playback / finite bone poses
+PASS 153 Marksman skin, bones, clips and texture
+PASS 154 Marksman sockets
+PASS 155 Marksman AimFire full playback / finite bone poses
+PASS 156 Marksman BackLeft full playback / finite bone poses
+PASS 157 Marksman BackRight full playback / finite bone poses
+PASS 158 Marksman BayonetStab full playback / finite bone poses
+PASS 159 Marksman Brake full playback / finite bone poses
+PASS 160 Marksman Death full playback / finite bone poses
+PASS 161 Marksman EscapeStep full playback / finite bone poses
+PASS 162 Marksman ForwardLeft full playback / finite bone poses
+PASS 163 Marksman ForwardRight full playback / finite bone poses
+PASS 164 Marksman HitBack full playback / finite bone poses
+PASS 165 Marksman HitFront full playback / finite bone poses
+PASS 166 Marksman HitLeft full playback / finite bone poses
+PASS 167 Marksman HitRight full playback / finite bone poses
+PASS 168 Marksman Idle full playback / finite bone poses
+PASS 169 Marksman LeanLeft full playback / finite bone poses
+PASS 170 Marksman LeanRight full playback / finite bone poses
+PASS 171 Marksman Retreat full playback / finite bone poses
+PASS 172 Marksman Rise full playback / finite bone poses
+PASS 173 Marksman ShootRecoil full playback / finite bone poses
+PASS 174 Marksman Stagger full playback / finite bone poses
+PASS 175 Marksman StrafeLeft full playback / finite bone poses
+PASS 176 Marksman StrafeRight full playback / finite bone poses
+PASS 177 Marksman TurnLeft full playback / finite bone poses
+PASS 178 Marksman TurnRight full playback / finite bone poses
+PASS 179 Marksman Walk full playback / finite bone poses
+PASS 180 Soldier skin, bones, clips and texture
+PASS 181 Soldier sockets
+PASS 182 Soldier Attack1_SlashCombo full playback / finite bone poses
+PASS 183 Soldier Attack2_LungingCleave full playback / finite bone poses
+PASS 184 Soldier BackLeft full playback / finite bone poses
+PASS 185 Soldier BackRight full playback / finite bone poses
+PASS 186 Soldier BiteHold full playback / finite bone poses
+PASS 187 Soldier BiteLaunch full playback / finite bone poses
+PASS 188 Soldier Brake full playback / finite bone poses
+PASS 189 Soldier Death full playback / finite bone poses
+PASS 190 Soldier ForwardLeft full playback / finite bone poses
+PASS 191 Soldier ForwardRight full playback / finite bone poses
+PASS 192 Soldier HitBack full playback / finite bone poses
+PASS 193 Soldier HitFront full playback / finite bone poses
+PASS 194 Soldier HitLeft full playback / finite bone poses
+PASS 195 Soldier HitRight full playback / finite bone poses
+PASS 196 Soldier Idle full playback / finite bone poses
+PASS 197 Soldier LeanLeft full playback / finite bone poses
+PASS 198 Soldier LeanRight full playback / finite bone poses
+PASS 199 Soldier Parry full playback / finite bone poses
+PASS 200 Soldier Retreat full playback / finite bone poses
+PASS 201 Soldier Rise full playback / finite bone poses
+PASS 202 Soldier Run full playback / finite bone poses
+PASS 203 Soldier Slash full playback / finite bone poses
+PASS 204 Soldier Stagger full playback / finite bone poses
+PASS 205 Soldier StrafeLeft full playback / finite bone poses
+PASS 206 Soldier StrafeRight full playback / finite bone poses
+PASS 207 Soldier SwiftArts full playback / finite bone poses
+PASS 208 Soldier TurnLeft full playback / finite bone poses
+PASS 209 Soldier TurnRight full playback / finite bone poses
+PASS 210 Soldier Walk full playback / finite bone poses
+PASS 211 Scourger skin, bones, clips and texture
+PASS 212 Scourger sockets
+PASS 213 Scourger Attack3_WhirlwindCleave full playback / finite bone poses
+PASS 214 Scourger BackLeft full playback / finite bone poses
+PASS 215 Scourger BackRight full playback / finite bone poses
+PASS 216 Scourger Bound full playback / finite bone poses
+PASS 217 Scourger Brake full playback / finite bone poses
+PASS 218 Scourger DashStaff full playback / finite bone poses
+PASS 219 Scourger Death full playback / finite bone poses
+PASS 220 Scourger Feint full playback / finite bone poses
+PASS 221 Scourger ForwardLeft full playback / finite bone poses
+PASS 222 Scourger ForwardRight full playback / finite bone poses
+PASS 223 Scourger GreenAuraSurge full playback / finite bone poses
+PASS 224 Scourger HitBack full playback / finite bone poses
+PASS 225 Scourger HitFront full playback / finite bone poses
+PASS 226 Scourger HitLeft full playback / finite bone poses
+PASS 227 Scourger HitRight full playback / finite bone poses
+PASS 228 Scourger Idle full playback / finite bone poses
+PASS 229 Scourger LeanLeft full playback / finite bone poses
+PASS 230 Scourger LeanRight full playback / finite bone poses
+PASS 231 Scourger MountStrike full playback / finite bone poses
+PASS 232 Scourger Parry full playback / finite bone poses
+PASS 233 Scourger Plunge Attack full playback / finite bone poses
+PASS 234 Scourger RapidBlinkDodge full playback / finite bone poses
+PASS 235 Scourger Rear Attack full playback / finite bone poses
+PASS 236 Scourger Retreat full playback / finite bone poses
+PASS 237 Scourger SkyTackle full playback / finite bone poses
+PASS 238 Scourger StaffCombo full playback / finite bone poses
+PASS 239 Scourger Stagger full playback / finite bone poses
+PASS 240 Scourger StrafeLeft full playback / finite bone poses
+PASS 241 Scourger StrafeRight full playback / finite bone poses
+PASS 242 Scourger TurnLeft full playback / finite bone poses
+PASS 243 Scourger TurnRight full playback / finite bone poses
+PASS 244 Scourger Walk full playback / finite bone poses
+PASS 245 target acquisition
+PASS 246 roll startup and stamina
+PASS 247 roll invulnerability
+PASS 248 roll recovery
+PASS 249 RMB cancels startup
+PASS 250 timed contact starts left redirect
+PASS 251 press 167 ms before impact deflects, no chip
+PASS 252 strong untimed hit pushes blade off line
+PASS 253 held guard only blocks the next hit
+PASS 254 second timed hit reverses blade direction
+PASS 255 perfect deflect at near-empty posture
+PASS 256 late guard breaks for 1.1s
+PASS 257 still broken at 65 ticks
+PASS 258 unlocked at 66 ticks
+PASS 259 guard accelerates posture recovery
+PASS 260 wrist-driven blade redirects -1.13 to 1.39 m
+PASS 261 all seven deflected in 2s, weakness on final contact, 7 sweeps, HP 100, posture 100
+PASS 262 lunge strips 60 percent of boss HP
+PASS 263 infused player tree cut, falling top and boost
+PASS 264 whitelist and class switch
+PASS 265 capsule stops at fence
+PASS 266 3 charges at 15 MP
+PASS 267 10 m warp and buffer
+PASS 268 queued blink
+PASS 269 overcast begins
+PASS 270 overcast escalation
+PASS 271 no warp on insufficient MP
+PASS 272 no hard chain limit with replenished mana
+PASS 273 independent first charge
+PASS 274 independent recharge complete
+PASS 275 1.5s idle reset
+PASS 276 lead bypasses sigil and cylinder rotates
+PASS 277 fire sigil buildup
+PASS 278 fire launch centered
+PASS 279 lightning launch centered
+PASS 280 mixed cartridge reload
+PASS 281 complete modular stone groups
+PASS 282 unsupported wall collapse
+PASS 283 unsupported tower rubble
+PASS 284 four pillars sliced and platform detached
+PASS 285 ignition and spread
+PASS 286 burnout and collapse
+PASS 287 projectile collision ignites tree
+PASS 288 Attack1_HeavySlash 1 impacts, HP 77
+PASS 289 Attack2_DoubleSweep 2 impacts, HP 72
+PASS 290 Attack5_Eclipse 3 impacts, HP 52
+PASS 291 Attack3_OverheadSlam 1 impacts, HP 73
+PASS 292 Attack4_ThrustLunge 1 impacts, HP 74
+PASS 293 MagicBarrage 8 impacts, HP 71
+PASS 294 seven light punches followed by one finisher
+PASS 295 MartialCombo 3 impacts, HP 76
+PASS 296 LiverStrike 1 impacts, HP 86
+PASS 297 Roundhouse 1 impacts, HP 84
+PASS 298 SupermanPunch 1 impacts, HP 81
+PASS 299 SpinningBackfist 1 impacts, HP 84
+PASS 300 FlyingKnee 1 impacts, HP 83
+PASS 301 SpinKickCombo 2 impacts, HP 74
+PASS 302 TeleportPunch 1 impacts, HP 83
+PASS 303 teleport behind player
+PASS 304 EnhancedMagicPunch 1 impacts, HP 72
+PASS 305 SwiftArts 3 impacts, HP 79
+PASS 306 Attack1_SlashCombo 2 impacts, HP 80
+PASS 307 Attack2_LungingCleave 1 impacts, HP 83
+PASS 308 Slash 1 impacts, HP 89
+PASS 309 BayonetStab 1 impacts, HP 86
+PASS 310 Plunge Attack 1 impacts, HP 78
+PASS 311 Rear Attack 1 impacts, HP 80
+PASS 312 Attack3_WhirlwindCleave 2 impacts, HP 72
+PASS 313 spatial spear drawn
+PASS 314 two spatial thrusts flow into sweep sequence
+PASS 315 two thrusts, sweep slash stab and seven stabs before expiry
+PASS 316 hand sign projectile
+PASS 317 red orb
+PASS 318 four blood arrows form
+PASS 319 arrow volley launches
+PASS 320 crimson blink escape
+PASS 321 rifle lead, magic and recoil
+PASS 322 CURSED SOLDIER guard startup
+PASS 323 CURSED SOLDIER deflection
+PASS 324 CURSED SOLDIER guard expires
+PASS 325 THE SCOURGER guard startup
+PASS 326 THE SCOURGER deflection
+PASS 327 THE SCOURGER guard expires
+PASS 328 rear strike recovers facing 1.00
+PASS 329 one bullet causes one blink even after recovery
+PASS 330 blink interrupt restores visible forward chase 0.96
+PASS 331 shot 2 FireballCartridge chain 2, facing 1.00
+PASS 332 shot 3 LightningCartridge chain 3, facing 0.99
+PASS 333 shot 4 StandardBullet chain 4, facing 1.00
+PASS 334 shot 5 StandardBullet chain 5, facing 1.00
+PASS 335 shot 6 StandardBullet chain 6, facing 1.00
+PASS 336 shot 7 StandardBullet chain 7, facing 1.00
+PASS 337 unobstructed eighth shot
+PASS 338 eighth shot lands during blink cooldown
+PASS 339 blink chain recharges after seven seconds
+PASS 340 VARKHEN aura
+PASS 341 THE SCOURGER aura
+PASS 342 no multi-raise on one interval
+PASS 343 resurrection interval 1, total raised 1
+PASS 344 resurrection interval 2, total raised 2
+PASS 345 resurrection interval 3, total raised 2
+PASS 346 VARKHEN AI rotation
+PASS 347 GRIM KNIGHT AI rotation
+PASS 348 CURSED SOLDIER AI rotation
+PASS 349 THE SCOURGER AI rotation
+PASS 350 marksman chooses ranged attack
+PASS 351 marksman escape 1, count 1, action EscapeStep, distance 7.50
+PASS 352 marksman escape 2, count 2, action EscapeStep, distance 7.50
+PASS 353 marksman escape 3, count 3, action EscapeStep, distance 7.50
+PASS 354 marksman swaps to stab after third escape
+PASS 355 marksman backstep
+PASS 356 necromancer AI escapes into casting range
+PASS 357 CURSED SOLDIER reactive guard catches a player slash, Parry, HitFront, 100
+PASS 358 THE SCOURGER reactive guard catches a player slash, Parry, HitFront, 100
+PASS 359 first soldier hit deflected, second still live
+PASS 360 both soldier attacks individually deflected
+PASS 361 fireball fractures stone on direct blast
+PASS 362 lightning shot breaks modular block
+PASS 363 stagger cancels forming volley
+PASS 364 marksman muzzle in front and aligned
+PASS 365 expired sign cannot relaunch on delayed tick
+PASS 366 opening strike
+PASS 367 queued backhand
+PASS 368 queued finishing cut
+PASS 369 independent heavy animation
+PASS 370 Assassin diagonal selection
+PASS 371 Assassin left, right, reverse and stop selection
+PASS 372 Varkhen diagonal selection
+PASS 373 Varkhen left, right, reverse and stop selection
+PASS 374 Revenant diagonal selection
+PASS 375 Revenant left, right, reverse and stop selection
+PASS 376 Demon diagonal selection
+PASS 377 Demon left, right, reverse and stop selection
+PASS 378 Marksman diagonal selection
+PASS 379 Marksman left, right, reverse and stop selection
+PASS 380 Soldier diagonal selection
+PASS 381 Soldier left, right, reverse and stop selection
+PASS 382 Scourger diagonal selection
+PASS 383 Scourger left, right, reverse and stop selection
+PASS 384 Assassin planted turn
+PASS 385 Assassin maximum forward step separation 16.7 cm
+PASS 386 Assassin forward support drift 0.00 cm, ankle apex 0.32 m, 46 samples
+PASS 387 Assassin strafe support drift 1.21 cm, ankle apex 0.27 m, 57 samples
+PASS 388 Assassin retreat support drift 0.00 cm, ankle apex 0.27 m, 54 samples
+PASS 389 Assassin diagonal support drift 1.57 cm, ankle apex 0.27 m, 55 samples
+PASS 390 Varkhen planted turn
+PASS 391 Varkhen maximum forward step separation 24.9 cm
+PASS 392 Varkhen forward support drift 0.00 cm, ankle apex 0.22 m, 68 samples
+PASS 393 Varkhen strafe support drift 0.00 cm, ankle apex 0.22 m, 89 samples
+PASS 394 Varkhen retreat support drift 0.00 cm, ankle apex 0.22 m, 89 samples
+PASS 395 Varkhen diagonal support drift 0.00 cm, ankle apex 0.22 m, 89 samples
+PASS 396 Revenant planted turn
+PASS 397 Revenant maximum forward step separation 22.9 cm
+PASS 398 Revenant forward support drift 0.00 cm, ankle apex 0.22 m, 88 samples
+PASS 399 Revenant strafe support drift 0.00 cm, ankle apex 0.23 m, 88 samples
+PASS 400 Revenant retreat support drift 0.00 cm, ankle apex 0.23 m, 89 samples
+PASS 401 Revenant diagonal support drift 0.00 cm, ankle apex 0.23 m, 89 samples
+PASS 402 Demon planted turn
+PASS 403 Marksman planted turn
+PASS 404 Marksman maximum forward step separation 19.9 cm
+PASS 405 Marksman forward support drift 0.00 cm, ankle apex 0.23 m, 69 samples
+PASS 406 Marksman strafe support drift 0.00 cm, ankle apex 0.23 m, 80 samples
+PASS 407 Marksman retreat support drift 0.00 cm, ankle apex 0.23 m, 82 samples
+PASS 408 Marksman diagonal support drift 0.00 cm, ankle apex 0.23 m, 83 samples
+PASS 409 Soldier planted turn
+PASS 410 Soldier maximum forward step separation 22.1 cm
+PASS 411 Soldier forward support drift 0.00 cm, ankle apex 0.25 m, 57 samples
+PASS 412 Soldier strafe support drift 0.00 cm, ankle apex 0.25 m, 83 samples
+PASS 413 Soldier retreat support drift 0.00 cm, ankle apex 0.25 m, 83 samples
+PASS 414 Soldier diagonal support drift 0.00 cm, ankle apex 0.25 m, 84 samples
+PASS 415 Scourger planted turn
+PASS 416 Grim Knight jab, return, cross, return, hook in metres 0.92, 0.43, 0.96, 0.27, 0.60
+PASS 417 SpinKickCombo at 0.26 s, boot height 0.83, forward 0.93, planted ankle 0.15, landing 0.10
+PASS 418 SpinKickCombo at 0.59 s, boot height 1.30, forward 0.90, planted ankle 0.13, landing 0.10
+PASS 419 Roundhouse at 0.56 s, boot height 1.33, forward 0.94, planted ankle 0.14, landing 0.10
+PASS 420 slam playback speed selected, boosted=False
+PASS 421 no early damage, boosted=False
+PASS 422 single slam hit at clip time 0.9600, boosted=False
+PASS 423 slam playback speed selected, boosted=True
+PASS 424 no early damage, boosted=True
+PASS 425 single slam hit at clip time 0.9603, boosted=True
+PASS 426 player HitFront
+PASS 427 player HitBack
+PASS 428 player HitLeft
+PASS 429 player HitRight
+PASS 430 DodgeRoll same displacement at 30 and 120 Hz
+PASS 431 Attack4_ThrustLunge same displacement at 30 and 120 Hz
+PASS 432 Plunge Attack same displacement at 30 and 120 Hz
+PASS 433 ComboFinish same displacement at 30 and 120 Hz
+PASS 434 SupermanPunch same displacement at 30 and 120 Hz
+PASS 435 FlyingKnee same displacement at 30 and 120 Hz
+PASS 436 MartialCombo same displacement at 30 and 120 Hz
+PASS 437 particle budget
+PASS 438 marksman maximum planted boot twist 0.06 degrees
+PASS 439 old damage expires from rolling poise window
+PASS 440 cumulative ten percent breaks poise
+PASS 441 stagger lasts through frame 59
+PASS 442 one second poise recovery
+PASS 443 bite launch 1 starts hold
+PASS 444 only the active prompt is selected
+PASS 445 ignore held and unrelated keys
+PASS 446 bite result 1 HP 90
+PASS 447 no active letter after escape or failure
+PASS 448 bite launch 2 starts hold
+PASS 449 only the active prompt is selected
+PASS 450 ignore held and unrelated keys
+PASS 451 bite result 2 HP 85
+PASS 452 no active letter after escape or failure
+PASS 453 bite launch 3 starts hold
+PASS 454 only the active prompt is selected
+PASS 455 ignore held and unrelated keys
+PASS 456 bite result 3 HP 85
+PASS 457 no active letter after escape or failure
+PASS 458 crimson takeoff and shield
+PASS 459 shield absorbs incoming attack
+PASS 460 first dash chain 4
+PASS 461 ten second flight and landing, 3 fireballs, 3 wind slices
+PASS 462 crimson barrier expires and restores vulnerability
+PASS 463 vertical runes appear behind Grim before the spear tips
+PASS 464 first three tips emerge horizontally
+PASS 465 three launched
+PASS 466 second volley horizontal
+PASS 467 six launched
+PASS 468 third volley horizontal
+PASS 469 nine launched and one golden gate
+PASS 470 golden spear at right side
+PASS 471 one-second hover, reaching hand gap 0.336 to 0.010 m
+PASS 472 same spear lifted at the animated palm before release
+PASS 473 tenth throw triggers 6 seconds
+PASS 474 teleport directly to landed spear, 10 impacts, SpearPickup, 1 warps, same True
+PASS 475 same spear retrieved 5.70s
+PASS 476 golden strikes 13, angles 6, first warning 0.217
+PASS 477 gold expires at tick 360
+PASS 478 jump and equip above head height
+PASS 479 airborne draw slams once on landing
+PASS 480 slam then sword sweep slash stab, 4 contacts
+PASS 481 sword retained before five seconds
+PASS 482 sword dissipates at five seconds
+PASS 483 lead and elemental dodge thresholds
+PASS 484 lead dodge displaces Grim Knight
+PASS 485 elemental dodge displaces Grim Knight
+PASS 486 Varkhen blink threshold
+PASS 487 Varkhen evades and faces player, elemental=False
+PASS 488 Varkhen evades and faces player, elemental=True
+PASS 489 health-scaled dodge thresholds
+PASS 490 guard recovery scales with HP
+PASS 491 VARKHEN animated slip
+PASS 492 VARKHEN slip cooldown
+PASS 493 GRIM KNIGHT animated slip
+PASS 494 GRIM KNIGHT slip cooldown
+PASS 495 KING'S DEMON animated slip
+PASS 496 KING'S DEMON slip cooldown
+PASS 497 THE SCOURGER animated slip
+PASS 498 THE SCOURGER slip cooldown
+PASS 499 MARKSMAN animated slip
+PASS 500 MARKSMAN slip cooldown
+PASS 501 CURSED SOLDIER animated slip
+PASS 502 CURSED SOLDIER slip cooldown
+PASS 503 CRIMSON MAGUS animated slip
+PASS 504 CRIMSON MAGUS slip cooldown
+PASS 505 VARKHEN alternating deflection with 90 percent mitigation
+PASS 506 VARKHEN alternating deflection with 90 percent mitigation
+PASS 507 80 percent threshold excludes 0.80
+PASS 508 GRIM KNIGHT alternating deflection with 90 percent mitigation
+PASS 509 GRIM KNIGHT alternating deflection with 90 percent mitigation
+PASS 510 deflecting golden flank strikes exposes knight, 5 deflected
+PASS 511 crimson aura, moving wave connects once and can be deflected
+PASS 512 ordinary held hit shows braced recoil
+PASS 513 held guard wins majority while taking chip
+PASS 514 execution remains open just before two seconds
+PASS 515 unclaimed weakness expires and resets posture
+PASS 516 posture zero marks mob
+PASS 517 cannot execute behind player
+PASS 518 facing deathblow kills standard mob
+PASS 519 green dash closes and sweeps
+PASS 520 staff sweep, stab, hit can each be blocked
+PASS 521 Scourger opens distance with airborne backstep
+PASS 522 roll evades flying tackle
+PASS 523 flying tackle initiates mount
+PASS 524 supine player, chest mount and low camera
+PASS 525 ninth strike still pending before 3.7 seconds
+PASS 526 exactly nine attempts and release at tick 222
+PASS 527 mount score 8, HP 95, cannot overwrite wrong key
+PASS 528 get-up roll
+PASS 529 flying tackle initiates mount
+PASS 530 supine player, chest mount and low camera
+PASS 531 ninth strike still pending before 3.7 seconds
+PASS 532 exactly nine attempts and release at tick 222
+PASS 533 mount score 0, HP 55, cannot overwrite wrong key
+PASS 534 get-up roll
+PASS 535 blink clears tackle path
+PASS 536 entire roster defeated
+PASS 537 joint-driven enemy deaths
+PASS 538 joint-driven player death
+SMOKE PASS 538 checks, 0 failures

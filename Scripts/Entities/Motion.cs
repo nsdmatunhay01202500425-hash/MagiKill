@@ -2,6 +2,13 @@
 // owns displacement, while the pelvis track carries local weight transfer.
 public static class Motion
 {
+    public static float AttackRate(string clip) => clip switch
+    {
+        "MartialCombo" or "LiverStrike" or "SpinningBackfist" or "SupermanPunch" or
+        "FlyingKnee" or "Roundhouse" or "SpinKickCombo" or "SpearThrustCombo" => 1.22f,
+        "TeleportPunch" or "EnhancedMagicPunch" => 1.14f,
+        _ => 1
+    };
     public static float Distance(string move, float t)
     {
         float Push(float lo, float hi) => SmoothStep(lo, hi, t);
@@ -16,6 +23,13 @@ public static class Motion
             "Attack4_ThrustLunge" => 3.08f * Push(.38f, .66f),
             "TeleportPunch" => .6f * Push(.39f, .54f),
             "SpearThrustCombo" => 1.34f * Push(.15f, .36f),
+            "SwiftArts" => .24f * Push(.08f,.22f) + .25f * Push(.32f,.54f) + .4f * Push(.71f,.88f),
+            "BiteLaunch" => 4.6f * Push(.055f,.39f),
+            "ForgeGreatsword" => 1.05f*Push(.44f,1.43f),
+            "SwordTrinity" or "SpearTrinity" => .35f*Push(.19f,.46f)+.27f*Push(.76f,.95f)+.88f*Push(1.24f,1.48f),
+            "SpearFlurry" => .23f*Push(.06f,.22f)+.46f*Push(1.23f,1.43f),
+            "Attack5_Eclipse" => .52f*Push(.27f,.55f)+.45f*Push(.85f,1.07f)+1.1f*Push(1.44f,1.86f),
+            "AstralCleave" => 1.1f * Push(.27f,.58f),
             "BayonetStab" => 1.25f * Push(.18f, .43f),
             "Attack2_LungingCleave" => 2.32f * Push(.29f, .58f),
             "Plunge Attack" => 4.96f * Push(1.13f, 2.05f),
@@ -98,7 +112,7 @@ public sealed class BodyMotion
                 x > z * .4142f ? (local.Z < 0 ? "Forward" : "Back") + (local.X < 0 ? "Left" : "Right") :
                 local.Z > 0 ? "Retreat" : role switch
                 {
-                    Role.Assassin => "Run",
+                    Role.Assassin or Role.Soldier or Role.Crimson => "Run",
                     Role.Revenant => speed < 2.7f ? "GuardStep" : "Run",
                     Role.Demon => "Run",
                     Role.Scourger => speed > 5 ? "Bound" : "Walk",
@@ -108,7 +122,7 @@ public sealed class BodyMotion
             stride = name switch
             {
                 "Bound" => 3.7f,
-                "Run" => role == Role.Revenant ? 2.16f : 2.72f,
+                "Run" => role == Role.Soldier ? 2.31f : role == Role.Revenant ? 2.16f : 2.72f,
                 "Walk" when role == Role.Scourger => 5.3f,
                 "Walk" when role == Role.Varkhen => 1.89f,
                 "Walk" when role == Role.Soldier => 1.53f,
@@ -176,7 +190,17 @@ public sealed class BodyMotion
         bool soldier = role == Role.Soldier, rifle = role == Role.Marksman;
         bool simple = !soldier && !rifle;
         float height = role switch { Role.Assassin => .09f, Role.Soldier => .123f, Role.Marksman => .13f, _ => .105f };
-        float span = role switch { Role.Soldier => .30f, Role.Marksman => .29f, Role.Varkhen => .205f, _ => .172f };
+        // Half the heel separation. Keep a narrow running track and leave room
+        // for the trailing boot to pass behind the lead boot on lateral steps.
+        float lateral = heading.Dot(side);
+        float span = role switch
+        {
+            Role.Varkhen => .119f, Role.Marksman => .094f, Role.Soldier => .105f,
+            Role.Revenant => model.Clip == "GuardStep" ? .109f : .086f, _ => .074f
+        };
+        span += .034f * lateral * lateral;
+        // A walking foot stays low until the other heel approaches. Faster
+        // strides have a longer airborne phase and more pronounced heel lift.
         float support = Clamp((simple ? .592f : .55f) / stride, .21f, .52f);
         float travel = stride * support;
         for (int i = 0; i < 2; i++)
@@ -190,6 +214,7 @@ public sealed class BodyMotion
             int foot = ids[end];
             float u = PosMod(phase + (right ? .5f : 0), 1);
             float offset = role switch { Role.Revenant => -.089f * sign, Role.Marksman => -.29f, Role.Soldier => -.28f - sign * .062f, _ => 0 };
+            offset -= sign * lateral * .078f;
             var center = root.GlobalPosition + side * (span * sign + (soldier ? -.24f : 0)) + front * offset;
             var goal = center + heading * (travel * .5f);
             float swing = Clamp((u - support) / (1 - support), 0, 1);
@@ -206,15 +231,17 @@ public sealed class BodyMotion
                     lastPlant[i] = center - heading * (travel * .5f);
                 float lift = Sin(Pi * swing);
                 var landing = goal + heading * (stride * (1 - u));
-                goal = lastPlant[i].Lerp(landing, SmoothStep(0, 1, swing)) + side * (sign * .045f * lift);
+                goal = lastPlant[i].Lerp(landing, SmoothStep(0, 1, swing)) + side * (sign * .011f * lift);
                 // Open the trailing leg on a sprint without crossing the shins on a strafe.
                 goal -= front * (.17f * Max(0, heading.Dot(front)) * lift * (1 - swing));
             }
-            float arc = Sin(Pi * swing);
-            float rise = role switch { Role.Varkhen => .145f, Role.Soldier => right ? .094f : .165f,
-                Role.Marksman => .115f, _ => Clamp(.105f * stride, .126f, .285f) };
+            float release = SmoothStep(1.45f, 3.4f, stride);
+            float roll = Lerp(.13f, .01f, release);
+            float arc = Sin(Pi * Clamp((swing - roll) / (1 - 2 * roll), 0, 1));
+            float rise = role switch { Role.Varkhen => .119f, Role.Soldier => right ? .085f : .126f,
+                Role.Marksman => .098f, _ => Clamp(.084f * stride, .108f, .236f) };
             goal.Y = (FlatStage ? root.GlobalPosition.Y : PlainsGenerator.Ground(goal.X, goal.Z)) + height + rise * arc * arc;
-            var pole = B.GlobalBasis.Inverse() * (front - side * (-sign * (simple ? .19f : .44f)));
+            var pole = B.GlobalBasis.Inverse() * (front + side * (sign * (simple ? .04f : .083f)));
             var old = B.GetBoneGlobalPose(foot).Basis.Orthonormalized();
             if (soldier)
             {
@@ -226,8 +253,11 @@ public sealed class BodyMotion
             }
             else Solve(thigh, shin, end, B.ToLocal(goal), pole, 1);
             var parent = B.GetBoneGlobalPose(B.GetBoneParent(foot)).Basis.Orthonormalized();
-            float pitch = .65f * Sin(Tau * swing) * arc;
-            var wanted = simple ? Basis.FromEuler(V(pitch, -.104f * sign, 0)) : old;
+            float pitch = .51f * Sin(Tau * swing) * arc;
+            // Rifle walk keys include large ankle rotations. Rebuild relative
+            // to the resting sole so the leg solver cannot twist a planted boot.
+            var wanted = rifle ? new Basis(Vector3.Right, pitch * .58f) * B.GetBoneGlobalRest(foot).Basis.Orthonormalized()
+                : simple ? Basis.FromEuler(V(pitch, -.055f * sign, 0)) : old;
             B.SetBonePoseRotation(foot, (parent.Inverse() * wanted).GetRotationQuaternion());
         }
     }

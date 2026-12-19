@@ -1,6 +1,9 @@
 <Project Sdk="Godot.NET.Sdk/4.5.1">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- VS Code can inject a .NET 10 task into the .NET 8 game build. -->
+    <CustomAfterMicrosoftCommonTargets Condition="'$(NETCoreSdkVersion)' != '' and $(NETCoreSdkVersion.StartsWith('8.')) and $(CustomAfterMicrosoftCommonTargets.EndsWith('Microsoft.NET.ProjectData.targets'))" />
+    <CustomAfterMicrosoftCommonCrossTargetingTargets Condition="'$(NETCoreSdkVersion)' != '' and $(NETCoreSdkVersion.StartsWith('8.')) and $(CustomAfterMicrosoftCommonCrossTargetingTargets.EndsWith('Microsoft.NET.ProjectData.targets'))" />
     <LangVersion>12</LangVersion>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Nullable>enable</Nullable>

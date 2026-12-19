@@ -74,17 +74,17 @@ public sealed partial class VfxManager
         uniform vec4 tint : source_color;
         uniform float fade;
         void fragment(){
-            float band=pow(UV.y,3.);
-            ALBEDO=tint.rgb*(1.+band*2.)+vec3(.87)*smoothstep(.88,1.,UV.y);
-            ALPHA=(.08+.89*band)*fade;
+            float band=pow(UV.y,4.);
+            ALBEDO=tint.rgb*(.87+band*1.5)+vec3(.46)*smoothstep(.967,1.,UV.y);
+            ALPHA=(.024+.79*band)*fade;
         }
         """ };
-    public void Slash(Vector3 last, Vector3 tip, Vector3 grip, bool glow)
+    public void Slash(Vector3 last, Vector3 tip, Vector3 grip, bool glow, string? tint = null)
     {
         if (last.DistanceTo(tip) > 2.5f || last.DistanceSquaredTo(tip) < .000001f) return;
         var mesh = new ImmediateMesh();
         var mat = new ShaderMaterial { Shader = ribbonShader };
-        mat.SetShaderParameter("tint", new Color(glow ? "ff971e" : "92b1cd")); mat.SetShaderParameter("fade", .8f);
+        mat.SetShaderParameter("tint", new Color(tint ?? (glow ? "ff971e" : "92b1cd"))); mat.SetShaderParameter("fade", .8f);
         var n = ShowMesh(g, mesh, mat, default);
         n.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         mesh.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip);
@@ -92,13 +92,13 @@ public sealed partial class VfxManager
         {
             float u = i / 4f;
             var p = last.Lerp(tip, u);
-            mesh.SurfaceSetUV(new(u, 0)); mesh.SurfaceAddVertex(p.Lerp(grip, glow ? .65f : .21f));
+            mesh.SurfaceSetUV(new(u, 0)); mesh.SurfaceAddVertex(p.Lerp(grip, tint!=null ? glow ? .43f : .09f : glow ? .65f : .21f));
             mesh.SurfaceSetUV(new(u, 1)); mesh.SurfaceAddVertex(p);
         }
         mesh.SurfaceEnd();
         var t = n.CreateTween(); t.TweenMethod(Callable.From<float>(value => mat.SetShaderParameter("fade", value)), .8f, 0f, glow ? .19f : .1f);
         t.TweenCallback(Callable.From(n.QueueFree));
-        if (glow) for (int j = 0; j < 4; j++) particles.Emit(tip + Jitter() * .09f, (tip - last) * 5 + Jitter(), "ffb83b", .023f, .34f, 4, 3, 1, stretch: .71f);
+        if (glow) for (int j = 0; j < 4; j++) particles.Emit(tip + Jitter() * .09f, (tip - last) * 5 + Jitter(), tint ?? "ffb83b", .023f, .34f, 4, 3, 1, stretch: .71f);
     }
     public void Fists(KnightRig rig)
     {
@@ -118,6 +118,28 @@ public sealed partial class VfxManager
             }
         }
     }
+    public void Barrage(Vector3 fist, Vector3 dir, int hit)
+    {
+        string color = (hit & 1) == 0 ? "60edff" : "ac62ff";
+        var tip = fist + dir * (hit == 7 ? 1.02f : .64f);
+        var side = dir.Cross(Vector3.Up);
+        // Two short spirals sweep outward from the moving glove.
+        for (int strand = 0; strand < 2; strand++)
+        {
+            var last = fist;
+            for (int k = 1; k <= 7; k++)
+            {
+                float u = k / 7f, angle = strand * Pi + u * 4.8f + hit;
+                var next = fist.Lerp(tip, u) + (side * Cos(angle) + Y(Sin(angle))) * (.12f * Sin(Pi * u));
+                Line(last, next, strand == 0 ? color : "d9faff", .016f * (1 - .68f * u), .065f);
+                last = next;
+            }
+        }
+        Flash(fist, color, 1.38f, .09f, 1.25f);
+        Wave(tip, dir, color, hit == 7 ? 2.1f : .82f);
+        for (int i = 0; i < 12; i++)
+            particles.Emit(fist + .085f * Jitter(), dir * R(5, 10) + Jitter(), color, .039f, .137f, 0, 2, 1, stretch: 1.26f);
+    }
     public void MartialImpact(Vector3 p, Vector3 dir)
     {
         Wave(p, dir, "72eeff", 2.24f);
@@ -128,7 +150,7 @@ public sealed partial class VfxManager
     {
         Wave(p, direction, "ffefa7", 2.05f);
         Flash(p, "fff1b8", 6, .13f);
-        for (int i = 0; i < 57; i++) particles.Emit(p, Jitter() * R(2, 8) + Y(1.7f) + direction * .46f, i % 4 == 0 ? "ffffff" : "ffb454",
+        for (int i = 0; i < 57; i++) particles.Emit(p, Jitter() * R(2, 8) + Y(1.7f) + direction * 3.6f, i % 4 == 0 ? "ffed96" : "ff8214",
             R(.014f, .034f), R(.43f, .95f), 13, 1.4f, .2f, stretch: 1.1f, bounce: true);
     }
 }

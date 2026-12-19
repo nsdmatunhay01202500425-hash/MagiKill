@@ -1,8 +1,9 @@
-// Inspect the same rig and pose code as combat, with no particles or hit-stop.
+// Use combat poses, including the barrage effects, without hit-stop.
 public sealed class MotionReel
 {
     private readonly KnightRig[] cast = new KnightRig[7];
     private readonly Camera3D camera;
+    private readonly VfxManager fx;
     private readonly GameRoot g;
     private readonly Label title, caption, number;
     private readonly ColorRect progress;
@@ -11,21 +12,26 @@ public sealed class MotionReel
     private readonly bool capture = OS.GetCmdlineUserArgs().Contains("--capture");
     private readonly bool sample = OS.GetCmdlineUserArgs().Contains("--sample");
     private readonly record struct Shot(Role Who, string Name, string Label, float Yaw, float Height, float Width, params string[] Clips);
-    private static readonly Shot[] shots = [
+    private static readonly Shot[] roster = [
+        new(Role.Revenant,"Grim Knight","Magic barrage   /   eight hits",2.20f,1.05f,3.05f,"Idle","MagicBarrage","Idle"),
+        new(Role.Revenant,"Grim Knight","Roundhouse   /   spinning double kick",1.93f,1.01f,2.94f,"Idle","Roundhouse","SpinKickCombo","Idle"),
         new(Role.Revenant,"Grim Knight","Jab   /   cross   /   hook   /   body shot",1.99f,1.02f,2.64f,"Idle","MartialCombo","LiverStrike","Idle"),
-        new(Role.Revenant,"Grim Knight","Guard step   /   pivot   /   roundhouse",2.85f,1.04f,2.84f,"Route","Roundhouse","Idle"),
+        new(Role.Revenant,"Grim Knight","Guard step   /   pivot   /   roundhouse",3.04f,1.04f,2.84f,"Route","Roundhouse","Idle"),
         new(Role.Revenant,"Grim Knight","Superman punch   /   flying knee",1.89f,1.14f,3.06f,"Idle","SupermanPunch","FlyingKnee","Idle"),
         new(Role.Revenant,"Grim Knight","Spinning backfist   /   charged punch",2.53f,1.03f,2.78f,"Idle","SpinningBackfist","EnhancedMagicPunch","Idle"),
-        new(Role.Assassin,"Assassin","Sprint   /   sidestep   /   cut",2.16f,1.05f,3.13f,"Route","SwordSlash","Idle"),
-        new(Role.Varkhen,"Varkhen","Armored stride   /   overhead slam",2.26f,1.47f,4.44f,"Route","Attack3_OverheadSlam","Idle"),
-        new(Role.Marksman,"Undead Marksman","Retreat   /   change direction   /   bayonet",2.34f,1.02f,3.06f,"Route","BayonetStab","Idle"),
-        new(Role.Soldier,"Cursed Soldier","Uneven pursuit   /   lunging cleave",2.05f,1.05f,3.38f,"Route","Attack2_LungingCleave","Idle"),
+        new(Role.Assassin,"Assassin","Sprint   /   sidestep   /   cut",2.96f,1.05f,3.13f,"Route","SwordSlash","Idle"),
+        new(Role.Varkhen,"Varkhen","Armored stride   /   overhead slam",2.93f,1.47f,4.44f,"Route","Attack3_OverheadSlam","Idle"),
+        new(Role.Marksman,"Undead Marksman","Retreat   /   change direction   /   bayonet",2.88f,1.02f,3.06f,"Route","BayonetStab","Idle"),
+        new(Role.Soldier,"Cursed Soldier","Uneven pursuit   /   lunging cleave",2.96f,1.05f,3.38f,"Route","Attack2_LungingCleave","Idle"),
         new(Role.Demon,"King’s Demon","Banked glide   /   blood volley",2.80f,1.32f,3.51f,"Route","CastBloodArrows","Idle"),
+        new(Role.Scourger,"The Scourger","Rear strike   /   blink   /   pursuit",2.22f,1.54f,4.66f,"Rear Attack","RapidBlinkDodge","Route"),
         new(Role.Scourger,"The Scourger","Bound   /   whirlwind",2.44f,1.61f,4.48f,"Route","Attack3_WhirlwindCleave","Idle")
     ];
+    private readonly bool highlights = OS.GetCmdlineUserArgs().Contains("--highlights");
+    private readonly Shot[] shots;
     private static float Duration(KnightRig rig, string clip) => clip switch
     {
-        "Idle" => .28f, "Route" => 2.18f, _ => rig.Model.Length(clip)
+        "Idle" => .28f, "Route" => 2.18f, _ => rig.Model.Length(clip) / Motion.AttackRate(clip)
     };
     private static Vector3 Route(Role role, float t, float yaw)
     {
@@ -37,7 +43,26 @@ public sealed class MotionReel
     }
     public MotionReel(GameRoot game)
     {
-        g = game;
+        g = game; fx = new(g);
+        shots = highlights ? [roster[0], roster[1], roster[3], roster[6], roster[7], roster[8], roster[9], roster[11]] : roster;
+        camera = Stage(g);
+        var layer = Add(g, new CanvasLayer());
+        Label TextAt(string text, int size, float x, float y, string color)
+        {
+            var l = Add(layer, new Label { Text = text, Position = new Vector2(x, y), Modulate = new Color(color) });
+            l.AddThemeFontSizeOverride("font_size", size); l.AddThemeConstantOverride("outline_size", 4);
+            l.AddThemeColorOverride("font_outline_color", new Color("0c111990")); return l;
+        }
+        TextAt("M A G I K I L L    /    M O T I O N   S T U D Y", 17, 53, 41, "e1bd85");
+        title = TextAt("", 41, 51, 69, "f7f3ea"); caption = TextAt("", 21, 54, 128, "d1dce9");
+        number = TextAt("", 22, 1298, 44, "e1bd85");
+        Add(layer, new ColorRect { Position = new Vector2(54, 757), Size = new Vector2(1332, 3), Color = new Color("505968") });
+        progress = Add(layer, new ColorRect { Position = new Vector2(54, 757), Color = new Color("e6bc77") });
+        for (int i = 0; i < cast.Length; i++) { var rig = cast[i] = new KnightRig(g, (Role)i); rig.MotionRig.FlatStage = true; rig.Root.Hide(); }
+        Reset();
+    }
+    public static Camera3D Stage(GameRoot g)
+    {
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
@@ -48,7 +73,7 @@ public sealed class MotionReel
             TonemapMode = Godot.Environment.ToneMapper.Aces
         };
         Add(g, new WorldEnvironment { Environment = env });
-        camera = Add(g, new Camera3D { Current = true, Fov = 32, Near = .1f });
+        var stageCamera = Add(g, new Camera3D { Current = true, Fov = 32, Near = .1f });
         Add(g, new DirectionalLight3D { RotationDegrees = V(-48, 33, 0), LightColor = new("ffe1b8"), LightEnergy = 2.5f, ShadowEnabled = true, DirectionalShadowMaxDistance = 13 });
         Add(g, new DirectionalLight3D { RotationDegrees = V(-20, -132, 0), LightColor = new("badaff"), LightEnergy = 2.1f });
         Add(g, new OmniLight3D { Position = V(-2, 3, 2), LightColor = new("fff4d8"), LightEnergy = 4, OmniRange = 8 });
@@ -75,31 +100,18 @@ public sealed class MotionReel
         var surface = new SurfaceTool(); surface.Begin(Mesh.PrimitiveType.Triangles);
         Vector3 Sweep(float x, int slice)
         {
-            if (slice == 0) return V(x, 0, 12);
+            if (slice == 0) return V(x, 0, 30);
             float theta = (slice - 1) * Pi / 40;
-            if (slice > 21) return V(x, 16, -6);
+            if (slice > 21) return V(x, 36, -6);
             return V(x, 2 * (1 - Cos(theta)), -4 - 2 * Sin(theta));
         }
         for (int i = 0; i < 22; i++)
         {
-            var a = Sweep(-18, i); var b = Sweep(18, i); var c = Sweep(18, i + 1); var d = Sweep(-18, i + 1);
+            var a = Sweep(-110, i); var b = Sweep(110, i); var c = Sweep(110, i + 1); var d = Sweep(-110, i + 1);
             Tri(surface, a, d, c, default, Vector2.Up, Vector2.One); Tri(surface, a, c, b, default, Vector2.One, Vector2.Right);
         }
         ShowMesh(g, Finish(surface), stage, default);
-        var layer = Add(g, new CanvasLayer());
-        Label TextAt(string text, int size, float x, float y, string color)
-        {
-            var l = Add(layer, new Label { Text = text, Position = new Vector2(x, y), Modulate = new Color(color) });
-            l.AddThemeFontSizeOverride("font_size", size); l.AddThemeConstantOverride("outline_size", 4);
-            l.AddThemeColorOverride("font_outline_color", new Color("0c111990")); return l;
-        }
-        TextAt("M A G I K I L L    /    M O T I O N   S T U D Y", 17, 53, 41, "e1bd85");
-        title = TextAt("", 41, 51, 69, "f7f3ea"); caption = TextAt("", 21, 54, 128, "d1dce9");
-        number = TextAt("", 22, 1298, 44, "e1bd85");
-        Add(layer, new ColorRect { Position = new Vector2(54, 757), Size = new Vector2(1332, 3), Color = new Color("505968") });
-        progress = Add(layer, new ColorRect { Position = new Vector2(54, 757), Color = new Color("e6bc77") });
-        for (int i = 0; i < cast.Length; i++) { var rig = cast[i] = new KnightRig(g, (Role)i); rig.MotionRig.FlatStage = true; rig.Root.Hide(); }
-        Reset();
+        return stageCamera;
     }
     private void Reset()
     {
@@ -109,6 +121,7 @@ public sealed class MotionReel
         title.Text = shot.Name; caption.Text = shot.Label; number.Text = $"{index + 1:00}   /   {shots.Length:00}";
         actor.Root.Show(); actor.Root.Rotation = Y(shot.Yaw);
         actor.Root.Position = actor.Root.Basis.Z * shot.Clips.Sum(c => Motion.Distance(c, Duration(actor, c))) * .5f;
+        if (shot.Clips.Contains("RapidBlinkDodge")) actor.Root.Position -= actor.Root.Basis.X * .65f - actor.Root.Basis.Z * .44f;
         if (shot.Clips.Contains("Route"))
         {
             for (int k = 0; k < 132; k++) actor.Root.Position -= Route(shot.Who, k / 60f, shot.Yaw) / 120;
@@ -121,7 +134,7 @@ public sealed class MotionReel
     public void Tick(float dt)
     {
         if (sample) dt = .105f;
-        else dt *= index < 4 ? .72f : .90f;
+        else if (!highlights) dt *= index == 0 ? 1 : index < 6 ? .80f : .95f;
         var shot = shots[index]; var rig = cast[(int)shot.Who];
         float total = shot.Clips.Sum(c => Duration(rig, c));
         float remain = dt;
@@ -134,7 +147,7 @@ public sealed class MotionReel
             if (step > .000001f)
             {
                 bool melee = clip is "SwordSlash" or "Backhand" or "ComboFinish" or "HeavyCleave";
-                float scale = melee ? 1 / length : 1;
+                float scale = melee ? 1 / length : Motion.AttackRate(clip);
                 rig.Root.Position -= rig.Root.Basis.Z * (Motion.Distance(clip, (start + step) * scale) - Motion.Distance(clip, start * scale));
                 if (clip == "Route")
                 {
@@ -147,7 +160,23 @@ public sealed class MotionReel
                     rig.Hero(step, 0, melee ? start / length : -1, length, false, false, 0, 0, clip == "DodgeRoll", clip == "Backhand", 0, 0, attack: clip, rollRate: .62f / .65f);
                 else
                 {
-                    rig.Model.Play(clip, step); rig.MotionRig.Finish(step);
+                    rig.Model.Play(clip, step, scale); rig.MotionRig.Finish(step);
+                    if (clip == "RapidBlinkDodge" && start == 0)
+                    {
+                        var from = rig.Root.Position;
+                        rig.Root.Position += rig.Root.Basis.X * 1.3f - rig.Root.Basis.Z * .88f;
+                        fx.Shadow(rig, from, rig.Root.Position, true);
+                    }
+                    if (clip == "MagicBarrage")
+                    {
+                        fx.Fists(rig);
+                        for (int i = 0; i < EnemyKnight.BarrageHits.Length; i++)
+                        {
+                            float at = EnemyKnight.BarrageHits[i];
+                            if (start < at && start + step >= at)
+                                fx.Barrage((i & 1) == 0 ? rig.LeftFist : rig.RightFist, -rig.Root.Basis.Z, i);
+                        }
+                    }
                 }
                 remain -= step;
             }
@@ -159,6 +188,7 @@ public sealed class MotionReel
             camera.Position = V(0, shot.Height + .54f, shot.Width * 1.74f) + follow;
             camera.LookAt(V(0, shot.Height, 0) + follow);
         }
+        fx.Tick(dt);
         elapsed += dt; time = elapsed;
         progress.Size = new Vector2(1332 * Min(1, time / total), 3);
         if (time < total) return;
