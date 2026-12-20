@@ -74,9 +74,14 @@ public sealed partial class VfxManager
         uniform vec4 tint : source_color;
         uniform float fade;
         void fragment(){
-            float band=pow(UV.y,4.);
-            ALBEDO=tint.rgb*(.87+band*1.5)+vec3(.46)*smoothstep(.967,1.,UV.y);
-            ALPHA=(.024+.79*band)*fade;
+            float age=1.-fade/.8;
+            float wake=sin(UV.x*6.28+UV.y*22.-age*7.)*.018+sin(31.*UV.y+age*6.)*.026;
+            float v=clamp(UV.y+wake*(1.-UV.y),0.,1.);
+            float lobe=pow(v,4.)+.19*exp(-abs(v-.78-.04*age)*72.);
+            float strand=pow(.5+.5*sin(v*94.+wake*17.+age*6.),5.)*.19;
+            float core=smoothstep(.953,1.,v);
+            ALBEDO=tint.rgb*(.94+lobe*1.66)+vec3(.61)*core;
+            ALPHA=(.012+.71*lobe+strand*v)*fade*smoothstep(age*.74,age*.74+.15,v);
         }
         """ };
     public void Slash(Vector3 last, Vector3 tip, Vector3 grip, bool glow, string? tint = null)
@@ -91,12 +96,15 @@ public sealed partial class VfxManager
         for (int i = 0; i <= 4; i++)
         {
             float u = i / 4f;
-            var p = last.Lerp(tip, u);
+            var a=last-grip;var b=tip-grip;
+            var p = a.LengthSquared()>.01f && b.LengthSquared()>.01f && a.Dot(b)>0
+                ? grip+a.Slerp(b,u) : last.Lerp(tip,u);
             mesh.SurfaceSetUV(new(u, 0)); mesh.SurfaceAddVertex(p.Lerp(grip, tint!=null ? glow ? .43f : .09f : glow ? .65f : .21f));
             mesh.SurfaceSetUV(new(u, 1)); mesh.SurfaceAddVertex(p);
         }
         mesh.SurfaceEnd();
-        var t = n.CreateTween(); t.TweenMethod(Callable.From<float>(value => mat.SetShaderParameter("fade", value)), .8f, 0f, glow ? .19f : .1f);
+        float life=(glow?.132f:.074f)+.044f*Clamp(tip.DistanceTo(last)*2,0,1);
+        var t = n.CreateTween(); t.TweenMethod(Callable.From<float>(value => mat.SetShaderParameter("fade", value)), .8f, 0f, life);
         t.TweenCallback(Callable.From(n.QueueFree));
         if (glow) for (int j = 0; j < 4; j++) particles.Emit(tip + Jitter() * .09f, (tip - last) * 5 + Jitter(), tint ?? "ffb83b", .023f, .34f, 4, 3, 1, stretch: .71f);
     }
@@ -112,15 +120,15 @@ public sealed partial class VfxManager
             for (int i = 1; i <= 8; i++)
             {
                 var next = Wrap(i * .75f) + Jitter() * .012f;
-                particles.Emit(next, (next - p) * 7, i % 2 == 0 ? "985cff" : "62dfff", .036f, .117f, 0, 4, 1, stretch: .94f);
-                if (i % 3 == 0 && R(0, 1) < .39f) Line(p, next, "9a72ff", .009f, .07f);
+                particles.Emit(next, (next - p) * 7, i % 2 == 0 ? "ffae19" : "ffe997", .036f, .117f, 0, 4, 1, stretch: .94f);
+                if (i % 3 == 0 && R(0, 1) < .39f) Line(p, next, "ffae19", .009f, .07f);
                 p = next;
             }
         }
     }
     public void Barrage(Vector3 fist, Vector3 dir, int hit)
     {
-        string color = (hit & 1) == 0 ? "60edff" : "ac62ff";
+        string color = (hit & 1) == 0 ? "ffe997" : "ffae19";
         var tip = fist + dir * (hit == 7 ? 1.02f : .64f);
         var side = dir.Cross(Vector3.Up);
         // Two short spirals sweep outward from the moving glove.
@@ -131,10 +139,15 @@ public sealed partial class VfxManager
             {
                 float u = k / 7f, angle = strand * Pi + u * 4.8f + hit;
                 var next = fist.Lerp(tip, u) + (side * Cos(angle) + Y(Sin(angle))) * (.12f * Sin(Pi * u));
-                Line(last, next, strand == 0 ? color : "d9faff", .016f * (1 - .68f * u), .065f);
+                Line(last, next, strand == 0 ? color : "ffe997", .016f * (1 - .68f * u), .065f);
                 last = next;
             }
         }
+        var phantom=Oval(g,ColorMat("ffb315"),fist,Vector3.One*.078f);
+        var flash=phantom.CreateTween().SetParallel();
+        flash.TweenProperty(phantom,"position",tip,.092f);
+        flash.TweenProperty(phantom,"scale",Vector3.One*.001f,.109f);
+        flash.Chain().TweenCallback(Callable.From(phantom.QueueFree));
         Flash(fist, color, 1.38f, .09f, 1.25f);
         Wave(tip, dir, color, hit == 7 ? 2.1f : .82f);
         for (int i = 0; i < 12; i++)
@@ -142,15 +155,16 @@ public sealed partial class VfxManager
     }
     public void MartialImpact(Vector3 p, Vector3 dir)
     {
-        Wave(p, dir, "72eeff", 2.24f);
-        Flash(p, "934dff", 3.7f, .15f);
-        for (int i = 0; i < 29; i++) particles.Emit(p, dir * R(2, 5) + Jitter() * 4, i % 2 == 0 ? "ab70ff" : "60defe", .029f, .33f, 3, 3, 1, stretch: .7f);
+        g.Sound.Play(Cue.Arc,.46f);
+        Wave(p, dir, "ffe997", 2.24f);
+        Flash(p, "ffae19", 3.7f, .15f);
+        for (int i = 0; i < 29; i++) particles.Emit(p, dir * R(2, 5) + Jitter() * 4, i % 2 == 0 ? "ffae19" : "ffe997", .029f, .33f, 3, 3, 1, stretch: .7f);
     }
     public void Parry(Vector3 p, Vector3 direction)
     {
         Wave(p, direction, "ffefa7", 2.05f);
-        Flash(p, "fff1b8", 6, .13f);
-        for (int i = 0; i < 57; i++) particles.Emit(p, Jitter() * R(2, 8) + Y(1.7f) + direction * 3.6f, i % 4 == 0 ? "ffed96" : "ff8214",
-            R(.014f, .034f), R(.43f, .95f), 13, 1.4f, .2f, stretch: 1.1f, bounce: true);
+        Flash(p, "ffbf69", 4.6f, .13f);
+        for (int i = 0; i < 43; i++) particles.Emit(p, Jitter() * R(2, 8) + Y(1.7f) + direction * 3.6f, i % 4 == 0 ? "ffed96" : "ff8214",
+            R(.013f, .029f), R(.43f, .95f), 13, 1.4f, .2f, stretch: 1.1f, bounce: true);
     }
 }

@@ -13,10 +13,14 @@ public partial class GameRoot : Node3D
     public float MouseSpeed = .0027f;
     public string Toast = "";
     private float toastTime, stop;
+    internal Encounters? Fights { get; private set; }
+    private EncounterCheck? encounterCheck;
     private SmokeTest? smoke;
     private MotionReel? reel;
     private EncounterReel? encounters;
     private EffectCheck? effects;
+    private Inspector? inspector;
+    internal bool Inspecting=>inspector!=null;
     private readonly ConfigFile settings = new();
     private const string FileName = "user://settings.cfg";
     public override void _Ready()
@@ -46,19 +50,74 @@ public partial class GameRoot : Node3D
             Player.Camera.Position = V(0, 1.79f, 16.7f); Player.Camera.LookAt(V(0, 1.49f, 9));
             Paused = true; return;
         }
-        Add(Add(this, new CanvasLayer()), new HudOverlay { Game = this });
+        if(!OS.GetCmdlineUserArgs().Any(arg=>arg is "--smoke-test" or "--effect-check"))
+            Fights=new Encounters(this);
+        Add(Add(this, new CanvasLayer{Layer=1}), new HudOverlay { Game = this });
         Input.MouseMode = Input.MouseModeEnum.Captured;
+        if (OS.GetCmdlineUserArgs().Contains("--wave-test")) encounterCheck=new(this);
         if (OS.GetCmdlineUserArgs().Contains("--smoke-test")) smoke = new(this);
         if (OS.GetCmdlineUserArgs().Contains("--effect-check")) effects = new(this);
+        if(OS.GetCmdlineUserArgs().Contains("--journal"))_Input(new InputEventKey{Pressed=true,Keycode=Key.J});
+        if(OS.GetCmdlineUserArgs().Contains("--inspect-arts"))_Input(new InputEventKey{Pressed=true,Keycode=Key.F8});
         GD.Print($"MagiKill ready | {Props.Count} destructibles | {Enemies.Count} enemies");
+    }
+    // Finish transient animations and drain managed wrappers while Godot is still active.
+    internal void CloseReel()
+    {
+        if (encounters==null) return;
+        encounters=null;
+        SetPhysicsProcess(false);
+        SetProcessInput(false);
+        Sound.Shutdown();
+        GetTree().CreateTimer(.42).Timeout+=()=>
+        {
+            foreach (var child in GetChildren()) child.QueueFree();
+            Enemies.Clear(); Fx=null!; Sound=null!; Player=null!;
+            GetTree().CreateTimer(.1).Timeout+=()=>
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GetTree().CreateTimer(.115).Timeout+=()=>GetTree().Quit();
+            };
+        };
     }
     public void Freeze(float duration) => stop = Max(stop, duration);
     public void Message(string value, float time = 1.2f) { Toast = value; toastTime = time; }
     public override void _Input(InputEvent e)
     {
-        if (encounters != null) { if (e is InputEventKey { Pressed:true, Keycode:Key.Escape }) GetTree().Quit(); return; }
+        if (encounters != null) { if (e is InputEventKey { Pressed:true, Keycode:Key.Escape }) CloseReel(); return; }
         if (reel != null && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) GetTree().Quit();
         if (Player == null) return;
+        if(inspector!=null)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape or Key.F8})
+            {
+                inspector.Close();inspector=null;GetTree().Paused=false;
+                Input.MouseMode=Input.MouseModeEnum.Captured;
+            }
+            else inspector.InputEvent(e);
+            return;
+        }
+        if(Player.Book.Open)
+        {
+            if(e is InputEventKey{Pressed:true,Echo:false} selection)
+            {
+                if(selection.Keycode is Key.J or Key.Escape)
+                {
+                    Player.Book.Open=false;GetTree().Paused=false;
+                    Input.MouseMode=Input.MouseModeEnum.Captured;
+                }
+                else Player.Book.Edit(selection.Keycode);
+            }
+            return;
+        }
+        if(!Paused && e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.J or Key.F8} menu)
+        {
+            Player.Read(new InputEventMouseButton{ButtonIndex=MouseButton.Right,Pressed=false});
+            GetTree().Paused=true;Input.MouseMode=Input.MouseModeEnum.Visible;
+            if(menu.Keycode==Key.J)Player.Book.Open=true;else inspector=new(this);
+            return;
+        }
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             if (k.Keycode == Key.Escape)
@@ -81,6 +140,9 @@ public partial class GameRoot : Node3D
     }
     public override void _PhysicsProcess(double delta)
     {
+        if(inspector!=null){inspector.Tick((float)delta);return;}
+        if(inspector==null && encounters==null && reel==null && Player.Book.Open)return;
+        if(quieted && (quietFor-=(float)delta)<=0)RestoreAudio();
         if (encounters != null) { encounters.Tick((float)delta); return; }
         if (reel != null) { reel.Tick((float)delta); return; }
         if (Paused) return;
@@ -97,6 +159,7 @@ public partial class GameRoot : Node3D
         else Player.Fall(dt);
         Fx.Tick(dt);
         foreach (var b in Props) b.Tick(dt);
-        if (!Won && Enemies.All(e => !e.Alive) && Player.Hp > 0) { Won = true; Message("THE WATCH HAS FALLEN", 4); }
+        Fights?.Tick(dt);
+        encounterCheck?.Step();
     }
 }

@@ -1,6 +1,6 @@
 public partial class HudOverlay : Control
 {
-    public bool Study, GuardStudy;
+    public bool Study, GuardStudy, Cinematic;
     public GameRoot Game = null!;
     private PlayerController P => Game.Player;
     private readonly Color gold = new("d7b675"), ivory = new("f1e8d5"), ink = new("0b0f14ea");
@@ -92,10 +92,12 @@ public partial class HudOverlay : Control
     public override void _Draw()
     {
         screen = GetViewportRect().Size;
+        if(Game.Inspecting)return;
+        if(P.Book.Open){Journal();return;}
         float mid = screen.X / 2, h = screen.Y;
         foreach(var enemy in Game.Enemies)
         {
-            if(GuardStudy || !enemy.Marked || !enemy.Visible || P.Camera.IsPositionBehind(enemy.Chest))continue;
+            if(Cinematic || GuardStudy || !enemy.Marked || !enemy.Visible || P.Camera.IsPositionBehind(enemy.Chest))continue;
             var p=P.Camera.UnprojectPosition(enemy.Chest);
             float radius=14+3*Sin(enemy.Exposure*17);
             for(int j=4;j>0;j--)DrawCircle(p,radius+j*4,new Color(1,0,.09f,.15f));
@@ -116,7 +118,7 @@ public partial class HudOverlay : Control
             }
             return;
         }
-        if(P.Grappler==null)
+        if(!Cinematic && P.Grappler==null)
         {
             var enemy=P.Target??Game.Enemies.Where(e=>e.Alive && e.Visible && e.Mode!=EnemyKnight.State.Patrol && P.Position.DistanceTo(e.Position)<18).MinBy(e=>e.Position.DistanceSquaredTo(P.Position));
             if(enemy!=null && enemy.Alive)
@@ -138,8 +140,11 @@ public partial class HudOverlay : Control
         Bar(32, 103, 207, 7, P.Mana / 100, "487fbe");
         if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
         Bar(32, 121, 207, 7, P.Aura.Energy / 100, "df9e36");
-        Text("THE  ASHEN  WATCH", screen.X - 228, 46, 16, gold);
-        Text($"Enemies down     {Game.Enemies.Count - left} / {Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
+        var fights=Game.Fights;
+        Text(fights==null?"THE  ASHEN  WATCH":$"ENCOUNTER    {fights.Number} / {fights.Count}", screen.X - 228, 46, 16, gold);
+        if(fights is {Wait:>0} && P.Hp>0 && !Game.Paused && !P.Hints)
+            Text($"NEXT    /    {fights.Next}      {CeilToInt(fights.Wait)}",mid,92,20,gold,true);
+        Text($"Enemies down     {Game.Enemies.Count - left} / {fights?.Total??Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
         if (P.Target == null && left > 0 && !P.Hints && !Game.Paused)
         {
             var nearest = Game.Enemies.Where(e => e.Alive && e.Visible).MinBy(e => P.Position.DistanceSquaredTo(e.Position));
@@ -186,6 +191,7 @@ public partial class HudOverlay : Control
         Text("H    Controls", P.Gunner ? 34 : screen.X - 151, h - 43, 16, gold);
         Bar(32, 145, 234, 10, P.Broken>0 ? 0 : P.Posture/100, P.Posture<25?"ff5831":"eaaa46");
         Text(P.GuardFeedback,278,155,14,gold);
+        Belt(mid,h);
         BitePanel(mid,h);
         if (P.Hints || Game.Paused)
         {
@@ -195,12 +201,12 @@ public partial class HudOverlay : Control
             Text(Game.Paused ? "P A U S E D" : "F I E L D   G U I D E", mid, y + 47, 22, gold, true);
             string[] rows = ["WASD    Move      /      Mouse    Look      /      Tab or MMB    Lock",
                 "Space or Shift    Roll      /      Esc    Pause      /      F5    Restart",
-                "1    S W O R D S M A N","LMB    Cuts or deathblow     /     RMB    Deflect or hold guard     /     R    Heavy",
-                "E    Toggle blade infusion      /      C    Reinforce body",
+                "1    S W O R D S M A N","LMB    Cuts or deathblow     /     RMB    Deflect or hold guard     /     R    Heavy or finisher",
+                "1–3 cuts then R    Lift, wheel or slam      /      E    Infuse      /      C    Reinforce",
                 "2    A R C A N E   G U N N E R","LMB    Fire      /      RMB    Steady      /      Q    Blink",
                 "3    Lead      /      4    Fireball      /      5    Lightning      /      Z X    Cycle",
                 "R    Reload or stop      /      Change ammo mid-reload to mix",
-                "−  =    Mouse sensitivity      /      H    Toggle controls"];
+                "J    Stolen Arts    /    F8    Inspect    /    −  =    Sensitivity    /    H    Help"];
             for (int i = 0; i < rows.Length; i++) Text(rows[i], x + 34, y + 89 + 34 * i, 16, i is 2 or 5 ? gold : ivory);
         }
         if (P.Hp <= 0 || Game.Won && !P.Hints && !Game.Paused)

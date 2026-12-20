@@ -19,9 +19,10 @@ public partial class EnemyKnight
         guarded=contacts=0;
         expected=move switch {
             "GoldThrust"=>5,
+            "HundredFists"=>16,"WolfPursuit" or "Cyclone"=>3,"HeavenPiercer"=>2,
             "MagicBarrage"=>8, "ScarletSeven" or "SpearFlurry"=>7,
             "MartialCombo" or "SwordTrinity" or "SpearTrinity" or "Attack5_Eclipse" or "SwiftArts" or "StaffCombo"=>3,
-            "Attack2_DoubleSweep" or "SpearThrustCombo" or "Attack1_SlashCombo" or "SpinKickCombo" or "Attack3_WhirlwindCleave"=>2,
+            "SpearOrbit" or "Attack2_DoubleSweep" or "SpearThrustCombo" or "Attack1_SlashCombo" or "SpinKickCombo" or "Attack3_WhirlwindCleave"=>2,
             _=>1
         };
     }
@@ -44,7 +45,12 @@ public partial class EnemyKnight
     internal void Guarded(bool perfect,bool ranged)
     {
         if (!Alive || Marked) return;
-        if (!ranged) guarded++;
+        if (!ranged)
+        {
+            guarded++;
+            recoilDrive=perfect?.84f:.37f;
+            recoilYaw=contacts%2==0?-1:1;
+        }
         float pressure=perfect ? 23 : 3;
         // Resolve the flurry as a full string, reserving its break for the last beat.
         if (!ranged && Action=="ScarletSeven" && contacts<expected)pressure=Min(pressure,Max(0,Posture-1));
@@ -68,18 +74,19 @@ public partial class EnemyKnight
     }
     internal bool PlayerHit(Hit hit, float? counterRoll=null, float? slipRoll=null,bool projectile=false)
     {
-        if (!Alive || Shielded) { Hurt(hit); return false; }
-        bool ready=!Vulnerable && rise<=0 && Action is not ("BiteHold" or "MountStrike" or "SpearPickup" or "SkyTackle");
+        if (!Alive || Elusive) return false;
+        bool ready=!Vulnerable && rise<=0 && Action is not ("EvadeRoll" or "Backspring" or "VaultBreaker" or "SkyReaver" or "BiteHold" or "MountStrike" or "SpearPickup" or "SkyTackle");
         if (ready && (Kind is Role.Varkhen or Role.Revenant) &&
             (counterRoll??game.Rng.Randf()) < (Kind==Role.Varkhen ? .8f:.43f))
         {
             bool red=Kind==Role.Varkhen;
-            var p=Chest+ToHero.Normalized()*.54f;
+            var p=ClashPosition(projectile ? hit.Point : null);
+            game.Fx.Leak(p,Front,Kind,true,0);
             // Keep an in-progress summon intact. The gauntlet flash still registers contact.
             if (Action is not ("RainingSpears" or "ForgeGreatsword"))
                 Begin((red?"Cross":"Catch")+(Deflections%2==0?"Left":"Right"));
             Deflections++; game.Sound.Play(Cue.Parry,.69f);
-            game.Fx.Parry(p,Front); game.Fx.Sparks(p,red?"ff1a2e":GodTime>0?"ffd740":"76ffff",24);
+            game.Fx.Parry(p,Front); game.Fx.Sparks(p,red?"ff1a2e":"ffd740",24);
             Hurt(hit with { Damage=hit.Damage*.10f },true);
             Strain(6);
             return true;

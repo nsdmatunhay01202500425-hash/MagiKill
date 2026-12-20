@@ -17,54 +17,19 @@ public sealed partial class VfxManager
         var rune = new ArcaneSeal(g, sealShader, SealKind.Rune, p, normal, width, duration, .15f, color, "e5e6ff");
         seals.Add(rune); return rune;
     }
-    public static Node3D Greatsword(Node parent)
-    {
-        var node = Pivot(parent, default);
-        var dark = Mat("251740",.78f,.21f); var glow = Glow("b385ff",2.7f);
-        Tube(node,dark,Y(-.53f),Y(.28f),.05f);
-        Tube(node,glow,Y(-.53f),Y(-.41f),.095f,.046f,6);
-        Box(node,dark,Y(.225f), V(.91f,.096f,.15f));
-        Box(node,glow,Y(.246f), V(1.01f,.036f,.077f));
-        Box(node,dark,Y(1.34f),V(.335f,2.14f,.092f));
-        for(int i=-1;i<=1;i++)
-        {
-            float x=i*.17f;
-            Box(node,glow,V(x,1.34f,0),V(.029f,2.15f,.11f));
-            Tube(node,glow,V(x,2.4f,0),Y(2.92f),.034f,.002f,5);
-        }
-        var point=Tube(node,dark,Y(2.4f),Y(2.92f),.175f,.001f,4);
-        point.Scale=V(1,1,.36f);
-        return node;
-    }
     // The root of a rain spear is the piercing tip. Keep the same mesh after impact.
     public int RainCircles,GoldCircles;
     public ArcaneSeal SkyGate(Vector3 p,Vector3 normal,bool gold)
     {
         RainCircles++; if(gold) GoldCircles++;
         var gate=new ArcaneSeal(g,sealShader,SealKind.Rune,p,normal,gold?2.56f:1.65f,.16f,gold?1.97f:.63f,
-            gold?"ffd740":"906aff",gold?"fff3b0":"82eaff");
+            gold?"ffd740":"ffae19",gold?"fff3b0":"ffe997");
         seals.Add(gate);return gate;
     }
-    public Node3D RainSpear(Vector3 p,bool gold)
+    public Node3D RainSpear(Vector3 p,bool tenth)
     {
         var spear=Pivot(g,p);
-        var shaft=Glow(gold?"ffb419":"9972ff",2.1f);
-        var tip=Glow(gold?"fff3b0":"83edff",3);
-        Tube(spear,shaft,Y(-3.04f),Y(-.41f),.029f,.045f);
-        Tube(spear,tip,Y(-.52f),default,.123f,.001f,5);
-        Tube(spear,Mat(gold?"b07513":"493576",.7f),Y(-.66f),Y(-.46f),.075f,.12f,6);
-        Tube(spear,shaft,Y(-3.28f),Y(-2.96f),.001f,.067f,5);
-        if(gold)
-        {
-            for(int i=0;i<4;i++)
-            {
-                var flare=Facing(i*Pi*.5f)*.174f-Y(.68f);
-                Tube(spear,shaft,Y(-.96f),flare,.026f,.039f,4);
-                Tube(spear,tip,flare,Y(-.22f),.039f,.002f,4);
-                Tube(spear,tip,Y(-1.04f-.1f*i),Y(-1-.1f*i),.078f);
-            }
-            Oval(spear,tip,Y(-.66f),Vector3.One*.132f);
-        }
+        Weapons.Instance(spear,tenth);
         return spear;
     }
     public void RainVolley(EnemyKnight owner, Node3D[] fan, Vector3 target, Vector3 facing, int volley)
@@ -83,22 +48,22 @@ public sealed partial class VfxManager
             var floor=DamageSystem.Ray(g,spot+Y(4),spot-Y(10),1);
             var end=floor.Body==null ? PlainsGenerator.Land(spot.X,spot.Z) : floor.Point;
             spear.Scale=Vector3.One;
-            Rune(end+Y(.065f),Vector3.Up,3.75f,gold?.2f:.5f,gold?"ffd740":"b989ff");
+            Rune(end+Y(.065f),Vector3.Up,3.75f,gold?.2f:.5f,gold?"ffd740":"ffae19");
             sky.Add(new(spear,spear.Position,end,gold?.116f:.53f,0){Retriever=volley==3?owner:null});
-            RainLaunched++;Flash(spear.Position,gold?"ffd740":"b456ff",2,.18f);
+            RainLaunched++;Flash(spear.Position,gold?"ffd740":"ffae19",2,.18f);
         }
     }
     public void LandingWave(Vector3 p)
     {
         for(int j=0;j<3;j++)
-            Wave(p+Y(.067f+.06f*j),Vector3.Up,j==1?"85e9ff":"b986ff",9.6f-2.2f*j);
+            Wave(p+Y(.067f+.06f*j),Vector3.Up,j==1?"ffe997":"ffae19",9.6f-2.2f*j);
         for(int i=0;i<68;i++)
         {
             var dir=Facing(Tau*i/68);
-            particles.Emit(p+dir*.55f+Y(.1f),dir*R(5,13)+Y(R(.3f,3.3f)),i%2==0?"bc91ff":"6bdfff",.051f,.56f,7,1,1,stretch:1.45f);
+            particles.Emit(p+dir*.55f+Y(.1f),dir*R(5,13)+Y(R(.3f,3.3f)),i%2==0?"ffae19":"ffe997",.051f,.56f,7,1,1,stretch:1.45f);
             if(i%4==0)particles.Emit(p+dir*.9f+Y(.14f),dir*4+Y(1),"645d74",.52f,.81f,.8f,1.2f,2,true,.65f);
         }
-        Flash(p+Y(.6f),"b58cff",9,.23f,7);
+        Flash(p+Y(.6f),"ffae19",9,.23f,7);
         g.Sound.Play(Cue.Thunder);
     }
     public void NightBlink(KnightRig rig,Vector3 from,Vector3 to)
@@ -158,7 +123,8 @@ public sealed partial class VfxManager
             {
                 var path=s.Target-s.From;
                 if(s.Retriever!=null) Lightning(p,next,.061f);
-                s.Body.Quaternion=s.Initial.Slerp(new Quaternion(Vector3.Up,path.Normalized()),SmoothStep(0,.28f,u));
+                var aligned = new Quaternion(s.Initial*Vector3.Up,path.Normalized())*s.Initial;
+                s.Body.Quaternion=s.Initial.Slerp(aligned.Normalized(),SmoothStep(0,.28f,u));
             }
             var ray=DamageSystem.Ray(g,p,next,s.Type==0 ? 3u:19u);
             bool cut=false;
@@ -169,7 +135,7 @@ public sealed partial class VfxManager
                     if(DamageSystem.Ray(g,p+offset,next+offset,16).Body==g.Player) { cut=true; break; }
                 }
             s.Body.Position=ray.Point;
-            particles.Emit(p,Jitter()*.6f,s.Retriever!=null?"ffd740":s.Type==0 ? "965eff":s.Type==1 ? "ff540b":"81fce1",s.Type==1 ? .23f:.082f,.25f,-.4f,1,1,stretch:1.1f);
+            particles.Emit(p,Jitter()*.6f,s.Retriever!=null?"ffd740":s.Type==0 ? "ffae19":s.Type==1 ? "ff540b":"81fce1",s.Type==1 ? .23f:.082f,.25f,-.4f,1,1,stretch:1.1f);
             if(u<1 && ray.Body==null && !cut)continue;
             var impact=s.Body.Position;
             if(s.Type==2)
@@ -196,7 +162,7 @@ public sealed partial class VfxManager
                 {
                     if(s.Retriever!=null) Lightning(impact+Y(5),impact,.065f);
                     else Bolt(impact+Y(3),impact,.027f);
-                    Wave(impact+Y(.09f),Vector3.Up,s.Retriever!=null?"ffd740":"b79aff",3.92f);
+                    Wave(impact+Y(.09f),Vector3.Up,s.Retriever!=null?"ffd740":"ffae19",3.92f);
                     MartialImpact(impact,Vector3.Up); Mist(impact); g.Sound.Play(Cue.Thunder,.38f);
                 }
                 else Explosion(impact);

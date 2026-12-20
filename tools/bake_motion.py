@@ -264,7 +264,12 @@ def build(src,dest):
             if rifle:turn('HeadIK_20',-2*w,8*curve(u,(0,0),(.34,0),(.61,1),(.77,.93),(1,0)))
         elif name=='DodgeRoll':
             # Offset the shoulder and tuck the arms before unfolding the legs.
-            turn(hips,0,13*sin(2*pi*u),-19*sin(pi*u)**2)
+            fold=smooth(.04,.272,u)*(1-smooth(.67,.96,u))
+            turn(hips,0,13*sin(2*pi*u),-26*sin(pi*u)**2)
+            turn('Spine',19*fold);turn('Chest',14*fold,0,-9*fold)
+            turn('Head',28*fold)
+            turn('Thigh_R',-21*fold);turn('Thigh_L',-18*fold)
+            turn('Shin_R',29*fold);turn('Shin_L',23*fold)
             turn('Forearm_L',-59*sin(pi*u));turn('Forearm_R',-48*sin(pi*u))
             shift(hips,.09*sin(pi*u),.042*sin(pi*u)**2,0)
             cloth(sin(2*pi*u),18*sin(pi*u))
@@ -361,12 +366,62 @@ def build(src,dest):
     extras.update({k:.76*mass for k in diagonals})
     extras.update(TurnLeft=.44*mass,TurnRight=.44*mass)
     if witch:extras['HoverTurn']=.85
+    forms=dict(RisingCut=.39,StepThrust=.36,WheelCut=.45,ReturnCut=.34,CrownCut=.48,
+               DeflectHigh=.25,DeflectLow=.24,DeflectPoint=.22,DeflectRip=.24,
+               BlockHigh=.28,BlockLeft=.24,BlockRight=.24,BlockPoint=.23)
+    forms.update(StoneLift=.56,StoneWheel=.67,StoneFall=.79)
+    if hero:extras.update(forms,PinnedGuard=.82,KickFree=.62)
+    if knight:extras.update(VaultBreaker=1.37,SkyReaver=2.,WolfReturn=.71)
+    if mage:extras.update(SpearRush=1.04,SpearOrbit=1.28,SpearVault=1.1)
+    extras.update(EvadeRoll=.65,Backspring=.59)
     results={}
     for name,length in {**lengths,**extras}.items():
         t=np.linspace(0,length,round(length*(100 if name in ("DeflectLeft","DeflectRight","BlockGlance","BlockRecoil","RainingSpears","MagicBarrage","Roundhouse","SpinKickCombo") else 40))+1)
         u=t/length;zero=np.zeros_like(u)
         out={}
-        if name in ('LeanLeft','LeanRight'):
+        if (hero and name in (*forms,'SwordSlash','Backhand','ComboFinish','HeavyCleave','Riposte','Idle')) or (knight and name=='Idle'):
+            from weapon_arts import weapon_pose
+            weapon_pose(('ReadyBlade' if hero else 'ReadyGreat') if name=='Idle' else name,t,out,names,nodes)
+        elif name in ('VaultBreaker','SkyReaver','WolfReturn','SpearRush','SpearOrbit','SpearVault'):
+            from weapon_arts import weapon_pose
+            weapon_pose(name,t,out,names,nodes)
+        elif name in ('EvadeRoll','Backspring'):
+            out=sample('Idle',u*lengths['Idle'])
+            tuck=sin(pi*u)**2
+            if name=='EvadeRoll':
+                fold=smooth(.02,.24,u)*(1-smooth(.69,.99,u))
+                lean(64*fold,-33*fold,24*tuck)
+                bend(121*fold);turn(head,48*fold)
+                shift(hips,.076*tuck,-.18*fold,.079*tuck)
+                if simple and not witch:
+                    for sign,side in [(1,'L'),(-1,'R')]:
+                        turn('Thigh_'+side,(-38+sign*23*cos(pi*u))*fold)
+                        turn('Foot_'+side,31*fold)
+            else:
+                load=sin(2*pi*u)**2
+                lean(12*load-21*tuck,-21*tuck,9*tuck);bend(41*tuck+16*load)
+                shift(hips,0,-.073*load,-.09*tuck)
+            if simple:
+                for side in 'LR':
+                    turn('UpperArm_'+side,-58*tuck if name=='EvadeRoll' else 43*tuck)
+                    turn('Forearm_'+side,-44*tuck)
+            if beast:
+                turn('Thigh.L_19',-53*tuck);turn('Thigh.R_64',-54*tuck)
+                turn('UpperArm.L_101',-61*tuck);turn('UpperArm.R_136',-50*tuck)
+            cloth(sin(2*pi*u),-21*tuck)
+        elif name=='KickFree':
+            from poise_motion import escape
+            escape(t,out,names,nodes)
+        elif name=='PinnedGuard':
+            w=sin(2*pi*u)
+            lean(8+3*w,3*w,0);turn(head,17+3*w)
+            shift(hips,0,.007*w,.014*cos(2*pi*u))
+            for side,sign in [('L',1),('R',-1)]:
+                turn('UpperArm_'+side,-58-8*sign*w,-sign*13,sign*7,True)
+                turn('Forearm_'+side,-91+8*sign*w,-sign*36,0,True)
+                turn('Thigh_'+side,-33-sign*10+5*w,0,sign*14,True)
+                turn('Shin_'+side,64+sign*16-8*w,0,0,True)
+        elif name in ('LeanLeft','LeanRight'):
             sign=1 if name=='LeanLeft' else -1
             out=sample('Idle',t)
             p=smooth(0,.103,t)*(1-smooth(.132,.34,t))
@@ -382,15 +437,16 @@ def build(src,dest):
             out=sample('Idle',t)
             def peak(at,width=.15):return np.exp(-((t-at)/width)**2)
             if name=='MountStrike':
-                p=smooth(.155,.375,t)
-                shift(hips,0,-.48-.12*p,0)
-                lean(-14+57*p,14-33*p,-12+20*p)
-                turn('UpperArm.R_136',-91+120*p,-26+42*p)
-                turn('Forearm.R_134',-33+58*p)
-                turn('UpperArm.L_101',28+24*p)
-                for thigh,knee,side in [('Thigh.L_19','Knee.L_7',1),('Thigh.R_64','Knee.R_47',-1)]:
-                    turn(thigh,-62,0,side*31);turn(knee,96)
-                cloth(1-2*p,26*p)
+                # Recover from the previous impact, chamber the shoulder, then drive down.
+                p=1-smooth(0,.17,t)+smooth(.235,.406,t)
+                shift(hips,-.105,-.065-.055*p,-.14)
+                lean(-28+39*p,12-23*p,-6+11*p)
+                turn('UpperArm.R_136',-161+86*p,10+14*p)
+                turn('Forearm.R_134',-26+8*p)
+                turn('UpperArm.L_101',-77+21*p,-17)
+                for thigh,knee,foot,sign in [('Thigh.L_19','Knee.L_7','Main Knee.L_17',1),('Thigh.R_64','Knee.R_47','Main Knee.R_62',-1)]:
+                    turn(thigh,-14,0,sign*14);turn(knee,10,0,-sign*12);turn(foot,10,0,-sign*12)
+                cloth(1-2*p,-23+11*p)
             elif name=='SkyTackle':
                 jump=peak(.28,.17);flight=smooth(.41,.51,t)*(1-smooth(.82,1.08,t))
                 lean(17*jump+24*flight,0,8*jump)
@@ -421,10 +477,9 @@ def build(src,dest):
             out=sample('Walk',u*lengths['Walk'])
             w=sin(2*pi*u)
             shift(hips,.022*w,-.035-.046*cos(4*pi*u),.054)
-            lean(14+4*cos(4*pi*u),15*w,-3*w)
-            for sign,limb,arm in [(-1,'ArmIK.r_87','Upper Arm.R_41'),(1,'ArmIK.l_69','Upper Arm.L_34')]:
-                shift(limb,sign*.06,.055-.07*sign*w,-sign*.16*w)
-                turn(arm,26*sign*w)
+            # Keep the skull up and shoulders counter-rotating over the sprint.
+            lean(-8+4*cos(4*pi*u)+3*sin(2*pi*u),16*w,-4*w)
+            turn(head,-15+4*w,5*w+6*sin(2*pi*u-.55))
         elif name=='SwiftArts':
             out=sample('Attack1_SlashCombo',u*lengths['Attack1_SlashCombo'])
             angle=curve(t,(0,0),(.118,-1),(.29,1),(.435,.75),(.59,-1),(.77,-.49),(.9,1),(1.09,0))
@@ -466,12 +521,19 @@ def build(src,dest):
             sweep=sin(2*pi*u) if name=='WindSlice' else 0*w
             dash=cast if name=='AirDash' else 0*w
             shift(hips,.025*w,.057*w-.11*dash,.065*cast)
-            lean(4*w+32*dash,32*sweep,6*w)
+            lean(4*w+44*dash,32*sweep,6*w+6*cast)
+            turn(hips,-5+5*w-24*dash,-11-10*sweep,6*wind-7*dash)
             for sign,side in [(1,'L'),(-1,'R')]:
                 turn('UpperArm_'+side,-21-59*cast+82*dash,sign*7+52*sweep,sign*(34+8*w+17*cast),True)
                 turn('Forearm_'+side,-39+27*cast,0,0,True)
-                turn('Thigh_'+side,-22*sign+6*w);turn('Shin_'+side,29+13*sign);turn('Foot_'+side,20)
-            cloth(w,14+26*dash)
+                trail=sin(2*pi*u-.6*sign)
+                # The trailing knee and toe lag changes of speed and casting direction.
+                thigh=(-32 if sign>0 else 8)+9*trail+sign*11*cast+45*dash
+                knee=(53 if sign>0 else 24)-9*sin(2*pi*u-.92*sign)+sign*8*sweep+8*dash
+                turn('Thigh_'+side,thigh,-6*sign,sign*(5+4*wind),True)
+                turn('Shin_'+side,knee,absolute=True)
+                turn('Foot_'+side,47+5*sin(2*pi*u-1.48*sign)-.35*knee,sign*5,sign*3,True)
+            cloth(w,18+32*dash)
         elif name in ('AstralCleave','SlipStep','EscapeStep'):
             out=sample('Idle',u*lengths['Idle'])
             wind=sin(pi*u)
@@ -575,7 +637,82 @@ def build(src,dest):
                     delta=(R.from_quat(keys[0])*R.from_quat(keys[-1]).inv()).as_rotvec()
                     keys[:]=(R.from_rotvec(weight[:,None]*delta)*R.from_quat(keys)).as_quat()
                 else:keys+=weight[:,None]*(keys[0]-keys[-1])
+        # Offset pelvis and shoulder rhythms to keep each profile readable in motion.
+        w=sin(2*pi*u);q=cos(2*pi*u)
+        if name=='Idle':
+            if soldier or rifle:
+                lean(6+2*w,-27+5*w,3*q)
+                shift(hips,.028*w,-.047+.014*q,.024*q);bend(16+3*w)
+                if soldier:
+                    shift('ArmIK.r_87',.043*q,.14+.055*w,.13)
+                    turn('Upper Arm.R_41',-24-6*w,15+5*q)
+            if beast:
+                lean(11+4*w,-18+6*w,-6*q)
+                shift(hips,.08*w,-.082+.027*q,.038*q)
+                turn('UpperArm.R_136',-27-8*w,16*q)
+            if witch:
+                lean(-5,-19+6*w,3*w);turn('Forearm_L',-38+7*w,12*q)
+                turn('Hand_L',12*q,20*w);shift(hips,.047*w,.06+.052*q,0)
+        if name in diagonals or name in ('Run','Walk','GuardStep','StrafeLeft','StrafeRight','Retreat','Bound','Brake'):
+            lean(3+2*q,-(16 if soldier or knight or hero else 9)+4*w,3*w)
+            if soldier:turn('Upper Arm.R_41',-28+9*q,14*w)
+            if knight:turn('Forearm_R',-19+5*w,-7*q)
+            if beast:turn('Head_153',4*w,10*q);cloth(w,11+6*q)
+        if name in ('SwiftArts','Attack1_SlashCombo','Attack2_LungingCleave','BayonetStab','StaffCombo','DashStaff','CastBloodArrows','CastRedOrb','CrimsonFire','WindSlice','CrimsonWard','ShootRecoil','Attack2_DoubleSweep','Attack1_HeavySlash'):
+            beats={'SwiftArts':[.22,.54,.88],'StaffCombo':[.21,.49,.81],'BayonetStab':[.44],'Attack2_DoubleSweep':[.43,.93],'Attack1_HeavySlash':[.62],'CastRedOrb':[.48],'CastBloodArrows':[.82]}
+            drive=sum((-1)**j*(np.exp(-((t-h-.043)/.107)**2)-np.exp(-((t-h+.114)/.114)**2)) for j,h in enumerate(beats.get(name,[.49*length])))
+            drive*=smooth(0,.07,u)*(1-smooth(.86,1,u))
+            lean(6*drive,18*drive,6*drive);shift(hips,.032*drive,-.035*abs(drive),.058*drive)
+            if soldier:turn('Upper Arm.L_34',22*drive,-19*drive);bend(9*abs(drive))
+            if witch or hero:turn('Hand_L',-21*drive,37*drive);cloth(drive,12*drive)
+        if soldier and name=='Run':
+            # The root-level hand controls do not inherit the shoulder swing.
+            # Rebuild their targets by tracing each arm through its rest offsets.
+            from kinetics import align
+            @lru_cache(None)
+            def rest(i):
+                return rest(parent[i])@matrix(i) if i in parent else matrix(i)
+            @lru_cache(None)
+            def sample_pose(i):
+                mats=np.tile(matrix(i),(len(t),1,1))
+                if (i,'rotation') in out:
+                    mats[:,:3,:3]=R.from_quat(out[i,'rotation']).as_matrix()*np.linalg.norm(matrix(i)[:3,:3],axis=0)
+                if (i,'translation') in out:mats[:,:3,3]=out[i,'translation']
+                return sample_pose(parent[i])@mats if i in parent else mats
+            def orient(i,delta,target):
+                frame=sample_pose(parent[i])[:,:3,:3]
+                basis=R.from_matrix(frame/np.linalg.norm(frame,axis=1)[:,None,:])
+                q=R.from_quat(out.get((i,'rotation'),base(i,'rotation')))
+                out[i,'rotation']=(basis.inv()*align(delta,target)*basis*q).as_quat()
+                sample_pose.cache_clear()
+            for sign,A,B,H,C in [(-1,'Upper Arm.R_41','Forearm.R_39','Hand.R_86','ArmIK.r_87'),
+                                (1,'Upper Arm.L_34','Forearm.L_32','Hand.L_68','ArmIK.l_69')]:
+                arm,elbow,hand,control=[names[k] for k in (A,B,H,C)]
+                drive=-sign*sin(2*pi*u-.38)
+                lag=-sign*sin(2*pi*u-.87)
+                orient(arm,sample_pose(elbow)[:,:3,3]-sample_pose(arm)[:,:3,3],
+                    xyz(sign*.135,-.28+.071*drive**2,-.095+.254*drive))
+                local=np.linalg.inv(rest(elbow))@rest(hand)[:,3]
+                orient(elbow,sample_pose(elbow)[:,:3,:3]@local[:3],
+                    xyz(-sign*.074,-.101+.198*lag,.30+.084*drive))
+                wrist=sample_pose(elbow)@local
+                out[control,'translation']=(np.linalg.inv(sample_pose(parent[control]))@wrist[:,:,None])[:,:3,0]
+                sample_pose.cache_clear()
+                # Point the leading edge clear of the legs and let the fingers lag the elbow.
+                if sign<0:
+                    blade=names['Sword_85']
+                    tip=sample_pose(blade)@np.array([-143.,148.6,141.84,1.])
+                    orient(hand,tip[:,:3]-wrist[:,:3],xyz(-.47,-.19+.41*lag,1))
+                else:turn(H,25*lag,-14*drive,-13)
+        if hero and name in ('KickFree','DodgeRoll'):
+            from poise_motion import support
+            support(t,out,names,nodes)
+        if hero and (name in diagonals or name in ('Walk','Run','Retreat','StrafeLeft','StrafeRight','Brake','TurnLeft','TurnRight')):
+            from poise_motion import carry
+            carry(t,out,names,nodes,name)
         results[name]=(t,out)
+    from exile import moves,gloves
+    moves(role,results,names,nodes)
     # Ensure a new action cannot inherit a different clip's unkeyed pose.
     keys=sorted(set().union(*(o.keys() for _,o in results.values())))
     def store(arr,scalar=False):
@@ -609,6 +746,7 @@ def build(src,dest):
             a['channels'].append({'sampler':len(a['samplers']),'target':{'node':i,'path':p}})
             a['samplers'].append({'input':short if static else time,'output':track,'interpolation':'LINEAR'})
         doc['animations'].append(a)
+    if hero:gloves(doc,data)
     # Repack the edited views, omitting superseded tracks and vertex data.
     # Retain original images, inverse bind matrices, indices and material data.
     packed=bytearray()

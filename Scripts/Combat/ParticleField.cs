@@ -13,6 +13,7 @@ public sealed class ParticleField
     public int Count { get; private set; }
     private readonly MultiMesh fog, light;
     private readonly GameRoot g;
+    private readonly RandomNumberGenerator phases=new(){Seed=4301};
     public ParticleField(GameRoot game)
     {
         g = game;
@@ -56,7 +57,7 @@ public sealed class ParticleField
                     ALPHA=tint.a*smoothstep(.01,.86,(1.-r)*billow)*1.1;
                 }else{
                     float heat=exp(-r*10.);
-                    ALBEDO=tint.rgb*(1.5+4.*heat)+vec3(.65*heat*heat);
+                    ALBEDO=tint.rgb*(1.5+4.*heat)+vec3(.12*heat*heat);
                     float sprite=mix(texture(ember,UV).a,texture(wisp,UV).a,ribbon);
                     ALPHA=tint.a*(.34*heat+.84*sprite)*(1.-r);
                 }
@@ -90,7 +91,7 @@ public sealed class ParticleField
             Smoke = smoke,
             Stretch = stretch,
             Bounce = bounce,
-            Phase = g.Rng.Randf() * Tau
+            Phase = phases.Randf() * Tau
         };
     }
     public void Tick(float dt)

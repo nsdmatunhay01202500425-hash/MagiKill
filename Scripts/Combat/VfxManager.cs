@@ -26,9 +26,10 @@ public sealed partial class VfxManager
         public Vector3 Speed = velocity, Spin = angular;
         public float Life = life;
     }
+    public readonly SpearModels Weapons;
     public VfxManager(GameRoot game)
     {
-        g = game; particles = new(g);
+        g = game; particles = new(g); Weapons=new(game);
     }
     public int SpellCircles { get; private set; }
     public int SpellsLaunched { get; private set; }
@@ -129,30 +130,30 @@ public sealed partial class VfxManager
     }
     public ArcaneSeal Sign(Vector3 center, Vector3 normal)
     {
-        var seal = new ArcaneSeal(g, sealShader, SealKind.Rune, center, normal, 1.6f, .30f, .52f, "a866ff", "80edff");
+        var seal = new ArcaneSeal(g, sealShader, SealKind.Rune, center, normal, 1.6f, .30f, .52f, "ffae19", "ffe997");
         seals.Add(seal); return seal;
     }
     public ArcaneSeal Rift(Vector3 p, Vector3 dir)
     {
-        var gate = new ArcaneSeal(g, sealShader, SealKind.Rune, p, dir, 1.75f, .38f, .57f, "7b42ff", "59faff");
-        seals.Add(gate); Flash(p, "864aff", 3.8f, .61f);
+        var gate = new ArcaneSeal(g, sealShader, SealKind.Rune, p, dir, 1.75f, .38f, .57f, "ffae19", "ffe997");
+        seals.Add(gate); Flash(p, "ffae19", 3.8f, .61f);
         for (int i = 0; i < 36; i++)
         {
             var v = Vector3.Up * Sin(Tau * i / 36) + dir.Cross(Vector3.Up) * Cos(Tau * i / 36);
-            particles.Emit(p + v * .78f, -v * 1.4f, "7745ff", .092f, .66f, 0, .73f, 1, opacity: .79f, stretch: 1.73f);
+            particles.Emit(p + v * .78f, -v * 1.4f, "ffae19", .092f, .66f, 0, .73f, 1, opacity: .79f, stretch: 1.73f);
         }
         return gate;
     }
     public void Cast(Vector3 p, Vector3 dir)
     {
-        MageShots++; Sparks(p, "945cff", 24); Wave(p, dir, "81f0ff", 2.5f);
+        MageShots++; Sparks(p, "ffae19", 24); Wave(p, dir, "ffe997", 2.5f);
         Projectile(p, dir, 17, true); g.Sound.Play(Cue.Thunder, .51f);
     }
     private void Projectile(Vector3 from, Vector3 dir, float power, bool hostile)
     {
         var n = Pivot(g, from);
-        Oval(n, ColorMat(hostile ? "a968ff" : "ff9426"), default, Vector3.One * .139f);
-        Add(n, new OmniLight3D { LightColor = new(hostile ? "996afa" : "ff6d25"), LightEnergy = 3, OmniRange = 4 });
+        Oval(n, ColorMat(hostile ? "ffae19" : "ff9426"), default, Vector3.One * .139f);
+        Add(n, new OmniLight3D { LightColor = new(hostile ? "ffae19" : "ff6d25"), LightEnergy = 3, OmniRange = 4 });
         shots.Add(new(n, dir * (hostile ? 13 : 25), power, hostile));
     }
     public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null)
@@ -162,6 +163,11 @@ public sealed partial class VfxManager
         {
             foreach (var e in g.Enemies) e.Evade(from, dir, 83);
             var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
+            if(Intercept(from,p,out var stop))
+            {
+                Line(from,stop,"ffd891",.011f,.07f);Flash(from,"ffc574",3,.11f);
+                g.Sound.Play(Cue.Shot);return;
+            }
             Line(from, p, "ffd891", .011f, .07f); Flash(from, "ffc574", 3, .11f);
             if (body != null) Sparks(p, "ffc48e", 6);
             g.Sound.Play(Cue.Shot);
@@ -188,6 +194,8 @@ public sealed partial class VfxManager
         }
         foreach (var e in g.Enemies) e.Evade(from, dir, 83, true);
         var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
+        if(Intercept(from,p,out var stop))
+        { Bolt(from,stop,.034f);g.Sound.Play(Cue.Thunder);return; }
         Bolt(from, p, .034f); Bolt(p, p + Y(23), .081f); Bolt(p, p + V(.85f, 5.7f, -.3f), .027f);
         Bolt(p, p + V(-1.16f, 4.2f, .11f), .019f); Sparks(from, "88bdff", 9);
         Flash(p - dir * .53f, "81bcff", 17, .31f, 12); Sparks(p, "aaddff", 25); g.Sound.Play(Cue.Thunder);
@@ -197,7 +205,7 @@ public sealed partial class VfxManager
     }
     public void Tick(float dt)
     {
-        BloodTick(dt);
+        ExtraTick(dt); BloodTick(dt);
         SkyTick(dt); SweepTick(dt);
         for (int i = seals.Count - 1; i >= 0; i--) if (!seals[i].Tick(dt)) seals.RemoveAt(i);
         for (int i = pending.Count - 1; i >= 0; i--)
@@ -220,10 +228,14 @@ public sealed partial class VfxManager
                     e.Evade(p, s.Velocity.Normalized(), 4, true);
                 }
             var result = DamageSystem.Ray(g, p, p + s.Velocity * dt, s.Hostile ? 19u : 7u);
+            if(!s.Hostile && Intercept(p,result.Point,out var stop))
+            {
+                Sparks(stop,"ff9634",16);s.Node.QueueFree();shots.RemoveAt(i);continue;
+            }
             s.Node.Position = result.Point;
             var spin = Facing(s.Life * 34);
-            particles.Emit(p, spin * 2, s.Hostile ? "8f5cff" : "ff6817", .36f, .25f, 0, 3, 2);
-            particles.Emit(p, Jitter() * 2, s.Hostile ? "6ee7ff" : "ffc567", .044f, .37f, 1, 2, 3, stretch: .45f);
+            particles.Emit(p, spin * 2, s.Hostile ? "ffae19" : "ff6817", .36f, .25f, 0, 3, 2);
+            particles.Emit(p, Jitter() * 2, s.Hostile ? "fff8be" : "ffc567", .044f, .37f, 1, 2, 3, stretch: .45f);
             if (!s.Hostile) particles.Emit(p, Y(.61f), "463533", .35f, .41f, -1, 1, 2, true, .6f);
             if (result.Body != null || (s.Life -= dt) <= 0)
             {

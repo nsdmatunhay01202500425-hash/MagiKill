@@ -30,7 +30,7 @@ public partial class PlayerController
     }
     internal void ResetEncounter()
     {
-        ReleaseBite(true); ClearGuardMotion(); nextLeft=true; Parry.Reset(); guardHeld=right=left=queued=false;
+        ReleaseBite(true); ClearGuardMotion(); nextLeft=true; kickFree=false;guardSlide=recoilWeight=counterTime=comboTime=0; chainHeat=0; heavyBuffer=false; Parry.Reset(); guardHeld=right=left=queued=false;
         attack=roll=blinkSafe=quiet=0; Posture=100; Broken = PoiseDamage = stun = 0; wounds.Clear();
     }
     public bool ClaimBite()
@@ -53,7 +53,7 @@ public partial class PlayerController
         {
             if(Responded)return;
             Responded=true; Matches[Answered]=(char)key==CurrentPrompt;
-            jerk=key is Key.A or Key.W ? -1:1;
+            if(Matches[Answered]) response=key;
             return;
         }
         Matches[Answered] = (char)key == Prompts[Answered];

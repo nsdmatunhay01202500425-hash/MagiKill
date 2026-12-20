@@ -1,6 +1,32 @@
-# Runes • 228 clips
+# Exile • 307 clips
 
-The seven files contain 228 animation clips, including all 54 original clip names. The Crimson Magus uses the assassin rig with a separate material, a crown attached to the head and the existing poise animation as its stagger reaction. Its spell and air movement clips are in the assassin GLB.
+The seven files contain 307 animation clips, including all 54 original clip names. The Crimson Magus uses the assassin rig with a separate material, a crown attached to the head and the existing poise animation as its stagger reaction. Its spell and air movement clips are in the assassin GLB.
+
+## Exile animation notes
+
+The player and Crimson Magus share a 52-joint skeleton. Each hand has three joints for each of five digits. The glove curves close around the hilt. The supporting arm has a separate reach target. The pistol pose varies the trigger finger. The original roster has no new face rig.
+
+The 41 additional clips are authored edits of existing motion. Runtime layers add target tracking, hit response, weapon orientation, foot placement and a damped cloak or tail response. At a directional transition, the locomotion system compares both foot positions against 20 samples of the next gait, favouring nearby phases. The in-game viewer shows the underlying clips and selected attachments. It omits gameplay paths, terrain adjustment, AI timing, hit logic and full effects. Combat skills reuse some clips with different timing and effects.
+
+## Flow animation notes
+
+The Stone Sword has a fixed 113° wrist offset, relative to WeaponSocket_R. The animation builder projects the grip centre into the reachable space for both arms. During crossfades, the runtime moves the supporting palm back to its seat, 9.9 cm toward the pommel. The weapon mesh and its strike markers share the same transform.
+
+The aerial attacks use local thigh, knee and ankle rotations with an individual takeoff, tuck and extension interval. The cape follows the torso with a delay. SkyReaver adds a separate 0.154 s backwards impulse to each release, with nominal travel of 0.26, 0.30, 0.34 and 0.444 m before collisions. Cast times are unchanged.
+
+PinnedGuard supplies breathing and leg motion. Directional reactions are layered onto the spine, shoulders, neck and limbs without translating the entire body sideways. KickFree uses the existing 0.62 s escape window. Weapon hand placement and the mount use articulated hand bones. The player rig includes separate fingers. Scourger uses the original claw rig.
+
+## Relics timing
+
+| Clip | Playback and event |
+| --- | --- |
+| StoneLift, StoneWheel, StoneFall | 0.56, 0.67 and 0.79 seconds before body reinforcement. Sample the blade across successive poses. |
+| SpearRush, SpearOrbit, SpearVault | 1.38× speed. Rush at 0.61, orbit at 0.39 and 0.91, vault at 0.74 in clip time. |
+| SpearTrinity, SpearFlurry | 1.43× during spatial mode. |
+| VaultBreaker, WolfReturn | 1× speed. Land a leaping cut at 0.94 or follow the roll with a sweep at 0.45. |
+| SkyReaver | Release at 0.48, 0.81, 1.14 and 1.47 seconds. Each wave aims at the current player position. |
+| EvadeRoll, Backspring | All seven rigs. The controller drives collision movement and full turn around the tucked torso. Roll evasion lasts from 0.07 to 0.45. |
+| PinnedGuard, MountStrike | Use a looping defensive pose and synchronize the attack with the 3.7-second input sequence. |
 
 ## In combat
 
@@ -29,7 +55,7 @@ The controller moves the collision body along the attack path. The GLB supplies 
 | --- | --- |
 | SwiftArts | Sword contacts at 0.23, 0.54 and 0.87 |
 | BiteLaunch | Check distance and line of sight at 0.395 before starting BiteHold and BraceBite |
-| RainingSpears | Vertical gates open behind Grim Knight. Horizontal spear trios launch at 0.73, 1.37 and 2.01. The golden spear rests on his right from 2.48 to 3.48. His hand grips the shaft at 3.48, lifts it and throws at 3.99 |
+| RainingSpears | Vertical gates open behind Grim Knight. Horizontal Gold Spear trios launch at 0.73, 1.37 and 2.01. The Egyptian Spear rests on his right from 2.48 to 3.48. His hand grips the shaft at 3.48, lifts it and throws at 3.99 |
 | ForgeGreatsword | Draw from 0.395 to 0.91. The shockwave requires ground contact after 1.39. The weapon lasts five seconds from the draw |
 | SwordTrinity and SpearTrinity | Sweep at 0.46, reverse slash at 0.95 and thrust at 1.48 |
 | SpearPickup | Take the planted spear at clip time 0.28 at 2.8× speed. The six-second state starts on the throw |
@@ -50,7 +76,7 @@ The controller moves the collision body along the attack path. The GLB supplies 
 
 ## Defensive animation
 
-Right mouse raises the blade. An impact in the first 0.19 s consumes the timed deflect and plays DeflectLeft or DeflectRight. A held guard outside that window uses BlockRecoil or, from 16 incoming damage, BlockGlance. The response clips finish in the guard pose. A fresh tap can catch the next hit during recovery. Actual contact controls timing, independent of animation playback. The blade follows the WeaponSocket_R orientation through each reaction.
+Right mouse raises the blade. A contact in the first 0.19 s consumes the timed deflect. The available redirects are DeflectLeft, DeflectRight, DeflectHigh, DeflectLow, DeflectPoint and DeflectRip. Holding guard uses BlockHigh, BlockLeft, BlockRight or BlockPoint for those attack lines. Other contacts use BlockRecoil or, from 16 incoming damage, BlockGlance. The response clips finish in the guard pose. A fresh tap can catch the next hit during recovery. Actual contact controls timing, independent of animation playback. The blade follows the WeaponSocket_R orientation through each reaction.
 
 ## Footwork
 
@@ -66,7 +92,7 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 
 ### cursed_soldier_rigged.glb
 
-29 clips on 80 bones.
+31 clips on 80 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -91,18 +117,20 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | BiteLaunch | 0.630 | New |
 | BiteHold | 0.840 | New |
 | Rise | 1.100 | New |
+| LeanLeft | 0.340 | New |
+| LeanRight | 0.340 | New |
 | ForwardLeft | 0.676 | New |
 | ForwardRight | 0.676 | New |
 | BackLeft | 0.676 | New |
 | BackRight | 0.676 | New |
 | TurnLeft | 0.392 | New |
 | TurnRight | 0.392 | New |
-| LeanLeft | 0.340 | New |
-| LeanRight | 0.340 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
 
 ### grim_knight_mage_rigged.glb
 
-45 clips on 22 bones.
+56 clips on 22 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -133,6 +161,11 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | SpearTrinity | 1.880 | New |
 | SpearPickup | 0.700 | New |
 | SpearFlurry | 1.780 | New |
+| LeanLeft | 0.340 | New |
+| LeanRight | 0.340 | New |
+| CatchLeft | 0.330 | New |
+| CatchRight | 0.330 | New |
+| GoldThrust | 0.386 | New |
 | MagicBarrage | 1.390 | New |
 | GuardStep | 0.680 | New |
 | LiverStrike | 0.880 | New |
@@ -146,15 +179,21 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | BackRight | 0.692 | New |
 | TurnLeft | 0.400 | New |
 | TurnRight | 0.400 | New |
-| LeanLeft | 0.340 | New |
-| LeanRight | 0.340 | New |
-| CatchLeft | 0.330 | New |
-| CatchRight | 0.330 | New |
-| GoldThrust | 0.386 | New |
+| SpearRush | 1.040 | New |
+| SpearOrbit | 1.280 | New |
+| SpearVault | 1.100 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
+| ThunderCage | 1.540 | Exile |
+| Judgement | 1.780 | Exile |
+| LightningClone | 1.330 | Exile |
+| Reversal | 0.870 | Exile |
+| HeavenPiercer | 1.540 | Exile |
+| HundredFists | 2.220 | Exile |
 
 ### kings_demon_necromancer_rigged.glb
 
-25 clips on 17 bones.
+33 clips on 17 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -174,6 +213,8 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | HitLeft | 0.502 | New |
 | HitRight | 0.502 | New |
 | Death | 1.676 | New |
+| LeanLeft | 0.340 | New |
+| LeanRight | 0.340 | New |
 | ForwardLeft | 1.003 | New |
 | ForwardRight | 1.003 | New |
 | BackLeft | 1.003 | New |
@@ -181,12 +222,18 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | TurnLeft | 0.581 | New |
 | TurnRight | 0.581 | New |
 | HoverTurn | 0.850 | New |
-| LeanLeft | 0.340 | New |
-| LeanRight | 0.340 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
+| CorpseBurst | 1.310 | Exile |
+| Tether | 1.800 | Exile |
+| Possess | 1.110 | Exile |
+| BoneArmor | 1.100 | Exile |
+| Sacrifice | 1.450 | Exile |
+| Grasp | 1.650 | Exile |
 
 ### player_assassin_rigged.glb
 
-41 clips on 22 bones.
+77 clips on 52 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -197,10 +244,6 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | ShootRecoil | 0.350 | Updated |
 | SwordSlash | 0.650 | Updated |
 | Parry | 0.450 | Updated |
-| DeflectLeft | 0.240 | New |
-| DeflectRight | 0.240 | New |
-| BlockRecoil | 0.245 | New |
-| BlockGlance | 0.260 | New |
 | StrafeLeft | 0.770 | New |
 | StrafeRight | 0.770 | New |
 | Retreat | 0.780 | New |
@@ -210,6 +253,10 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | HitLeft | 0.380 | New |
 | HitRight | 0.380 | New |
 | Death | 1.270 | New |
+| DeflectLeft | 0.240 | New |
+| DeflectRight | 0.240 | New |
+| BlockRecoil | 0.245 | New |
+| BlockGlance | 0.260 | New |
 | Backhand | 0.603 | New |
 | ComboFinish | 0.666 | New |
 | HeavyCleave | 0.980 | New |
@@ -223,18 +270,54 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | WindSlice | 0.760 | New |
 | CrimsonWard | 0.700 | New |
 | AirDash | 0.190 | New |
+| LeanLeft | 0.340 | New |
+| LeanRight | 0.340 | New |
 | ForwardLeft | 0.760 | New |
 | ForwardRight | 0.760 | New |
 | BackLeft | 0.760 | New |
 | BackRight | 0.760 | New |
 | TurnLeft | 0.440 | New |
 | TurnRight | 0.440 | New |
-| LeanLeft | 0.340 | New |
-| LeanRight | 0.340 | New |
+| RisingCut | 0.390 | New |
+| StepThrust | 0.360 | New |
+| WheelCut | 0.450 | New |
+| ReturnCut | 0.340 | New |
+| CrownCut | 0.480 | New |
+| DeflectHigh | 0.250 | New |
+| DeflectLow | 0.240 | New |
+| DeflectPoint | 0.220 | New |
+| DeflectRip | 0.240 | New |
+| BlockHigh | 0.280 | New |
+| BlockLeft | 0.240 | New |
+| BlockRight | 0.240 | New |
+| BlockPoint | 0.230 | New |
+| StoneLift | 0.560 | New |
+| StoneWheel | 0.670 | New |
+| StoneFall | 0.790 | New |
+| PinnedGuard | 0.820 | New |
+| KickFree | 0.620 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
+| SandCast | 0.550 | Exile |
+| RetreatCut | 0.820 | Exile |
+| Pommel | 0.460 | Exile |
+| Boot | 0.620 | Exile |
+| ReverseFang | 0.590 | Exile |
+| LowRat | 0.750 | Exile |
+| BrokenTempo | 0.840 | Exile |
+| CatchSteel | 0.580 | Exile |
+| Desperate | 0.630 | Exile |
+| Scavenge | 0.820 | Exile |
+| PalmRush | 0.880 | Exile |
+| DrawSteel | 0.520 | Exile |
+| StreetGuard | 1.680 | Exile |
+| CrossDraw | 0.410 | Exile |
+| Pounce | 0.940 | Exile |
+| SpearForm | 0.810 | Exile |
 
 ### scourger_beast_rigged.glb
 
-32 clips on 160 bones.
+41 clips on 160 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -256,24 +339,33 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | HitLeft | 0.426 | New |
 | HitRight | 0.426 | New |
 | Death | 1.422 | New |
+| LeanLeft | 0.340 | New |
+| LeanRight | 0.340 | New |
 | Bound | 0.630 | New |
+| DashStaff | 0.760 | New |
+| StaffCombo | 1.050 | New |
+| SkyTackle | 1.110 | New |
+| MountStrike | 0.411 | New |
+| Feint | 0.380 | New |
 | ForwardLeft | 0.851 | New |
 | ForwardRight | 0.851 | New |
 | BackLeft | 0.851 | New |
 | BackRight | 0.851 | New |
 | TurnLeft | 0.493 | New |
 | TurnRight | 0.493 | New |
-| LeanLeft | 0.340 | New |
-| LeanRight | 0.340 | New |
-| DashStaff | 0.760 | New |
-| StaffCombo | 1.050 | New |
-| SkyTackle | 1.110 | New |
-| MountStrike | 0.411 | New |
-| Feint | 0.380 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
+| PredatorVault | 1.230 | Exile |
+| Impale | 1.210 | Exile |
+| Cyclone | 1.680 | Exile |
+| Recall | 1.600 | Exile |
+| WildHunt | 1.860 | Exile |
+| Frenzy | 1.170 | Exile |
+| WingGust | 1.040 | Exile |
 
 ### undead_marksman_rigged.glb
 
-25 clips on 89 bones.
+27 clips on 89 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -294,18 +386,20 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | Death | 1.194 | New |
 | EscapeStep | 0.340 | New |
 | Rise | 1.100 | New |
+| LeanLeft | 0.340 | New |
+| LeanRight | 0.340 | New |
 | ForwardLeft | 0.714 | New |
 | ForwardRight | 0.714 | New |
 | BackLeft | 0.714 | New |
 | BackRight | 0.714 | New |
 | TurnLeft | 0.414 | New |
 | TurnRight | 0.414 | New |
-| LeanLeft | 0.340 | New |
-| LeanRight | 0.340 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
 
 ### varkhen_aura_knight_rigged.glb
 
-31 clips on 22 bones.
+42 clips on 22 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -328,18 +422,29 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | Death | 1.562 | New |
 | Attack5_Eclipse | 2.310 | New |
 | UmbralBlink | 0.290 | New |
-| ForwardLeft | 0.935 | New |
-| ForwardRight | 0.935 | New |
-| BackLeft | 0.935 | New |
-| BackRight | 0.935 | New |
-| TurnLeft | 0.541 | New |
-| TurnRight | 0.541 | New |
 | LeanLeft | 0.340 | New |
 | LeanRight | 0.340 | New |
 | ScarletSeven | 2.000 | New |
 | CrimsonWave | 1.380 | New |
 | CrossLeft | 0.330 | New |
 | CrossRight | 0.330 | New |
+| ForwardLeft | 0.935 | New |
+| ForwardRight | 0.935 | New |
+| BackLeft | 0.935 | New |
+| BackRight | 0.935 | New |
+| TurnLeft | 0.541 | New |
+| TurnRight | 0.541 | New |
+| VaultBreaker | 1.370 | New |
+| SkyReaver | 2.000 | New |
+| WolfReturn | 0.710 | New |
+| EvadeRoll | 0.650 | New |
+| Backspring | 0.590 | New |
+| Cataclysm | 1.870 | Exile |
+| WolfPursuit | 2.280 | Exile |
+| BloodMoon | 1.240 | Exile |
+| OathWrath | 1.030 | Exile |
+| ExecutionGrip | 1.300 | Exile |
+| Aftershock | 1.420 | Exile |
 
 ## Optional rebuild
 

@@ -32,3 +32,7 @@ obj/
 
 # Local animation authoring caches
 __pycache__/
+!/assets/models/gold_spear.glb
+!/assets/models/egyptian_spear.glb
+!/assets/models/stone_sword.glb
+!/assets/models/demon_sword.glb

@@ -12,6 +12,11 @@ if not exist "assets\models\player_assassin_rigged.glb" (
     pause
     exit /b 1
 )
+for %%S in (gold_spear egyptian_spear stone_sword demon_sword) do if not exist "assets\models\%%S.glb" (
+    echo Missing %%S.glb. Extract the complete game ZIP.
+    pause
+    exit /b 1
+)
 if not exist ".godot\offline" mkdir ".godot\offline"
 for %%G in ("%engine%") do copy /Y "%%~dpGGodotSharp\Tools\nupkgs\*.nupkg" ".godot\offline\" >nul
 if errorlevel 1 goto fail

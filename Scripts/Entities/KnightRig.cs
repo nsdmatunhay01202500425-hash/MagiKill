@@ -27,12 +27,16 @@ public sealed class KnightRig
         {
             var hand = Socket("WeaponSocket_R");
             Gun = Add(hand, Assets.Load("arcane_revolver"));
-            Sword = Add(hand, Assets.Load("medieval_longsword"));
+            Sword = RelicBlades.Stone(hand);
             Drum = Assets.Part(Gun, "Cylinder"); Hammer = Assets.Part(Gun, "Hammer");
             muzzle = Assets.Part(Gun, "MuzzlePoint");
             tip = Assets.Part(Sword, "BladeTip"); blade = Assets.Part(Sword, "BladeBase");
-            edge = Assets.Part(Sword, "BladeAuraMesh");
-            ((MeshInstance3D)edge).MaterialOverride = gold;
+            edge=Pivot(Sword,default);edge.Name="BladeAuraMesh";
+            for(int side=-1;side<=1;side+=2)
+            {
+                Vector3 Edge(float t)=>Y(.14f+t*1.24f)+Vector3.Right*side*(.057f-.016f*t)*(1-SmoothStep(.87f,1,t));
+                for(int i=0;i<6;i++)Tube(edge,gold,Edge(i/6f),Edge((i+1)/6f),.008f,.007f,5);
+            }
             edge.Visible = Gun.Visible = false;
             Hero(0, 0, -1, 0, false, false, 0, 0, false, false, 0, 0);
         }
@@ -56,9 +60,6 @@ public sealed class KnightRig
         if (role == Role.Revenant)
         {
             Spear = Pivot(Socket("SpearSocket_R"), default);
-            Tube(Spear, Glow("5322bc", 2), Y(-.93f), Y(1.7f), .022f);
-            Tube(Spear, Glow("8aefff", 5), Y(1.7f), Y(2.13f), .094f, .002f, 4);
-            for (int k = 0; k < 5; k++) Tube(Spear, Glow("92faff", 4), Y(1.4f + k * .05f), Y(1.42f + k * .05f), .043f);
             Spear.Visible = false;
         }
     }
@@ -87,40 +88,24 @@ public sealed class KnightRig
         else
         {
             float rate = phase >= 0 && clip == attack ? Model.Length(clip) / length :
-                clip == "DodgeRoll" ? .65f / .62f * rollRate : 1;
+                clip == "KickFree" ? rollRate : clip == "DodgeRoll" ? .65f / .62f * rollRate : 1;
             Model.Play(clip, dt, rate, phase == 0 && dt > 0);
             MotionRig.Finish(dt);
         }
         if (gun)
         {
             float open = clip == "Reload" ? Sin(Pi * Clamp((float)Model.Player.CurrentAnimationPosition / 1.48f, 0, 1)) : 0;
-            Gun.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(V(pitch + recoil * .37f + .45f * open, .7f * open, -.85f * open));
+            var barrel=Root.GlobalBasis*Basis.FromEuler(V(pitch+recoil*.37f+.45f*open,.7f*open,-.85f*open));
+            MotionRig.FitPistol(false,barrel);
+            Gun.GlobalBasis=barrel;
             Drum.Rotation = V(0, 0, angle);
             Hammer.Rotation = V(-.68f * SmoothStep(.21f, .34f, shot), 0, 0);
         }
         else
         {
-            float t = Clamp(phase, 0, 1);
-            float yaw = (reverse ? -1 : 1) * Lerp(-1.55f, 1.55f, SmoothStep(.27f, .665f, t));
-            Vector3 rest = V(-2.08f, -.25f, -.24f);
-            var rot = guard ? V(-.75f, 0, 1.09f) : rest;
-            if (rolling) rot = V(-1.61f, .08f, -.24f);
-            if (phase >= 0)
-            {
-                var slash = attack switch
-                {
-                    "Riposte" => V(-1.55f, .05f, 0),
-                    "HeavyCleave" => V(-.14f - 2.2f * SmoothStep(.28f, .57f, t), yaw * .22f, -.15f),
-                    "ComboFinish" => V(-.39f - 2.04f * SmoothStep(.25f, .63f, t), yaw * .67f, .06f),
-                    "Backhand" => V(-1.92f + .86f * SmoothStep(.24f, .65f, t), yaw, -.09f),
-                    _ => V(-1.11f - .84f * SmoothStep(.24f, .65f, t), yaw, 0)
-                };
-                rot = rest.Lerp(slash, SmoothStep(0, .2f, t) * (1 - SmoothStep(.72f, 1, t)));
-            }
-            if (clip == "Death") rot = V(-1.57f, -1.1f, 0);
-            if (clip is "Parry" or "DeflectLeft" or "DeflectRight" or "BlockGlance" or "BlockRecoil")
-                Sword.GlobalBasis=Socket("WeaponSocket_R").GlobalBasis.Orthonormalized();
-            else Sword.GlobalBasis = Root.GlobalBasis * Basis.FromEuler(rot);
+            // Fixed wrist-to-hilt bind. The arm animation owns the carry angle.
+            Sword.Rotation=V(DegToRad(113),0,0);
         }
+        MotionRig.Grip(dt,gun,guard || phase>=0 || Model.Clip=="Idle",shot>0);
     }
 }

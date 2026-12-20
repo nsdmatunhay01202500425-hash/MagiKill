@@ -1,5 +1,6 @@
 public partial class EnemyKnight
 {
+    internal Node3D? SlamBlade=>greatsword;
     private Node3D[]? fan;
     private Node3D? lastSpear;
     private Vector3 previousEdge;
@@ -17,6 +18,7 @@ public partial class EnemyKnight
     private const float ShaftGrip=1.69f;
     internal int DrawnSpears => fan?.Count(n=>n!=null && n.GlobalBasis.Y.Normalized().Dot(Front)>.999f) ?? 0;
     internal Node3D? GoldenDraw=>fan?[9];
+    internal Node3D? DrawnAt(int index)=>fan?[index];
     internal Vector3 GoldGrip=>GoldenDraw is { } shaft ? shaft.ToGlobal(Y(-ShaftGrip)) : default;
     internal Transform3D Palm=>Rig.Model.Bones.GlobalTransform*Rig.Model.Bones.GetBoneGlobalPose(Rig.Model.Bones.FindBone("Hand_R"));
     internal bool RearGates(int first)=>Enumerable.Range(first,3).All(i=>gates[i] is { } gate &&
@@ -44,9 +46,9 @@ public partial class EnemyKnight
             var origin=gates[i]!.Center;
             var spear=fan[i]??=game.Fx.RainSpear(origin,gold);
             float length=Max(.01f,SmoothStep(.17f,.46f,age));
-            spear.Quaternion=new Quaternion(Vector3.Up,Front);
+            spear.Basis=SpearModels.Horizontal(Front);
             spear.Scale=V(1,length,1);
-            spear.Position=origin+Front*(3.28f*length);
+            spear.Position=origin+Front*(SpearModels.Length*length);
             if(!gold || Elapsed<GoldenCatch)continue;
             // Grip a point along the shaft, then carry that same point through the cast.
             var hand=Palm;
@@ -56,7 +58,7 @@ public partial class EnemyKnight
             var axis=Front.Slerp(wind,SmoothStep(GoldenCatch,3.74f,Elapsed))
                 .Slerp(aim,SmoothStep(3.76f,GoldenThrow,Elapsed)).Normalized();
             var grip=GoldGrip.Lerp(hand.Origin,close);
-            spear.Quaternion=new Quaternion(Vector3.Up,axis);
+            spear.Basis=SpearModels.Horizontal(axis);
             spear.Position=grip+axis*ShaftGrip;
             if(before<GoldenCatch) { game.Fx.Sparks(hand.Origin,"ffd740",14);game.Sound.Play(Cue.Click); }
             if(Elapsed>3.78f)game.Fx.Lightning(hand.Origin,spear.Position);
@@ -170,6 +172,16 @@ public partial class EnemyKnight
     {
         if (recovery>0) return default;
         if(GodTime>.4f && SpearTime>0) { ThunderStep(); return default; }
+        if(SpatialMode && clear)
+        {
+            if(distance>8.5f)return dir*6.35f;
+            string art=distance>4.1f ? "SpearRush" : (lanceBeat++%5) switch {
+                0=>"SpearOrbit",1=>"SpearVault",2=>"SpearFlurry",3=>"SpearRush",_=>"SpearTrinity"
+            };
+            if(SpearTime>=Rig.Model.Length(art)/1.38f)Begin(art);
+            else return dir.Cross(Vector3.Up)*1.65f;
+            return default;
+        }
         if (!clear || distance>3.64f) return (clear?dir:dir.Rotated(Vector3.Up,1.1f))*5.6f;
         if (BladeTime>=1.55f) Begin("SwordTrinity");
         else if (SpearTime>=1.55f)
@@ -186,7 +198,7 @@ public partial class EnemyKnight
         var sk=Rig.Model.Bones;
         var grip=sk.GlobalTransform*sk.GetBoneGlobalPose(sk.FindBone("Hand_R"));
         var basis=grip.Basis.Orthonormalized();
-        bool keyed=Action is "SwordTrinity" or "ForgeGreatsword" or "SpearTrinity" or "SpearFlurry" or "SpearPickup" or "GoldThrust" or "CatchLeft" or "CatchRight";
+        bool keyed=Action is "SpearRush" or "SpearOrbit" or "SpearVault" or "SwordTrinity" or "ForgeGreatsword" or "SpearTrinity" or "SpearFlurry" or "SpearPickup" or "GoldThrust" or "CatchLeft" or "CatchRight";
         if(!keyed)
         {
             float tilt=Action=="AstralCleave" ? Lerp(.46f,-2.03f,SmoothStep(.32f,.64f,Elapsed)) : blade ? -.55f:-.92f;
@@ -219,12 +231,12 @@ public partial class EnemyKnight
                 greatsword.Scale=V(.68f+.32f*pull,.048f+.952f*pull,.68f+.32f*pull);
                 var mouth=grip.Origin+basis.Y*(.19f+2.77f*pull);
                 portal?.Face(mouth,basis.Y);
-                game.Fx.Sparks(mouth,"a888ff",2);
+                game.Fx.Sparks(mouth,"ffae19",2);
             }
         }
         else lastSpear!.GlobalTransform=new Transform3D(basis,edge);
         if(hasEdge && (keyed || Action=="AstralCleave") && (Action!="ForgeGreatsword" || Elapsed>1.16f))
-            game.Fx.Slash(previousEdge,edge,grip.Origin,true,blade?"b97aff":GodTime>0?"ffd740":"83edff");
+            game.Fx.Slash(previousEdge,edge,grip.Origin,true,blade?"ffae19":GodTime>0?"ffd740":"ffe997");
         previousEdge=edge; hasEdge=true;
     }
     private void LandSword()
@@ -258,11 +270,11 @@ public partial class EnemyKnight
             case "ForgeGreatsword":
                 if(At(.395f))
                 {
-                    greatsword=VfxManager.Greatsword(game);
-                    portal=game.Fx.Rune(Rig.RightFist,Vector3.Up,2.1f,.57f,"975eff");
+                    greatsword=RelicBlades.Demon(game);
+                    portal=game.Fx.Rune(Rig.RightFist,Vector3.Up,2.1f,.57f,"ffae19");
                     hasEdge=false;
                 }
-                if(At(.91f)) { BladeTime=5; game.Fx.Sparks(Rig.RightFist,"c59aff",28); }
+                if(At(.91f)) { BladeTime=5; game.Fx.Sparks(Rig.RightFist,"ffae19",28); }
                 break;
             case "SwordTrinity":
             case "SpearTrinity":
@@ -279,7 +291,7 @@ public partial class EnemyKnight
                     if(At(i<6?.22f+.185f*i:1.43f))
                     {
                         var point=Rig.RightFist+Front*2.06f;
-                        game.Fx.Line(Rig.RightFist,point,"76eaff",.043f,.093f);
+                        game.Fx.Line(Rig.RightFist,point,"ffe997",.043f,.093f);
                         Hit(i==6?4.45f:3.75f,i==6?13:4,point,light:i<6);
                     }
                 break;

@@ -14,8 +14,115 @@ def weapon_pose(name,t,out,names,nodes):
     def K(*v):return curve(t,*zip(times,v))
     vark=name in ('Attack5_Eclipse','ScarletSeven','CrimsonWave','CrossLeft','CrossRight')
     angle=z;lift=z;air=z;spin=z;travel=z;tuck=z
-    defend=name in ('Parry','DeflectLeft','DeflectRight','BlockRecoil','BlockGlance')
-    if defend:
+    defend=name.startswith(('Parry','Deflect','Block'))
+    # Cut curves: direction, windup / impact / exit elevation, hip drive, advance.
+    cuts={'SwordSlash':(1,40,85,126,1,.46),'Backhand':(-1,108,93,65,.9,.41),
+          'ComboFinish':(1,4,87,143,.66,.70),'RisingCut':(-1,154,88,14,.75,.5),
+          'StepThrust':(1,75,89,94,.12,.72),'WheelCut':(-1,67,91,98,1.24,.52),
+          'ReturnCut':(1,128,89,36,.94,.37),'CrownCut':(-1,-46,79,147,.19,.65),
+          'HeavyCleave':(1,-61,80,151,.28,.68),'Riposte':(1,98,88,91,.06,.52)}
+    cuts.update(StoneLift=(-1,152,83,-8,.77,.69),StoneWheel=(1,115,91,76,1.02,.88),StoneFall=(-1,-58,86,148,.4,1.04))
+    if name in cuts:
+        d,high,mid,low,arc,distance=cuts[name]
+        thrust=name in ('StepThrust','Riposte')
+        times=np.array([0,.14,.265,.39,.495,.615,.735,.88,1])*t[-1]
+        yaw=d*arc*K(-19,-78,-117,-66,0,84,119,65,20)
+        pitch=K(54,high*.68+14,high,.55*high+.45*mid,mid,.2*mid+.8*low,low,.67*low+14,54)
+        twist=d*K(-29,-44,-59,-30,14,51,58,13,-25)*(1 if not thrust else .73)
+        lean=K(9,4,-7,10,24,29,21,12,9) + (8 if thrust else 0)*pulse(.5*t[-1],.09,.1)
+        drop=K(.086,.113,.104,.143,.177,.18,.122,.09,.086)
+        handY=K(1.05,1.19,1.16,1.22,1.19,1.07,1.03,1.08,1.05)+.005*(89-pitch)
+        if thrust:handY=K(1.13,1.11,1.15,1.25,1.3,1.27,1.15,1.09,1.13)
+        reach=K(.39,.33,.19 if thrust else .38,.58,1.12 if thrust else .88,.84,.57,.34,.39)
+        grip=e(0,yaw*.62).apply(V(-.092,handY,reach))
+        # An earlier hip drive and slightly delayed wrists carry the edge through contact.
+        u=t/t[-1]
+        twist=np.interp(u+.038,u,twist)
+        lean+=5*np.sin(2*np.pi*u)*d
+        if name in ('WheelCut','StoneWheel'):spin=360*d*step(u,.028,.465)
+        if name=='StoneFall':tuck=.72*pulse(.31,.18,.16)
+        lift=K(0,.27,.76,.43,0,0,0,0,0)
+        travel=distance*step(t,.14*t[-1],.56*t[-1])
+    elif name in ('VaultBreaker','SkyReaver','WolfReturn'):
+        vark=True
+        if name=='SkyReaver':
+            phase=(t-.48)*np.pi/.33
+            load=step(t,.05,.3)*(1-step(t,1.56,1.98))
+            pitch=63+load*(29+21*np.cos(phase))
+            yaw=-31*(1-load)+124*np.sin(phase)*load
+            twist=-32*(1-load)+72*np.sin(phase+.33)*load
+            air=step(t,.16,.53)*(1-step(t,1.43,1.81))
+            tuck=air
+            lean=9+16*load*np.cos(phase)**2+26*pulse(1.83)
+            drop=.07+.13*pulse(.16)+.16*pulse(1.82)
+            grip=e(0,yaw*.66).apply(V(-.11,1.31+.22*np.cos(phase),.79))
+        elif name=='VaultBreaker':
+            times=[0,.16,.31,.59,.74,.86,.95,1.09,1.37]
+            twist=K(-20,-60,-57,-33,-18,29,46,34,-20)
+            lean=K(14,36,10,-32,-17,43,58,44,12)
+            drop=K(.09,.235,.1,.04,.09,.2,.28,.19,.09)
+            pitch=K(81,115,17,-83,-32,85,136,124,48)
+            yaw=K(-39,-105,-78,-32,-15,0,22,35,-32)
+            grip=V(K(-.18,-.52,-.34,-.11,-.09,-.02,.13,.09,-.18),K(1.24,.91,1.69,2.29,2.16,1.31,.71,.84,1.25),K(.34,-.16,.07,-.31,.09,1,.66,.47,.34))
+            air=step(t,.16,.48)*(1-step(t,.69,.92));tuck=air
+        else:
+            a=step(t,.1,.56)
+            spin=360*step(t,.05,.39)
+            yaw=-85+168*a
+            pitch=117-76*a
+            twist=-60+116*a;lean=25-16*a;drop=.18-.085*a
+            grip=e(0,yaw*.65).apply(V(-.12,.8+.76*a,.72))
+            lift=pulse(.27)
+    elif name in ('SpearRush','SpearOrbit','SpearVault'):
+        if name=='SpearRush':
+            times=[0,.16,.32,.46,.61,.69,.84,1.04]
+            pitch=K(42,81,97,94,87,89,91,53)
+            yaw=K(-21,-51,-24,-8,0,1,12,-23)
+            lean=K(10,18,39,34,28,34,17,9)
+            twist=K(-23,-59,-68,-53,28,35,5,-21)
+            drop=K(.09,.14,.22,.16,.16,.21,.13,.08)
+            grip=V(K(-.32,-.56,-.52,-.41,-.05,-.1,-.38,-.3),K(1.29,.98,.81,1,1.24,1.15,1.14,1.3),K(.36,-.1,-.44,.11,1.04,.93,.19,.36))
+            lift=pulse(.32,.15,.16)+pulse(.77,.11,.16)
+        elif name=='SpearOrbit':
+            times=[0,.19,.39,.58,.74,.91,1.08,1.28]
+            yaw=K(-31,-130,0,114,92,0,-117,-30)
+            pitch=K(62,104,96,79,37,85,127,62)
+            lean=K(10,22,28,17,-7,22,31,10)
+            twist=K(-31,-71,16,71,53,-19,-65,-31)
+            drop=K(.08,.17,.14,.08,.06,.16,.21,.08)
+            grip=e(0,yaw*.61).apply(V(-.09,1.29+.005*(90-pitch),.72))
+            lift=pulse(.22)+pulse(.72)
+        else:
+            air=step(t,.12,.4)*(1-step(t,.56,.78));tuck=air
+            a=pulse(.74,.23,.31)
+            lean=8-19*air+33*a;twist=-42+59*a
+            drop=.08+.12*pulse(.13)+.19*pulse(.8)
+            yaw=-41+44*a;pitch=68-54*air+47*a
+            grip=V(-.32+.27*a,1.24+.74*air-.21*a,.29-.47*air+.59*a)
+    elif name in ('ReadyBlade','ReadyGreat'):
+        vark=name=='ReadyGreat'
+        cycle=2*np.pi*t/t[-1]
+        twist=-37+5*np.sin(cycle);lean=9+2*np.sin(cycle+.6)
+        drop=.095+.014*np.cos(2*cycle)
+        pitch=(28 if vark else 54)+5*np.sin(cycle)
+        yaw=(-46 if vark else 26)+6*np.cos(cycle)
+        grip=V(-.2+.036*np.sin(cycle),1.09+.034*np.sin(cycle+.54),.41+.036*np.cos(cycle))
+    elif name in ('DeflectHigh','DeflectLow','DeflectPoint','DeflectRip','BlockHigh','BlockLeft','BlockRight','BlockPoint'):
+        high=name.endswith('High'); low=name.endswith('Low');point=name.endswith('Point')
+        soft=name.startswith('Block')
+        sign=-1 if name.endswith(('Right','Low','Rip')) else 1
+        times=np.array([0,.14,.32,.54,.8,1])*t[-1]
+        effort=K(0,.61,1,.79,.25,0)
+        twist=-25+sign*(23 if soft else 55)*effort
+        lean=11+K(0,6,-19 if soft else -7,-10,3,0)+(17 if low else 0)*effort
+        drop=.079+(.09 if soft or low else .035)*effort
+        pitch=46+((82 if high else 132 if low else 16 if point else 62)-46)*effort
+        yaw=42*(1-effort)+sign*(83 if soft else 117)*effort
+        grip=V(-.17+sign*(.12 if soft else .33)*effort,
+               1.10+(.62 if high else -.26 if low else .23 if point else .13)*effort,
+               .44+K(0,.09,-.19 if soft else .16,-.11,-.06,0))
+        lift=effort*(.11 if soft else .32)
+    elif defend:
         # Shoulder-led redirection, then elbow and wrist recovery to the same guard.
         if name=='Parry':
             times=[0,.056,.12,.27,.45]
@@ -148,8 +255,30 @@ def weapon_pose(name,t,out,names,nodes):
         grip=e(0,yaw*.65).apply(V(-.13,K(1.33,1.24,1.14,1.18,1.25,1.8,1.42,.92,1.1,1.23,1.2,1.34),K(.41,.57,.69,.84,.63,.52,.83,.61,.08,1.09,1.02,.38)))
         lift=pulse(.31,.16,.15)+pulse(1.31,.13,.17)
         travel=.35*step(t,.19,.46)+.27*step(t,.76,.95)+.88*step(t,1.24,1.48)
+    if name=='ReadyBlade':
+        # Low central guard with a soft leading elbow and the point just above the opponent's collar.
+        twist=-22+3*np.sin(cycle);lean=5+1.6*np.cos(cycle)
+        drop=.062+.008*np.cos(cycle)
+        pitch=68+2*np.sin(cycle-.41);yaw=8+3*np.cos(cycle)
+        grip=V(-.056+.016*np.sin(cycle),1.069+.017*np.cos(cycle),.489+.012*np.sin(cycle+.21))
+    if name in cuts:
+        # The return starts from the previous cut's exit line. Let the arms lag the hip turn.
+        exitYaw=d*(43 if not thrust else 12)
+        recover=step(u,.735,1)
+        yaw=yaw*(1-recover)+exitYaw*recover
+        pitch=pitch*(1-recover)+(81 if name in ('ComboFinish','HeavyCleave','StoneFall') else 58)*recover
+        grip+=V(.058*d*recover,.026*np.sin(2*np.pi*u),-.055*recover)
+        twist+=d*10*recover
+    if name=='SkyReaver':
+        kick=sum(pulse(.525+.33*i,.047,.194)*(1+.1*i) for i in range(4))
+        lean-=13*kick
+        grip+=V(0,.056*kick,-.15*kick)
+        drop-=.04*kick
     sway=.052*np.sin(np.radians(twist))
     advance=.06+lean*.002
+    if name in cuts:
+        sway+=.071*d*np.sin(2*np.pi*u)
+        advance+=.091*np.sin(np.pi*u)**2
     hip=e(0,spin+twist*.4)
     spine=e(lean*.6,twist*.33,-twist*.06)
     top=e(lean*.4,twist*.27,-twist*.05)
@@ -159,17 +288,20 @@ def weapon_pose(name,t,out,names,nodes):
     rot('Hips',hip);rot('Spine',spine);rot('Chest',top)
     rot('Neck',e(-lean*.34,-twist*.25));rot('Head',e(-lean*.52,-twist*.49))
     chest=origin+hip.apply(pos('Spine'))+(hip*spine).apply(pos('Chest'))
-    orient=e(pitch,spin+yaw)
+    orient=e(pitch,spin+yaw,-23*np.sin(2*np.pi*u)*d if name in cuts else 0)
     grip=e(0,spin).apply(grip)
     for side,sign in [('R',-1),('L',1)]:
         k=lambda a:a+'_'+side
-        shoulder=e(0,-sign*10,sign*5)
+        shoulder=e(-5*np.sin(2*np.pi*u) if name in cuts else 0,-sign*10,sign*5)
         rot(k('Shoulder'),shoulder)
         joint=chest+torso.apply(pos(k('Shoulder')))+(torso*shoulder).apply(pos(k('UpperArm')))
         hand=grip.copy()
         if side=='L':
             hand+=orient.apply(V(0,.24 if name.startswith('Spear') else -.179,0))
             if name=='SpearPickup':hand=chest+V(.41,-.18,.28)
+            if name in ('WheelCut','ReturnCut','StoneWheel','RisingCut'):
+                release=step(u,.12,.35)*(1-step(u,.68,.94))
+                hand+=(chest+e(0,spin).apply(V(.53,-.21,-.24))-hand)*release[:,None]
             if defend:hand=grip+orient.apply(V(0,-.12,0))+V(.07,.02,0)
             if name=='RainingSpears':
                 point=pulse(3.78,.56,.23)
@@ -185,13 +317,28 @@ def weapon_pose(name,t,out,names,nodes):
         rot(k('Hand'),frame.inv()*orient*ref)
         where=origin+hip.apply(pos(k('Thigh')))
         roll=lift if side=='L' else np.interp(t-.21,t,lift)
-        if vark and side=='R':roll+=pulse(.92,.16,.14)
-        foot=e(0,spin).apply(V(sign*(.14 if defend else .175),(.09 if defend else .105)+.132*roll+(.36 if sign>0 else .24)*tuck,sign*.171+(.1 if sign>0 else -.32)*air))
+        if vark and side=='R' and name not in ('SkyReaver','VaultBreaker','WolfReturn'):roll+=pulse(.92,.16,.14)
+        foot=e(0,spin).apply(V(sign*(.136 if defend or name in cuts or name.startswith("Ready") else .163),(.09 if defend else .105)+.132*roll+(.36 if sign>0 else .24)*tuck,sign*.171+(.1 if sign>0 else -.32)*air))
+        if name in cuts:
+            # The leading boot lands before impact and the rear heel follows.
+            carry=step(t,*((.09*t[-1],.46*t[-1]) if sign>0 else (.43*t[-1],.89*t[-1])))
+            foot[:,2]+=distance*carry-travel
+            if sign<0:foot[:,1]+=.074*np.sin(carry*np.pi)
         # Foot placement follows each timed step. The pelvis moves over the planted foot.
         carried=np.interp(t+sign*.065,t,travel)-travel
-        foot[:,2]+=carried
+        if name not in cuts:foot[:,2]+=carried
         a,b,frame=solve(pos(k('Shin')),pos(k('Foot')),foot-where,e(0,spin).apply(V(sign*.15,0,1)),hip)
         rot(k('Thigh'),a);rot(k('Shin'),b);rot(k('Foot'),frame.inv()*e(22*roll+32*air,spin+sign*8+twist*.28))
     for j,key in enumerate(['Cloak_Top','Cloak_Mid','Cloak_Bot']):
         lag=np.interp(t-.046*(j+1),t,twist+spin)
         rot(key,e(4+12*air+7*lift,.16*(lag-twist-spin),-twist*.05))
+
+    from poise_motion import air_legs,grip_arms
+    if name in ('ForgeGreatsword','SpearVault','SkyReaver','VaultBreaker'):
+        air_legs(name,t,out,names,nodes)
+    if name in cuts or defend or name=='ReadyBlade':
+        release=z
+        if name in ('WheelCut','ReturnCut','StoneWheel','RisingCut','StepThrust','Riposte'):
+            release=step(u,.10,.32)*(1-step(u,.68,.95))
+        drive=np.sin(np.pi*u)**2 if name in cuts else .28+z
+        grip_arms(t,out,names,nodes,grip,orient,release,spin,drive)

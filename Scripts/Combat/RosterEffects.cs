@@ -9,7 +9,7 @@ public sealed partial class VfxManager
     }
     public void Cone(Vector3 origin, Vector3 dir)
     {
-        for (int i = 1; i <= 5; i++) Wave(origin + dir * i * .66f, dir, "957aff", .78f * i);
+        for (int i = 1; i <= 5; i++) Wave(origin + dir * i * .66f, dir, "ffae19", .78f * i);
         MartialImpact(origin, dir);
     }
     public void Emerald(KnightRig rig)
@@ -56,6 +56,7 @@ public sealed partial class VfxManager
     public void BloodShot(Vector3 p, Vector3 target, Node3D? arrow = null)
     {
         var n = arrow ?? Oval(g, ColorMat("a80f1e"), p, Vector3.One * .18f);
+        n.Position=p;
         Flash(p, "ff2a3c", 2, .26f); BloodLaunches++;
         missiles.Add((n, (target - p).Normalized() * (arrow == null ? 14 : 23), arrow == null ? 17 : 6, 3.2f));
     }
@@ -79,6 +80,8 @@ public sealed partial class VfxManager
         {
             var (node, v, damage, time) = missiles[i]; var p = node.Position;
             var hit = DamageSystem.Ray(g, p, p + v * dt, 19);
+            if(Intercept(p,hit.Point,out _))
+            {node.QueueFree();missiles.RemoveAt(i);continue;}
             node.Position = hit.Point;
             particles.Emit(p, Jitter() * .58f, "a80f1e", .21f, .4f, -.3f, 1, 2, true, .8f);
             particles.Emit(p, Jitter(), "ff2a3c", .032f, .31f, 2, 2, 2, stretch: .45f);

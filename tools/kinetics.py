@@ -98,12 +98,12 @@ def apply_boxing(name,t,out,names,nodes,folder):
     hook=pulse(.84,.2,.22) if combo else z
     drive=pulse(hit,.2,.23) if not guard and not combo else z
     coil=pulse(hit-.215,.25,.19) if not guard and not combo else z
-    hip=-16+4*bounce
-    shoulder=-22+5*bounce
+    hip=-24+6*bounce
+    shoulder=-34+7*bounce
     lean=8+1.8*bounce
     tilt=-3+2*bounce
-    shift=.025*bounce
-    drop=-.094+.021*bounce
+    shift=.042*bounce
+    drop=-.099+.032*bounce
     advance=.023*bounce
     yaw=0*z
     mocap={}

@@ -25,21 +25,38 @@ public partial class PlayerController
     private string? guardClip;
     public string GuardFeedback => guardClip switch
     {
-        "DeflectLeft" or "DeflectRight" => "DEFLECT",
-        "BlockRecoil" or "BlockGlance" => "BLOCK",
+        string c when c.StartsWith("Deflect") => "DEFLECT",
+        string b when b.StartsWith("Block") => "BLOCK",
         _ => Parry.Active ? "GUARD" : "POSTURE"
     };
-    private float guardTime;
+    private float guardTime,chainHeat,chainWait;
     private Vector3 guardTip;
-    private void ReactToContact(bool perfect,Vector3 incoming,float strength)
+    private void ReactToContact(bool perfect,Vector3 incoming,float strength, AttackLine line)
     {
         float side=incoming.Dot(Forward.Cross(Vector3.Up));
         bool leftward=Abs(side)<.32f ? nextLeft : side>0;
         if(perfect)nextLeft=!leftward;
-        guardClip=perfect ? leftward?"DeflectLeft":"DeflectRight" : strength>=16?"BlockGlance":"BlockRecoil";
+        if(line is AttackLine.Right or AttackLine.Left) leftward=line==AttackLine.Left;
+        guardClip=Response(line,perfect,leftward,strength);
+        cameraRoll=(leftward?1:-1)*(perfect?.017f:.023f);
+        chainHeat=perfect && chainWait>0 ? Min(6,chainHeat+1) : 0;
+        chainWait=perfect?.61f:0;
         guardTime=rig.Model.Length(guardClip);
         guardTip=rig.Tip;
         rig.Model.Play(guardClip,0,1,true);
+    }
+    internal static string Response(AttackLine line,bool perfect,bool left,float force)
+    {
+        if (perfect) return line switch {
+            AttackLine.Overhead=>"DeflectHigh",AttackLine.Low=>"DeflectLow",
+            AttackLine.Thrust=>"DeflectPoint",AttackLine.Rising=>"DeflectRip",
+            _=>left?"DeflectLeft":"DeflectRight"
+        };
+        return line switch {
+            AttackLine.Overhead=>"BlockHigh",AttackLine.Thrust=>"BlockPoint",
+            AttackLine.Left=>"BlockLeft",AttackLine.Right=>"BlockRight",
+            _=>force>=16?"BlockGlance":"BlockRecoil"
+        };
     }
     private void ClearGuardMotion() { guardClip=null; guardTime=0; }
     private void BladeResponse(float dt)
@@ -57,7 +74,7 @@ public partial class PlayerController
     }
     private void GuardTick(float dt)
     {
-        Parry.Tick(dt);
+        chainWait-=dt; Parry.Tick(dt);
         shakeTime += dt;
         Camera.HOffset = shake * Sin(shakeTime * 103);
         Camera.VOffset = shake * Cos(shakeTime * 151);
@@ -91,11 +108,15 @@ public partial class PlayerController
         if (Forward.Dot(direction)<-.1f && enemy.GodTime<=0 && !ranged) return false;
         bool perfect=Parry.Open;
         Parry.Consume(); quiet=1;
-        ReactToContact(perfect,direction,damage);
-        var p=rig.BladeBase.Lerp(rig.Tip,.47f);
+        var p=enemy.ClashPosition();
+        ReactToContact(perfect,direction,damage,enemy.Incoming);
+        recoilWeight=Clamp(damage/21,.35f,1.25f)*(perfect?.46f:1);
+        recoilSide=guardClip!.EndsWith("Left")?-1:1;
+        guardSlide=perfect?.13f:Min(1.9f,.066f*damage);
+        game.Fx.Leak(p,direction,enemy.Kind,perfect,chainHeat);
         if (perfect)
         {
-            game.Fx.Parry(p,direction); game.Sound.Play(Cue.Parry);
+            Book.Learn(game,enemy);counterTime=.48f;swapWindow=.65f;juggle=false; game.Fx.Parry(p,direction); game.Sound.Play(Cue.Parry);
             Shake(.041f); game.Freeze(.05f);
         }
         else

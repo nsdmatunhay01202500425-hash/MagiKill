@@ -37,7 +37,7 @@ public partial class EnemyKnight
         {
             if((SpearTime-=dt)<.0001f)
             {
-                game.Fx.Sparks(Rig.RightFist,"7eeaff",24);
+                game.Fx.Sparks(Rig.RightFist,"ffe997",24);
                 DismissSpear();
             }
         }
@@ -51,7 +51,7 @@ public partial class EnemyKnight
         if(wardTime>0 && (wardTime-=dt)<=0) { ward?.QueueFree(); ward=null; }
         if(BladeTime>0 && (BladeTime-=dt)<=0)
         {
-            game.Fx.Sparks(greatsword!.GlobalPosition,"a595ff",18);
+            game.Fx.Sparks(greatsword!.GlobalPosition,"fff0a6",18);
             greatsword.QueueFree(); greatsword=null; BladeTime=0;
         }
         if(Flight>0)
@@ -82,7 +82,7 @@ public partial class EnemyKnight
         {
             var end=Warp.Destination(this,capsule,Position+side*sign*2.04f);
             if(Flat(end-Position).Length()<1.1f)continue;
-            game.Fx.Teleport(Rig,Position,end,false); Position=end;
+            game.Fx.BoltStep(Rig,Position,end); Position=end;
             Begin("SlipStep"); Warps++;dodgeWait=.26f; return true;
         }
         return false;
@@ -111,34 +111,48 @@ public partial class EnemyKnight
         }
         return d<6 ? -dir*2.58f : dir.Cross(Vector3.Up)*1.28f;
     }
-    private void GiveWard()
-    {
-        ward?.QueueFree();
-        var mat=Mat("ff143e",.24f,.18f);
-        mat.Transparency=BaseMaterial3D.TransparencyEnum.Alpha;
-        mat.AlbedoColor=new Color("eb183b40"); mat.EmissionEnabled=true; mat.Emission=new Color("881833");
-        ward=Oval(Rig.Root,mat,Y(.96f),V(.94f,1.18f,.94f));
-        game.Fx.Rune(Chest+Front*.78f,Front,1.65f,.45f,"ff235d");
-        wardTime=3;
-    }
     private float Vertical(float dt)
     {
         float height=0;
         if(Kind==Role.Crimson && Flight>0)
-            height=4.15f*SmoothStep(0,.68f,10-Flight)*SmoothStep(0,.58f,Flight);
+            height=(4.05f+.145f*Sin(3.4f*(10-Flight))+.055f*Sin(6.7f*(10-Flight)))*
+                SmoothStep(0,.68f,10-Flight)*SmoothStep(0,.58f,Flight);
+        if(lift>0)height=1.58f*Sin(Pi*lift/.68f);
+        if(Action=="WolfPursuit")height=2.18f*Sin(Pi*Clamp((Elapsed%.76f-.075f)/.46f,0,1));
+        if(Action=="PredatorVault")height=3.17f*Sin(Pi*Clamp((Elapsed-.134f)/.744f,0,1));
+        if(Action=="Backspring")height=.87f*Sin(Pi*SmoothStep(.05f,.5f,Elapsed));
+        float Arc(float launch,float land,float apex)
+        {
+            float u=Clamp((Elapsed-launch)/(land-launch),0,1);
+            return 4*apex*u*(1-u);
+        }
+        if(Action=="VaultBreaker")height=Arc(.16f,.895f,2.65f);
+        if(Action=="SpearVault")height=Arc(.12f,.74f,1.77f);
+        if(Action=="SkyReaver")
+        {
+            float drift=Sin((Elapsed-.48f)*Tau/.33f);
+            height=(2.39f+.082f*drift)*SmoothStep(.14f,.48f,Elapsed)*(1-SmoothStep(1.49f,1.805f,Elapsed));
+        }
         if(Action=="ForgeGreatsword")
-            height=2.84f*SmoothStep(.17f,.58f,Elapsed)*(1-SmoothStep(1.12f,1.44f,Elapsed));
+            height=(2.84f+.125f*Sin((Elapsed-.46f)*Tau))*SmoothStep(.17f,.58f,Elapsed)*(1-SmoothStep(1.12f,1.44f,Elapsed));
         if(Action=="ForgeGreatsword" && Elapsed>=1.39f && !IsOnFloor()) return -15;
         if(Action=="SkyTackle")
             height=Elapsed<.42f ? .96f*Sin(Pi*Elapsed/.42f) : .61f*Sin(Pi*Clamp((Elapsed-.42f)/.49f,0,1));
         if(height>.01f)
-            return Clamp((PlainsGenerator.Ground(Position.X,Position.Z)+height-Position.Y)/dt,-12,12);
+        {
+            float ground=Rig.MotionRig.FlatStage?0:PlainsGenerator.Ground(Position.X,Position.Z);
+            return Clamp((ground+height-Position.Y)/dt,-19,19);
+        }
         return IsOnFloor() ? -.45f : Velocity.Y-22*dt;
     }
+    private Vector3 SoldierTip=>Rig.Socket("Object_90").ToGlobal(V(-143,148.6f,141.84f));
     private Vector3 VariantMove(string move,float before,float dt,float speed)
     {
         bool At(float key)=>before<key && Elapsed>=key;
+        if(IsLegend(move))return ExtraMove(move,before,dt);
         if(move is "SkyTackle" or "Feint" or "StaffCombo" or "DashStaff")return BeastMove(move,before,dt);
+        if(move is "Backspring" or "EvadeRoll" or "VaultBreaker" or "SkyReaver" or "WolfReturn" or "SpearRush" or "SpearOrbit" or "SpearVault")
+            return ArtMovement(move,before,dt);
         ArmamentEvents(move,before);
         if (Action!=move) return default;
         if (move is "SwordTrinity" or "SpearTrinity" or "SpearFlurry" or "Attack5_Eclipse" or "ForgeGreatsword")
@@ -147,8 +161,8 @@ public partial class EnemyKnight
         {
             case "SwiftArts":
                 if(At(.23f) || At(.54f) || At(.87f))Hit(2.47f,Elapsed>.73f?9:6,Rig.RightFist);
-                if(Action==move)game.Fx.Slash(lastTip,Rig.RightFist+Front*.83f,Rig.RightFist,true);
-                lastTip=Rig.RightFist+Front*.83f;
+                if(Action==move)game.Fx.Slash(lastTip,SoldierTip,Rig.RightFist,true,"9af5db");
+                lastTip=SoldierTip;
                 speed=Min(speed,Max(0,(ToHero.Length()-1.04f)/dt));
                 break;
             case "BiteLaunch":

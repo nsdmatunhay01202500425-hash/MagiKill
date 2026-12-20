@@ -1,5 +1,5 @@
 // Staged encounter preview using combat ticks, hit events and the live escape HUD.
-public sealed class EncounterReel
+public sealed partial class EncounterReel
 {
     private readonly GameRoot g;
     private PlayerController P => g.Player;
@@ -15,7 +15,9 @@ public sealed class EncounterReel
         ("Grim Knight","Rift draw   /   impact   /   sweep, slash and thrust", 6.12f),
         ("Varkhen","Umbral blink   /   eclipse sweep", 3.68f)
     ];
-    private readonly bool runes=OS.GetCmdlineUserArgs().Contains("--runes");
+    private readonly bool study=OS.GetCmdlineUserArgs().Contains("--duels");
+    private readonly bool spears=OS.GetCmdlineUserArgs().Contains("--spears");
+    private readonly bool runes=OS.GetCmdlineUserArgs().Any(a=>a is "--runes" or "--spears");
     private readonly bool thunder=OS.GetCmdlineUserArgs().Contains("--thunder");
     private readonly bool arts = OS.GetCmdlineUserArgs().Contains("--arts");
     private int index;
@@ -25,6 +27,8 @@ public sealed class EncounterReel
     {
         g=world;
         MotionReel.Stage(g);
+        if(exile)
+            foreach(var light in g.GetChildren().OfType<Light3D>())light.LightEnergy*=light is OmniLight3D?.29f:.68f;
         var ground=Add(g,new StaticBody3D { CollisionLayer=1 });
         Collider(ground,new BoxShape3D { Size=V(70,.2f,70) },Y(-.1f));
         g.Sound=Add(g,new ProceduralAudio());
@@ -37,13 +41,37 @@ public sealed class EncounterReel
             e.Rig.MotionRig.FlatStage=true;
             return e;
         }
-        if(runes)
+        if(exile)
+        {
+            actors=[Make(Role.Soldier),Make(Role.Soldier),Make(Role.Scourger),Make(Role.Scourger),Make(Role.Varkhen),Make(Role.Revenant),Make(Role.Varkhen),Make(Role.Scourger)];
+            cuts=ExileShots;
+        }
+        else if(flow)
+        {
+            actors=[Make(Role.Soldier),Make(Role.Revenant),Make(Role.Revenant),Make(Role.Varkhen),Make(Role.Varkhen),Make(Role.Crimson),Make(Role.Scourger)];
+            cuts=FlowShots;
+        }
+        else if(relics)
+        {
+            actors=[Make(Role.Soldier),Make(Role.Revenant),Make(Role.Revenant),Make(Role.Varkhen),Make(Role.Soldier),Make(Role.Crimson),Make(Role.Scourger)];
+            cuts=RelicShots;
+        }
+        else if(study)
+        {
+            actors=[Make(Role.Varkhen),Make(Role.Revenant),Make(Role.Varkhen),Make(Role.Revenant),Make(Role.Soldier)];
+            cuts=[("Blade exchange","Locked camera   /   seven timed redirects",2.26f),
+                ("Grim Knight","Barrage   /   sustained guard",1.56f),
+                ("Sword forms","Linked cuts   /   movement study",3.16f),
+                ("Spear rain","Volley, right-hand draw and throw",4.48f),
+                ("Cursed soldier","Approach and swift arts",2.5f)];
+        }
+        else if(runes)
         {
             var mage=Make(Role.Revenant);
-            actors=[mage,mage,Make(Role.Varkhen),Make(Role.Varkhen)];
+            actors=spears ? [mage,mage] : [mage,mage,Make(Role.Varkhen),Make(Role.Varkhen)];
             cuts=[
-                ("Grim Knight","Spear rain   /   three horizontal volleys",2.12f),
-                ("Golden spear","Right-hand catch   /   throw   /   lightning step",3.31f),
+                ("Gold Spear","Spear rain   /   three horizontal volleys",2.12f),
+                ("Egyptian Spear","Right-hand catch   /   throw   /   lightning step",3.31f),
                 ("Block","Hold right mouse   /   absorb the impact   /   half speed",1.38f),
                 ("Deflect","Tap right mouse on each beat   /   turn the blade   /   half speed",2.41f)];
         }
@@ -60,7 +88,16 @@ public sealed class EncounterReel
             actors=[Make(Role.Varkhen),Make(Role.Varkhen),grim,grim,Make(Role.Scourger),Make(Role.Scourger)];
         }
         else actors=[Make(Role.Marksman),Make(Role.Soldier),Make(Role.Crimson),Make(Role.Revenant),Make(Role.Revenant),Make(Role.Varkhen)];
-        var canvas=Add(g,new CanvasLayer());
+        if(spears) cuts=cuts[..2];
+        var canvas=Add(g,new CanvasLayer{Layer=2});
+        if(exile)
+        {
+            var banner=Add(canvas,new ColorRect{Position=new(0,0),Size=new(810,205)});
+            banner.Material=new ShaderMaterial{Shader=new Shader{Code="""
+                shader_type canvas_item;
+                void fragment(){COLOR=vec4(.018,.032,.06,.9*(1.-smoothstep(.25,1.,UV.x))*(1.-smoothstep(.68,1.,UV.y)));}
+                """}};
+        }
         Label LabelAt(int size,float x,float y,string color)
         {
             var label=Add(canvas,new Label { Position=new(x,y),Modulate=new Color(color) });
@@ -68,18 +105,43 @@ public sealed class EncounterReel
             label.AddThemeColorOverride("font_outline_color",new Color("101628a0"));
             return label;
         }
-        LabelAt(17,49,32,"e3be85").Text="M A G I K I L L    /    E N C O U N T E R S";
+        if(spears) Add(canvas,new ColorRect { Color=new Color("080f1bf5"),Position=new Vector2(0,662),Size=new Vector2(2200,148) });
+        if(!spears) LabelAt(17,49,32,"e3be85").Text="M A G I K I L L    /    E N C O U N T E R S";
         name=LabelAt(38,47,59,"ffffff"); detail=LabelAt(21,50,115,"dce8fc");counter=LabelAt(20,1280,36,"ebc98d");
-        Add(canvas,new HudOverlay { Game=g,Study=true,GuardStudy=runes });
+        if(spears)
+        {
+            name.Position=new(48,680);detail.Position=new(51,735);
+            counter.Text="";
+        }
+        Add(canvas,new HudOverlay { Game=g,Study=true,GuardStudy=runes,Cinematic=relics||exile });
         if (arts) index=3;
+        if(relics && OS.GetCmdlineUserArgs().Contains("--pursuit"))index=4;
+        if(relics && OS.GetCmdlineUserArgs().Contains("--pin"))index=6;
+        if(relics && OS.GetCmdlineUserArgs().Contains("--spatial"))index=2;
         Reset();
     }
     private void Reset()
     {
         time=0;
+        if(exile){ResetExile();return;}
+        if(relics){ResetRelics();return;}
+        if(study)
+        {
+            name.Text=cuts[index].title;detail.Text=cuts[index].line;counter.Text=$"{index+1:00}   /   05";
+            foreach(var other in actors){other.TenthSpear?.Hide();other.Hide();other.CollisionLayer=0;other.Position=V(-24,0,-22);}
+            P.ResetEncounter(); P.Hp=P.Stamina=100; P.Position=V(0,.01f,index==2?2.2f:index==3?6.5f:index==4?5:1); P.Rotation=default; P.Velocity=default;
+            P.Read(new InputEventMouseButton{ButtonIndex=MouseButton.Right,Pressed=false});
+            var foe=actors[index]; foe.Show(); foe.CollisionLayer=4;
+            foe.Position=V(0,.01f,P.Position.Z-(index switch {0=>2.18f,1=>1.69f,2=>10,3=>6,_=>7.4f}));foe.Rotation=Y(Pi);
+            P.Target=foe;camera.Position=P.Position+V(1.33f,2.1f,2.9f);
+            P.Aura.Clear();
+            if(index==2){foe.Hide();P.Target=null;}
+            else if(index!=4)foe.Begin(index switch {0=>"ScarletSeven",1=>"MagicBarrage",_=>"RainingSpears"});
+            return;
+        }
         if(runes)
         {
-            name.Text=cuts[index].title;detail.Text=cuts[index].line;counter.Text=$"{index+1:00}   /   04";
+            name.Text=cuts[index].title;detail.Text=cuts[index].line;counter.Text=$"{index+1:00}   /   {cuts.Length:00}";
             if(index==1)return;
             foreach(var other in actors)
             {
@@ -152,6 +214,21 @@ public sealed class EncounterReel
         {
             point=V(-.19f,1.17f,0);
             view=V(1.45f-.47f*time,.7f,4.87f);
+        }
+        if(spears)
+        {
+            if(index==0)
+            {
+                point=V(-1.82f,2.31f,0);
+                view=V(4.1f-1.2f*time,1.41f,7.38f);
+            }
+            else
+            {
+                float follow=SmoothStep(1.56f,2.09f,time);
+                point=V(-.91f,1.50f,.48f).Lerp(V(4.04f,1.24f,0),follow);
+                view=V(.51f-.61f*time,.38f,3.82f).Lerp(V(.99f,1.48f,6.16f),follow);
+                if(time>1.87f)detail.Text="Lightning God   /   teleport pickup";
+            }
         }
         camera.Position=point+view;camera.Fov=39;camera.LookAt(point);
         time+=dt;
@@ -247,14 +324,42 @@ public sealed class EncounterReel
         camera.Position=point+view; camera.LookAt(point);
         time+=dt;
     }
+    private void Duel(float dt)
+    {
+        var foe=actors[index];
+        void Button(MouseButton b,bool down=true)=>P.Read(new InputEventMouseButton{ButtonIndex=b,Pressed=down});
+        if(index==0) for(int i=0;i<7;i++)
+            if(time>=.13f+.27f*i && time-dt<.13f+.27f*i){Button(MouseButton.Right,false);Button(MouseButton.Right);}
+        if((index==1 || index==4) && time==0)Button(MouseButton.Right);
+        if(index==2 && time==0) P.Read(new InputEventKey{Keycode=Key.E,Pressed=true});
+        if(index==2 && time<2.85f)Button(MouseButton.Left);
+        P.Tick(dt);if(index!=2)foe.Tick(dt);g.Fx.Tick(dt);
+        if(index==2)
+        {
+            var point=P.Chest-Y(.16f);
+            camera.Position=point+V(3.8f,1.52f,3.07f).Rotated(Vector3.Up,-.06f*time);
+            camera.LookAt(point);camera.Fov=39;
+        }
+        if(index==3)
+        {
+            var point=foe.Chest+Y(.9f-.61f*SmoothStep(1.7f,2.5f,time));
+            camera.Position=point+V(-5.7f,.98f,6.27f).Lerp(V(-3.88f,.4f,3.61f),SmoothStep(1.7f,2.7f,time));
+            camera.LookAt(point);camera.Fov=46;
+        }
+        time+=dt;
+    }
     public void Tick(float dt)
     {
         for(int i=0;i<(sample?5:1);i++)
         {
-            if(runes)RuneDemo(dt*(index>=2?.5f:1));else if(thunder)Thunder(dt);else Step(dt);
+            if(exile)Exile(dt*(index==0?.78f:index==1?.63f:index==6?.66f:.86f));else if(flow)Flow(dt*(index switch {0=>.83f,1=>.82f,2=>.77f,3=>.81f,4=>.72f,_=>1}));else if(relics)Relics(dt*(index==0 ? .81f:1));else if(spears)RuneDemo(dt*.65f);else if(study)Duel(dt*(index==3 || index==4 ? 1 : .67f));else if(runes)RuneDemo(dt*(index>=2?.5f:1));else if(thunder)Thunder(dt);else Step(dt);
             if(time<cuts[index].length)continue;
             index=arts && index==5 ? 1 : arts && index==1 ? cuts.Length : index+1;
-            if(index==cuts.Length) { g.Sound.Shutdown();g.GetTree().Quit();return; }
+            if(index==cuts.Length || (relics && index==5 && OS.GetCmdlineUserArgs().Any(a=>a is "--pursuit" or "--spatial")))
+            {
+                g.CloseReel();
+                return;
+            }
             Reset();
         }
     }

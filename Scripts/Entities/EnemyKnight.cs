@@ -40,14 +40,15 @@ public partial class EnemyKnight : CharacterBody3D
     private Vector3 Front => Facing(Rotation.Y);
     private Vector3 ToHero => Flat(Hero.Position - Position);
     private bool Clear => DamageSystem.Ray(this, Chest, Hero.Chest, 2).Body == null;
-    private static readonly string[] sword = ["CrimsonWave","ScarletSeven","Attack1_HeavySlash", "Attack2_DoubleSweep", "Attack5_Eclipse", "Attack3_OverheadSlam", "Attack4_ThrustLunge"];
-    private static readonly string[] martial = ["HandSignCast", "TeleportPunch", "MartialCombo", "RainingSpears", "LiverStrike", "Roundhouse", "MagicBarrage", "ForgeGreatsword", "SupermanPunch",
+    private static readonly string[] sword = ["CrimsonWave","VaultBreaker","ScarletSeven","SkyReaver","EvadeRoll","Attack1_HeavySlash", "Attack2_DoubleSweep", "Attack5_Eclipse", "Attack3_OverheadSlam", "Attack4_ThrustLunge"];
+    private static readonly string[] martial = ["SummonSpearFromSpace","HandSignCast", "TeleportPunch", "MartialCombo", "RainingSpears", "LiverStrike","SummonSpearFromSpace", "Roundhouse", "MagicBarrage", "ForgeGreatsword", "SupermanPunch","SummonSpearFromSpace",
         "SpinKickCombo", "EnhancedMagicPunch", "SpinningBackfist", "FlyingKnee", "SummonSpearFromSpace"];
     internal static readonly float[] BarrageHits = [.22f, .33f, .44f, .55f, .66f, .77f, .88f, 1.10f];
     private static readonly string[] undead = ["SwiftArts","Attack1_SlashCombo", "Attack2_LungingCleave", "Slash"];
     private static readonly string[] beast = ["Plunge Attack", "Rear Attack", "Attack3_WhirlwindCleave"];
     public void Spawn(GameRoot g, Vector3 at, Role role)
     {
+        nextLegend=role==Role.Demon?4:7;
         game = g; Position = at + Y(.06f); Rotation = Y(Pi);
         capsule.Height = CharacterModel.Height(role);
         if (role == Role.Scourger) capsule.Radius = .63f;
@@ -55,7 +56,14 @@ public partial class EnemyKnight : CharacterBody3D
         Hp = MaxHp; CollisionLayer = 4; CollisionMask = 23; FloorSnapLength = .4f;
         Add(g, this); Collider(this, capsule, Y(capsule.Height / 2));
         Rig = new(this, role); g.Enemies.Add(this);
+        if (role==Role.Scourger)StaffPose();
         if (role == Role.Varkhen) lastTip = Rig.Tip;
+        if (role == Role.Revenant)
+        {
+            // Match the normal spatial summon to the weapon used by its follow-up combo.
+            var weapon = game.Fx.Weapons.Instance(Rig.Spear,false);
+            weapon.Position=Y(2.18f);
+        }
     }
     private void EndEffects()
     {
@@ -69,7 +77,7 @@ public partial class EnemyKnight : CharacterBody3D
         if (Kind == Role.Revenant && Rig.Spear.Visible)
         {
             var basePoint = Rig.At("SpearSocket_R");
-            for (int j = -2; j <= 4; j++) game.Fx.Sparks(basePoint + Rig.Spear.GlobalBasis.Y * (j * .43f), "9e79ff", 5);
+            for (int j = -2; j <= 4; j++) game.Fx.Sparks(basePoint + Rig.Spear.GlobalBasis.Y * (j * .43f), "ffae19", 5);
             Rig.Spear.Visible = false;
         }
     }
@@ -81,13 +89,14 @@ public partial class EnemyKnight : CharacterBody3D
     public void Hurt(Hit hit,bool guardedHit=false)
     {
         if (!Alive) return;
-        if (Shielded) { game.Fx.Sparks(hit.Point,"ff6078",11); return; }
+        if (Elusive)return;
+        if(Armor>0)hit=hit with {Damage=hit.Damage*.35f};
         alerted = true; Hp = Max(0, Hp - hit.Damage);
         game.Fx.Sparks(hit.Point, hit.Type == DamageType.Lightning ? "9edaff" : "ffae54", 8);
         game.Sound.Play(Cue.Impact);
         if (!Alive)
         {
-            staff?.Hide(); EndEffects(); Action = ""; Mode = State.Dead; ClearMagic(); CollisionLayer = CollisionMask = 0;
+            Rig.Root.Transform=Transform3D.Identity; staff?.Hide(); EndEffects(); Action = ""; Mode = State.Dead; ClearMagic(); CollisionLayer = CollisionMask = 0;
             Rig.Halo.LightEnergy = 0; game.Fx.Mist(Chest, true);
             death = rise = flinch = 0; gait = default; Rig.Model.Play("Death", 0, 1, true); return;
         }
@@ -100,7 +109,7 @@ public partial class EnemyKnight : CharacterBody3D
             flinch = .255f; Rig.Model.Play(recoilClip, 0, 1, true);
         }
     }
-    private float death, flinch, rise;
+    private float death, flinch, rise, pursuit, recoilDrive, recoilYaw;
     private string recoilClip = "HitFront";
     private Vector3 gait;
     private void Raise()
@@ -128,7 +137,7 @@ public partial class EnemyKnight : CharacterBody3D
     public bool Deflect()
     {
         if (Action != "Parry" || Elapsed < .1f || Elapsed > .34001f || Front.Dot(ToHero.Normalized()) < .05f) return false;
-        var p = Kind == Role.Soldier ? Rig.At("ParryAnchor") : Rig.At("ClawAnchor_R");
+        var p = ClashPosition(); game.Fx.Leak(p,Front,Kind,true,0);
         game.Fx.Parry(p, Front); if (Kind == Role.Scourger) game.Fx.Sparks(p, "19ff6e");
         game.Sound.Play(Cue.Parry); game.Freeze(.07f); Deflections++; return true;
     }
@@ -164,16 +173,19 @@ public partial class EnemyKnight : CharacterBody3D
             var goal = escape ? Position + dir * 12 : Hero.Position + dir * 1.54f;
             var next = Warp.Destination(this, capsule, goal);
             if (next.DistanceTo(Position) < (escape ? 10 : 1) || Flat(next - goal).Length() > (escape ? 2 : .48f)) continue;
-            if (escape) game.Fx.Shadow(Rig, Position, next, false); else game.Fx.Teleport(Rig, Position, next, false);
+            if (escape) game.Fx.Shadow(Rig, Position, next, false); else game.Fx.BoltStep(Rig, Position, next);
             Position = next; Rotation = Y(Heading(ToHero)); Warps++; game.Sound.Play(Cue.Blink); break;
         }
     }
     internal void Begin(string clip)
     {
+        if(Action=="EvadeRoll") Rig.Root.Transform=Transform3D.Identity;
+        counterRollPending=false;
+        if(clip=="SummonSpearFromSpace")summonRest=10;
         ResetString(clip);
         if (clip=="ForgeGreatsword") landed=false;
         if (clip=="RainingSpears" || clip=="SummonSpearFromSpace") DismissSpear();
-        if (clip == "SwiftArts") lastTip=Rig.RightFist+Front*.83f;
+        if (clip == "SwiftArts") lastTip=SoldierTip;
         if (clip != "SpearThrustCombo") EndEffects();
         if(clip=="RainingSpears")fan=new Node3D[10];
         Action = clip; Elapsed = 0; recovery = flinch = rise = 0; gait = default;
@@ -190,19 +202,36 @@ public partial class EnemyKnight : CharacterBody3D
         if (clip != "Stagger") Rotation = Y(Heading(ToHero));
         if (clip == "CastBloodArrows")
             for (int i = 0; i < 4; i++) arrows.Add(game.Fx.BloodSeed());
-        if (clip == "EnhancedMagicPunch") charge = Oval(Rig.Socket("FistAnchor_R"), Glow("9d74ff", 5), default, Vector3.One * .03f);
+        if (clip == "EnhancedMagicPunch") charge = Oval(Rig.Socket("FistAnchor_R"), Glow("ffae19", 5), default, Vector3.One * .03f);
         Rig.Model.Play(clip, 0, 1, true);
+        if(IsLegend(clip)){dashAxis=Front;Telegraph(clip);}
+        Hero.Book.Observe(this,clip,game);
         if (Mode == State.Windup) game.Sound.Play(Cue.Click, .37f);
     }
     private Vector3 Decide(float d, Vector3 dir)
     {
         bool clear = Clear;
+        if(Blind>0)return -dir*1.27f+dir.Cross(Vector3.Up)*Sin(flankClock*7);
+        if(Muted>0 && Kind is Role.Crimson or Role.Demon or Role.Revenant)
+        {
+            if(Kind==Role.Revenant && d<2.2f && recovery<=0)Begin("MartialCombo");
+            return dir*(Kind==Role.Revenant?3:-2.4f);
+        }
+        if(Kind==Role.Soldier && d<7 && !Hero.CanBeBitten)
+        {
+            var pack=game.Enemies.Where(e=>e.Kind==Role.Soldier&&e.Alive && e.ToHero.Length()<7)
+                .OrderBy(e=>e.ToHero.Length()+(e.Action=="SwiftArts"?-3:0)).ToList();
+            int rank=pack.IndexOf(this);
+            if(d<4.55f && (rank>=2 || pack.Any(other=>other!=this && other.Action is "SwiftArts" or "Attack1_SlashCombo" or "Attack2_LungingCleave" or "Slash")))
+                return dir.Cross(Vector3.Up)*(rank%2==0?2.1f:-2.1f)+dir*(d-3.64f)*1.4f;
+        }
         if (Kind == Role.Crimson) return MagePlan(d,dir);
         if (Kind == Role.Marksman && d < 5.2f && EscapeRifle(dir)) return default;
         if (Kind == Role.Demon)
         {
             if (d < 8 && escapeWait <= 0) { escapeWait = 4.5f; Begin("BlinkEscape"); return default; }
             if (summonDue) { summonDue = false; Begin("SummonUndead"); return default; }
+            if(recovery<=0 && Technique(d,clear))return default;
             if (d < 14) return -dir * 4.1f;
             if (d > 26) return dir * 3.1f;
             if (recovery <= 0 && clear) Begin(pattern++ % 2 == 0 ? "CastRedOrb" : "CastBloodArrows");
@@ -228,11 +257,21 @@ public partial class EnemyKnight : CharacterBody3D
         {
             Begin(Kind == Role.Varkhen ? "AuraCharge" : "GreenAuraSurge"); boostWait = 13; return default;
         }
+        if(Technique(d,clear))return default;
         if (Kind==Role.Scourger) return Hunt(d,dir,clear);
         var cycle = Kind switch { Role.Varkhen => sword, Role.Revenant => martial, Role.Soldier => undead, _ => beast };
         var move = cycle[pattern % cycle.Length];
+        if(Kind==Role.Revenant && clear && summonRest<=0 && move!="SummonSpearFromSpace" && ExtraSummon(d,game.Rng.Randf()))
+        { Begin("SummonSpearFromSpace");return default; }
+        if(move=="EvadeRoll" && d<5 && clear)
+        {
+            pattern++;
+            if(!StepAway(false,true))Begin("WolfReturn");
+            return default;
+        }
         float range = move switch
         {
+            "VaultBreaker"=>8,"SkyReaver"=>12,
             "RainingSpears" => 18,
             "CrimsonWave"=>15, "ScarletSeven"=>3.15f,
             "Attack5_Eclipse" => 3.52f,
@@ -246,7 +285,7 @@ public partial class EnemyKnight : CharacterBody3D
             "SpinningBackfist" or "Roundhouse" => 2.23f,
             "Plunge Attack" => 6.8f,
             "Attack4_ThrustLunge" or "Attack2_LungingCleave" => 4.8f,
-            "SummonSpearFromSpace" => 5,
+            "SummonSpearFromSpace" => 8.3f,
             "EnhancedMagicPunch" or "Attack3_OverheadSlam" => 3.8f,
             "MartialCombo" or "SpinKickCombo" or "MagicBarrage" or "Slash" => 2.12f,
             _ => 2.62f
@@ -255,6 +294,13 @@ public partial class EnemyKnight : CharacterBody3D
         if (Kind == Role.Revenant && clear && d < 4.65f)
             return dir * 2.04f + dir.Cross(Vector3.Up) * (pattern % 2 == 0 ? .64f : -.64f);
         if (!clear) dir = dir.Rotated(Vector3.Up, 1.14f);
+        if(Kind==Role.Soldier)
+        {
+            float cadence=Sin(pursuit*4.8f+game.Enemies.IndexOf(this)*1.7f);
+            float closing=SmoothStep(2.44f,3.78f,d);
+            return dir*(3.7f+closing*(1.14f+.48f*cadence))+
+                dir.Cross(Vector3.Up)*.32f*closing*Sin(pursuit*2.61f);
+        }
         return dir * (Kind switch { Role.Scourger => Infused ? 7.4f : 3.7f, Role.Varkhen => Infused ? 3.28f : 2.37f, Role.Revenant => 3.8f, Role.Soldier => 4.75f, _ => 2.33f });
     }
     private void Hit(float reach, float damage, Vector3 point, bool radial = false, bool parry = true, bool light = false)
@@ -262,7 +308,11 @@ public partial class EnemyKnight : CharacterBody3D
         contacts++; Strikes++; Mode = State.Strike;
         if (Kind == Role.Revenant && !light) game.Fx.MartialImpact(point, Front);
         if (ToHero.Length() <= reach && (radial || Front.Dot(ToHero.Normalized()) > .14f) && Clear)
-            Hero.Receive(this, damage * (Infused && Kind == Role.Varkhen ? 1.38f : 1), parry, light);
+        {
+            impact=point;
+            Hero.Receive(this, damage * (Infused && Kind == Role.Varkhen ? 1.38f : Possessed>0?1.36f:1), parry, light);
+            impact=null;
+        }
         if (!Vulnerable && contacts>=expected && expected>1 && guarded*2>expected) Expose();
     }
     private Vector3 Advance(float dt)
@@ -271,6 +321,9 @@ public partial class EnemyKnight : CharacterBody3D
         float before = Elapsed;
         float rate = move switch
         {
+            "EvadeRoll" or "Backspring" or "VaultBreaker" or "SkyReaver" or "WolfReturn"=>1,
+            "SpearRush" or "SpearOrbit" or "SpearVault"=>1.38f,
+            "SpearTrinity" or "SpearFlurry" when SpatialMode=>1.43f,
             "RapidBlinkDodge" => 2.5f,
             "Parry" or "Stagger" or "LeanLeft" or "LeanRight" or "CrossLeft" or "CrossRight" or "CatchLeft" or "CatchRight"
                 or "ScarletSeven" or "CrimsonWave" or "RainingSpears" or "GoldThrust" or "ForgeGreatsword" or "SkyTackle"
@@ -282,6 +335,9 @@ public partial class EnemyKnight : CharacterBody3D
             _ when Kind == Role.Revenant => Motion.AttackRate(move)*1.18f,
             _ => Infused ? 1.34f : 1.2f
         };
+        if(IsLegend(move))rate=1;
+        else if((Raging || Possessed>0) && move is not ("CrimsonWave" or "SkyTackle" or "ScarletSeven" or "SkyReaver" or "EvadeRoll" or "Backspring"))
+            rate*=1.19f;
         Elapsed += dt * rate;
         bool At(float t) => before < t && Elapsed >= t;
         if (move is not ("SpearPickup" or "SkyTackle") && (move is "AimFire" or "CastBloodArrows" or "CastRedOrb" or "HandSignCast" || (Elapsed < .17f && move != "Stagger")))
@@ -359,7 +415,7 @@ public partial class EnemyKnight : CharacterBody3D
             case "SummonSpearFromSpace":
                 if (At(.44f)) sign = game.Fx.Rift(Rig.At("SpatialRiftAnchor"), Front);
                 sign?.Face(Rig.At("SpatialRiftAnchor"), Front);
-                if (At(.85f)) { Rig.Spear.Visible = true; game.Fx.Sparks(Rig.At("SpearSocket_R"), "86ffff"); }
+                if (At(.85f)) { Rig.Spear.Visible = true; game.Fx.Sparks(Rig.At("SpearSocket_R"), "ffe997"); }
                 break;
             case "SpearThrustCombo":
                 if (At(.36f) || At(.78f)) Hit(3.8f, 18, Rig.At("SpearSocket_R") + Front * 1.84f); break;
@@ -399,12 +455,14 @@ public partial class EnemyKnight : CharacterBody3D
             Rig.Spear.GlobalBasis = GlobalBasis * Basis.FromEuler(V(-Pi / 2, move == "SpearThrustCombo" ? 1.3f * Sin(Max(0, Elapsed - .45f) * 9) : .3f, 0));
         if (Action == move && move != "BiteHold" && (move == "Stagger" ? recovery <= 0 : Elapsed >= Rig.Model.Length(move) - .0001f))
         {
-            if (move == "SummonSpearFromSpace") { sign = null; Begin("SpearThrustCombo"); }
-            else if (move=="SpearThrustCombo" && ToHero.Length()<4.2f && Clear)
+            if(move=="EvadeRoll" && counterRollPending)
+            { Begin(ToHero.Length()>3.7f?"VaultBreaker":"WolfReturn"); }
+            else if (move == "SummonSpearFromSpace") { sign = null; Begin("SpearThrustCombo"); }
+            else if (move=="SpearThrustCombo")
             {
                 // The spatial spear retains the original sweep and rapid thrust arts.
-                lastSpear=game.Fx.RainSpear(Rig.RightFist,false); SpearTime=3.9f;
-                thrustNext=true; hasEdge=false; Begin("SpearTrinity");
+                lastSpear=game.Fx.RainSpear(Rig.RightFist,false); SpearTime=5.9f; lanceBeat=0;
+                thrustNext=true; hasEdge=false; Begin(ToHero.Length()>4.2f?"SpearRush":"SpearTrinity");
             }
             else if (move == "AimFire") Begin("ShootRecoil");
             else if (move=="ForgeGreatsword" && landed && BladeTime>0 && ToHero.Length()<4.35f) Begin("SwordTrinity");
@@ -412,8 +470,9 @@ public partial class EnemyKnight : CharacterBody3D
             {
                 if (move == "BayonetStab") retreat = .94f;
                 if (move == "RapidBlinkDodge") Rotation = Y(Heading(ToHero));
+                if(move=="EvadeRoll")Rig.Root.Transform=Transform3D.Identity;
                 EndEffects(); Action = ""; Mode = State.Recover;
-                recovery = move switch { "GoldThrust" or "DashStaff" or "Feint"=>.045f, "LeanLeft" or "LeanRight" or "CatchLeft" or "CatchRight" or "CrossLeft" or "CrossRight"=>.09f, "SpearPickup" or "ForgeGreatsword" => 0, "SwordTrinity" or "SpearTrinity" or "SpearFlurry" => .12f, "CastBloodArrows" or "CastRedOrb" => 1.81f, "ShootRecoil" => 1.37f, "RapidBlinkDodge" => .28f, _ when Kind == Role.Revenant => .39f, _ => Infused ? .28f : .53f };
+                recovery = move switch { "SpearRush" or "SpearOrbit" or "SpearVault"=>.09f, "GoldThrust" or "DashStaff" or "Feint"=>.045f, "LeanLeft" or "LeanRight" or "CatchLeft" or "CatchRight" or "CrossLeft" or "CrossRight"=>.09f, "SpearPickup" or "ForgeGreatsword" => 0, "SwordTrinity" or "SpearTrinity" or "SpearFlurry" => .12f, "CastBloodArrows" or "CastRedOrb" => 1.81f, "ShootRecoil" => 1.37f, "RapidBlinkDodge" => .28f, _ when Kind == Role.Revenant => .39f, _ => Infused ? .28f : .53f };
             }
         }
         return displacement;
@@ -425,14 +484,15 @@ public partial class EnemyKnight : CharacterBody3D
             death += dt; Rig.Model.Play("Death", dt);
             if (death > Rig.Model.Length("Death") + .85f) Hide(); return;
         }
-        DefenseTick(dt); UpdateTimers(dt);
+        LegendTimers(dt);if(!Alive)return;
+        pursuit+=dt;evadeRest-=dt;summonRest-=dt;DefenseTick(dt); UpdateTimers(dt);
         if (Action=="MountStrike") { Ride(); return; }
         if (rise > 0) { rise -= dt; Rig.Model.Play("Rise", dt); return; }
         if (flinch > 0)
         {
             flinch -= dt; Rig.Model.Play(recoilClip, dt); Rig.MotionRig.Finish(dt);
             if (Kind == Role.Crimson) { Velocity=Y(Vertical(dt)); MoveAndSlide(); }
-            PlaceWeapon(); return;
+            PlaceWeapon(); AimWard();if(Kind==Role.Scourger)StaffPose(); return;
         }
         float d = ToHero.Length(); var dir = ToHero.Normalized();
         recovery -= dt; guardWait -= dt; retreat -= dt; escapeWait -= dt; boostWait -= dt; blinkWait -= dt; aura -= dt;
@@ -440,9 +500,13 @@ public partial class EnemyKnight : CharacterBody3D
         if (Kind == Role.Demon && (summonClock += dt) >= 14.9999f)
         {
             summonClock -= 15; summonDue = game.Enemies.Any(e => e.Minion && !e.Alive);
+            if(summonDue && !Vulnerable && Action!="" && Action!="SummonUndead")
+            {
+                summonDue=false;Begin("SummonUndead");
+            }
         }
         if (d < (Kind == Role.Demon ? 26 : Minion ? 17 : 14) || summonDue) alerted = true;
-        if (!alerted && Action == "") { Rig.Model.Play("Idle", dt); return; }
+        if (!alerted && Action == "") { Rig.Model.Play("Idle", dt); if(Kind==Role.Scourger)StaffPose();return; }
         if (!Vulnerable && Kind == Role.Marksman && d < 5.2f && (Action is "AimFire" or "ShootRecoil") && Clear)
         {
             if (!EscapeRifle(dir) && d < 3.2f) Begin("BayonetStab");
@@ -453,6 +517,7 @@ public partial class EnemyKnight : CharacterBody3D
         if (Action == "BiteHold" && Hero.Grappler != this) Stagger(.44f);
         if ((Kind is Role.Soldier or Role.Scourger) && !Vulnerable && (Action == "" || Mode == State.Windup && Elapsed < .2f && Action!="SkyTackle") &&
             guardWait <= 0 && d < 3.55f && Hero.IncomingSlash && Clear) { guardWait = 3.3f; Begin("Parry"); }
+        TryFootwork(d);
         Vector3 motion = default;
         if (Action == "")
         {
@@ -462,16 +527,23 @@ public partial class EnemyKnight : CharacterBody3D
         }
         bool travelFrame = Action == "";
         if (!travelFrame) motion = Advance(dt);
+        if(travelFrame && (Possessed>0 || Raging))motion*=1.23f;
         Velocity = motion + Y(Vertical(dt)); MoveAndSlide();
         LandSword();
+        if(shoveTime>0)Shove(dt);
+        if(recoilDrive>.006f && !travelFrame)
+            Rig.MotionRig.Impact(recoilDrive,recoilYaw);
+        recoilDrive*=Exp(-dt*19);
         if (travelFrame && Flight > 0) { Rig.Model.Play("CrimsonHover",dt); Rig.MotionRig.Finish(dt); }
         else if (travelFrame) Rig.MotionRig.Travel(Rig.Root, GetRealVelocity(), dt);
-        PlaceWeapon();
+        if(travelFrame && Rig.MotionRig.Landing is Vector3 step && d<14 && motion.LengthSquared()>3)
+            game.Fx.Footfall(step,motion);
+        PlaceWeapon(); AimWard();
         if (Kind == Role.Varkhen)
         {
             if(darkAura>0)game.Fx.NightAura(Rig);
             Rig.Infuse(true,true,dt); game.Fx.Crimson(Rig,Chest,Infused);
-            if (Action=="Attack5_Eclipse")
+            if (IsLegend(Action) || Action is "Attack5_Eclipse" or "SkyReaver" or "WolfReturn" or "VaultBreaker")
             {
                 game.Fx.Slash(lastTip,Rig.Tip,Rig.BladeBase,true,"ff1a2e");
                 game.Fx.Slash(lastTip.Lerp(Rig.BladeBase,.24f),Rig.Tip.Lerp(Rig.BladeBase,.24f),Rig.BladeBase,false,"ff8490");
@@ -479,7 +551,22 @@ public partial class EnemyKnight : CharacterBody3D
             else if (Action.StartsWith("Attack") || Action is "ScarletSeven" or "CrimsonWave" or "CrossLeft" or "CrossRight") game.Fx.Slash(lastTip,Rig.Tip,Rig.BladeBase,true,"ff1a2e");
             lastTip = Rig.Tip;
         }
-        if (Kind == Role.Revenant && !Vulnerable && GodTime<=0) game.Fx.Fists(Rig);
+        if (Kind == Role.Revenant && !Vulnerable && GodTime<=0)
+        {
+            game.Fx.Fists(Rig);
+            arcWait-=dt;
+            if(arcWait<=0 && Action!="")
+            {
+                bool kick=Action is "Roundhouse" or "SpinKickCombo" or "FlyingKnee";
+                var bones=Rig.Model.Bones;
+                var end=kick ? bones.ToGlobal(bones.GetBoneGlobalPose(bones.FindBone("Foot_R")).Origin) :
+                    Action is "SwordTrinity" or "SpearTrinity" ? previousEdge : Rig.RightFist;
+                if(end.DistanceTo(Chest)<3.9f)game.Fx.Lightning(kick?Position+Y(.77f):Rig.LeftFist,end,.009f);
+                arcWait=Action is "MagicBarrage" or "EnhancedMagicPunch" ? .073f:.176f;
+            }
+        }
+        if(Kind==Role.Crimson)Rig.MotionRig.Grip(dt,false,false,false,empty:true);
+        if(travelFrame || Action=="Parry")Rig.MotionRig.Watch(Hero.Chest,dt,.72f);
         if (Kind==Role.Scourger) StaffPose();
         if (Kind == Role.Scourger && Infused) game.Fx.Emerald(Rig);
     }

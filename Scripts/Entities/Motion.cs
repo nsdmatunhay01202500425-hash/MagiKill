@@ -14,11 +14,20 @@ public static class Motion
         float Push(float lo, float hi) => SmoothStep(lo, hi, t);
         return move switch
         {
+            "StoneLift"=>.69f*Push(.14f,.56f),
+            "StoneWheel"=>.88f*Push(.14f,.56f),
+            "StoneFall"=>1.04f*Push(.14f,.56f),
             "SwordSlash" => .46f * Push(.12f, .56f),
             "Backhand" => .41f * Push(.16f, .62f),
             "ComboFinish" => .7f * Push(.15f, .54f),
             "HeavyCleave" => .68f * Push(.23f, .55f),
+            "RisingCut" => .5f*Push(.14f,.56f),
+            "StepThrust" => .72f*Push(.14f,.56f),
+            "WheelCut" => .52f*Push(.14f,.56f),
+            "ReturnCut" => .37f*Push(.14f,.56f),
+            "CrownCut" => .65f*Push(.14f,.56f),
             "Riposte" => .52f * Push(.16f, .46f),
+            "KickFree" => 2.56f*Push(.143f,.538f),
             "DodgeRoll" => .84f * t + 3.32f * Push(.04f, .54f),
             "Attack4_ThrustLunge" => 3.08f * Push(.38f, .66f),
             "TeleportPunch" => .6f * Push(.39f, .54f),
@@ -56,7 +65,7 @@ public static class Motion
 }
 
 // Pose corrections run after animation sampling and before socket events.
-public sealed class BodyMotion
+public sealed partial class BodyMotion
 {
     private readonly CharacterModel model;
     private readonly Role role;
@@ -71,14 +80,17 @@ public sealed class BodyMotion
     {
         this.model = model; this.role = role;
         for (int i = 0; i < B.GetBoneCount(); i++) ids[B.GetBoneName(i)] = i;
+        PrepareGaits();
     }
     private float phase, stride, turnLeft, takeoff;
     private Vector3 heading;
     private string pivot = "TurnLeft";
     private readonly Vector3[] lastPlant = new Vector3[2];
+    public Vector3? Landing { get; private set; }
     public bool InStance(int foot) => pinned[foot];
     public void Travel(Node3D root, Vector3 velocity, float dt, bool aim = false)
     {
+        Landing=null;
         var local = root.GlobalBasis.Inverse() * Flat(velocity);
         float speed = local.Length();
         float yaw = root.GlobalRotation.Y;
@@ -132,6 +144,7 @@ public sealed class BodyMotion
             };
             float rate = Clamp(speed * model.Length(name) / stride, .48f, 2.85f);
             stride = speed * model.Length(name) / rate;
+            if(moving && model.Clip!=name)phase=NearestStride(name,phase);
             model.Play(name, dt, rate, startPhase: phase);
             phase = PosMod(phase + dt * rate / model.Length(name), 1);
         }
@@ -144,6 +157,7 @@ public sealed class BodyMotion
             var pos = B.GetBonePosePosition(hip);
             float baseHeight = B.GetBoneRest(hip).Origin.Y;
             pos.Y = baseHeight - (role == Role.Revenant ? .131f : .092f) + .48f * (pos.Y - baseHeight + .055f) - launch * .047f;
+            if(role==Role.Assassin)pos.Y-=.022f*Abs(heading.Dot(root.GlobalBasis.X));
             B.SetBonePosePosition(hip, pos);
             B.SetBonePoseRotation(spine, new Quaternion(Vector3.Right, .17f * launch) * B.GetBonePoseRotation(spine));
         }
@@ -181,6 +195,12 @@ public sealed class BodyMotion
         Swing(a, elbow - origin, desired - origin, weight);
         elbow = Joint(b); Swing(b, End() - elbow, target - elbow, weight);
     }
+    public Vector3 WardHand(Vector3 goal,float weight)
+    {
+        Solve("UpperArm_L","Forearm_L","Hand_L",B.ToLocal(goal),V(.72f,-1,-.21f),weight);
+        model.Sync();
+        return B.ToGlobal(Joint(ids["Hand_L"]));
+    }
     // A stance is a fixed world anchor. During swing the old footprint is
     // carried into a predicted landing, so a change of heading preserves phase.
     private void Feet()
@@ -202,6 +222,8 @@ public sealed class BodyMotion
         // A walking foot stays low until the other heel approaches. Faster
         // strides have a longer airborne phase and more pronounced heel lift.
         float support = Clamp((simple ? .592f : .55f) / stride, .21f, .52f);
+        // Limit reach on crossed diagonals before the trailing knee locks.
+        if(role==Role.Assassin)support*=1-.09f*Abs(2*lateral*heading.Dot(front));
         float travel = stride * support;
         for (int i = 0; i < 2; i++)
         {
@@ -218,6 +240,7 @@ public sealed class BodyMotion
             var center = root.GlobalPosition + side * (span * sign + (soldier ? -.24f : 0)) + front * offset;
             var goal = center + heading * (travel * .5f);
             float swing = Clamp((u - support) / (1 - support), 0, 1);
+            bool touched=u<support && !pinned[i] && takeoff>.08f;
             if (u < support)
             {
                 if (!pinned[i] || Flat(planted[i] - center).Length() > .79f)
@@ -241,6 +264,7 @@ public sealed class BodyMotion
             float rise = role switch { Role.Varkhen => .119f, Role.Soldier => right ? .085f : .126f,
                 Role.Marksman => .098f, _ => Clamp(.084f * stride, .108f, .236f) };
             goal.Y = (FlatStage ? root.GlobalPosition.Y : PlainsGenerator.Ground(goal.X, goal.Z)) + height + rise * arc * arc;
+            if(touched) Landing=goal-Y(height);
             var pole = B.GlobalBasis.Inverse() * (front + side * (sign * (simple ? .04f : .083f)));
             var old = B.GetBoneGlobalPose(foot).Basis.Orthonormalized();
             if (soldier)
@@ -261,14 +285,69 @@ public sealed class BodyMotion
             B.SetBonePoseRotation(foot, (parent.Inverse() * wanted).GetRotationQuaternion());
         }
     }
+    private float guardPhase;
+    public void GuardBreath(float dt,float posture,double time,Vector3 travel)
+    {
+        if (role!=Role.Assassin || model.Clip!="Parry" || dt<=0)return;
+        // A completed guard animation holds its last frame. Restore that pose before adding strain.
+        if (!model.Player.IsPlaying()) model.Player.Seek(model.Length("Parry")-.0001f,true);
+        float t=(float)time;
+        float strain=1-posture/100;
+        float weight=SmoothStep(.1f,.32f,(float)model.Player.CurrentAnimationPosition);
+        var chest=ids["Chest"];
+        var pose=B.GetBonePoseRotation(chest);
+        var offset=Basis.FromEuler(V(.035f*Sin(t*3)+strain*.12f,.075f*Sin(t*2.2f),strain*.046f*Sin(t*22))*weight);
+        B.SetBonePoseRotation(chest,offset.GetRotationQuaternion()*pose);
+        if(travel.Length()>.12f)
+        {
+            var root=model.Body.GetParent<Node3D>();
+            var forward=-root.GlobalBasis.Z;
+            var direction=travel.Normalized();
+            guardPhase=PosMod(guardPhase+dt*travel.Length()/.91f,1);
+            foreach(string side in new[]{"L","R"})
+            {
+                float phase=PosMod(guardPhase+(side=="L"?0:.5f),1);
+                float lift=phase<.5f?0:Sin(Tau*(phase-.5f));
+                float stepOffset=phase<.5f?.225f-.9f*phase:-.225f+.45f*SmoothStep(.5f,1,phase);
+                float sign=side=="L"?1:-1;
+                var goal=root.GlobalPosition+forward*(sign*.135f)-root.GlobalBasis.X*(sign*.133f)+direction*stepOffset;
+                goal.Y=(FlatStage?root.GlobalPosition.Y:PlainsGenerator.Ground(goal.X,goal.Z))+.09f+.068f*lift;
+                Solve("Thigh_"+side,"Shin_"+side,"Foot_"+side,B.ToLocal(goal),Vector3.Back,weight);
+                var parent=B.GetBoneGlobalPose(ids["Shin_"+side]).Basis.Orthonormalized();
+                B.SetBonePoseRotation(ids["Foot_"+side],(parent.Inverse()*Basis.FromEuler(V(.17f*lift,.12f*sign,0))).GetRotationQuaternion());
+            }
+        }
+        model.Sync();
+    }
+    // Correct a settled stance against local grade without flattening heel pivots.
+    private void Settle()
+    {
+        var root=model.Body.GetParent<Node3D>();
+        foreach (var suffix in new[]{"R","L"})
+        {
+            string end="Foot_"+suffix;
+            int foot=ids[end];
+            var pose=B.GetBoneGlobalPose(foot);
+            var world=B.ToGlobal(pose.Origin);
+            float ground=FlatStage ? root.GlobalPosition.Y : PlainsGenerator.Ground(world.X,world.Z);
+            float sole=role==Role.Assassin?.09f:.105f;
+            float lift=world.Y-root.GlobalPosition.Y-sole;
+            world.Y=ground+sole+Max(0,lift);
+            Solve("Thigh_"+suffix,"Shin_"+suffix,end,B.ToLocal(world),Vector3.Back,.95f);
+            var parent=B.GetBoneGlobalPose(B.GetBoneParent(foot)).Basis.Orthonormalized();
+            B.SetBonePoseRotation(foot,(parent.Inverse()*pose.Basis.Orthonormalized()).GetRotationQuaternion());
+        }
+    }
     public void Finish(float dt, bool travel = false)
     {
-        if (!travel) { moving = false; brake = turnLeft = 0; haveYaw = false; bank = 0; }
+        Drape(dt);
+        if (!travel) { Landing=null; moving = false; brake = turnLeft = 0; haveYaw = false; bank = 0; }
         var clip = model.Clip;
         if (travel && moving && role is not (Role.Demon or Role.Scourger)) Feet();
         else Array.Clear(pinned);
         if (role is Role.Assassin or Role.Varkhen or Role.Revenant)
         {
+            if (!moving && (clip is "Idle" or "Brake" or "Parry" || clip.StartsWith("Block") || clip.StartsWith("Deflect"))) Settle();
             if (role == Role.Varkhen && clip is "Attack3_OverheadSlam" or "Attack1_HeavySlash")
             {
                 float u = (float)model.Player.CurrentAnimationPosition / model.Length(clip);

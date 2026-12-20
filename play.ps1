@@ -14,7 +14,7 @@ if (-not $Godot) {
 $engine = (Get-Command -Name $Godot -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $required = @('player_assassin_rigged','varkhen_aura_knight_rigged','grim_knight_mage_rigged',
     'kings_demon_necromancer_rigged','undead_marksman_rigged','cursed_soldier_rigged','scourger_beast_rigged',
-    'arcane_revolver','medieval_longsword','stone_ruin_wall','dark_oak_tree','watchtower') |
+    'arcane_revolver','stone_sword','demon_sword','gold_spear','egyptian_spear','stone_ruin_wall','dark_oak_tree','watchtower') |
     ForEach-Object { "models/$_.glb" }
 $required += @('textures/aura_ember_particle.png','textures/aura_wisp_ribbon.png',
     'textures/magic_circle_fire.png','textures/magic_circle_lightning.png')
@@ -24,7 +24,7 @@ if ((Test-Path -LiteralPath 'assets/models/scourger_beast_rigged.zip.001') -and
 }
 $missing = @($required | Where-Object { -not (Test-Path -LiteralPath "assets/$_") })
 if ($missing.Count) {
-    throw "Extract the complete Runes archive. Missing files: $($missing -join ', ')"
+    throw "Extract the complete MagiKill archive. Missing files: $($missing -join ', ')"
 }
 & "$PSScriptRoot/build-offline.ps1" -Godot $engine
 if ($LASTEXITCODE) { throw 'MagiKill build failed.' }

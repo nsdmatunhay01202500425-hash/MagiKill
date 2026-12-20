@@ -73,7 +73,7 @@ public sealed class CharacterModel
         foreach (var n in Body.FindChildren("*", "Node3D", true, false).OfType<Node3D>())
             Sockets[n.Name.ToString()] = n;
         foreach (var name in Player.GetAnimationList())
-            Player.GetAnimation(name).LoopMode = name is "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+            Player.GetAnimation(name).LoopMode = name is "StreetGuard" or "PinnedGuard" or "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
         // Object_83's vertices are offset from the rifle node's origin. Use the
         // actual barrel and bayonet endpoints in that node's local coordinates.
         if (role == Role.Marksman)
@@ -94,10 +94,11 @@ public sealed class CharacterModel
         if (Clip != name || restart)
         {
             if (restart && Clip == name) Player.Stop();
-            double blend = Clip.Length == 0 ? 0 :
-                name is "DeflectLeft" or "DeflectRight" or "BlockRecoil" or "BlockGlance" ? .022 :
+            double blend = Clip.Length == 0 || name=="KickFree" ? 0 :
+                name=="Run" && Clip=="Idle" || name=="Brake" && Clip=="Run" ? .149 :
+                name.StartsWith("Deflect") || name.StartsWith("Block") ? .022 :
                 name=="Parry" ? .041 : name.StartsWith("Hit") || name == "ShootRecoil" ? .035 :
-                name is "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "Brake" ? .129 : .065;
+                name is "StreetGuard" or "PinnedGuard" or "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "Brake" ? .129 : .065;
             Player.Play(name, blend);
             if (startPhase > 0) Player.Seek(startPhase * Length(name));
             Clip = name;

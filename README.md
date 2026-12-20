@@ -1,6 +1,6 @@
-# MagiKill • Runes
+# MagiKill • Exile
 
-A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. Runes includes eight character types built on the seven roster rigs, the two player weapons, three environment models, four effect textures and the original manifest.
+A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. Exile includes eight character types built on the seven roster rigs, the two player weapons, three environment models, four effect textures and the original manifest.
 
 ## Start on Windows
 
@@ -14,11 +14,102 @@ The expected file is `%USERPROFILE%\Godot\Godot_v4.5.1-stable_mono_win64\Godot_v
 .\play.ps1 -Godot "C:\path\to\Godot_v4.5.1-stable_mono_win64.exe"
 ```
 
+## Exile
+
+**Show-Exile.cmd** plays eight scripted shots of the new combat at 63–86% speed. They include a close look at the Stone Sword grip, Scourger’s Primal Spear, Varkhen’s ruptures, Grim Knight’s lightning barrage and the player using stolen techniques. The preview grants skills temporarily and leaves your save untouched.
+
+The cult branded the child untouchable and cast him out. Beggars raised him. He learned by watching the training yard and the mages, then trying what he saw when he needed to survive. His low guard leaves a hand free. A retreat hides a lunge, a kick creates room and a stolen move gets cleaner with practice.
+
+### First fight
+
+Press **Tab** to lock on. Try **G** to duck and cut upward, then **2** and left click to follow with a shot. Switch back with **1** and cut while airborne for a descending finish. A timed right click with the sword opens a short counter window. **F** boots an enemy away. **V** pushes back a group. **B** empties the loaded chambers in sequence, so use **R** in gun mode to reload afterward.
+
+| Key | Use |
+| --- | --- |
+| J | Pause and open the journal. Press J or Esc to return. |
+| Left and right arrows | Choose Street, Aura, Chamber or Stolen. |
+| Up and down arrows | Inspect a move, resource cost, condition and cooldown. |
+| F, G, V, B | In the journal, assign an unlocked move. In the field, cast it. Queue another during recovery. |
+| Enter | On a mastered move, cycle the secondary effect from another mastered move. Cycle past the last one to unlink. |
+| T | After one mastery, wield both weapons. Use X to shoot and Z to reload. Press T again to put the gun away. |
+| U | After three masteries, awaken at 30 HP or less, once per life. For eight seconds techniques are cheaper and stronger. Nearby casters lose access to magic for 3.5 seconds. |
+| F8 | Pause combat for the animation viewer. Up/down changes actor, left/right changes clip, H focuses hands, drag or scroll to look around. Space pauses, comma and period step through frames, R changes speed, Esc returns. |
+
+### Learning a technique
+
+Watch one of the listed moves twice within 28 metres, facing the teacher or locked on with an unobstructed view. Deflect the teacher or evade while locked on during the 2.4-second observation window. The journal records both requirements independently. Practice the copied move five times through its release. Each successful use lowers its cost and improves timing. Pairing adds a short follow-up effect such as a ward, a flank step or a projectile.
+
+The journal saves observation, mastery, pairings and shortcuts to Godot’s `user://banished-arts-v1.cfg`. Restarting the fight with F5 keeps learned moves. The game uses stamina for the ten street techniques, aura for seven aura techniques, and mana for nine chamber techniques and twelve stolen arts. Chamber Fusion requires consecutive fire and lightning rounds. Execution Round requires a full cylinder. Scavenger’s Execution needs a marked target nearby. It borrows a removable weapon when available and uses the Stone Sword against unarmed opponents or integrated weapon meshes.
+
+### New enemy attacks
+
+| Enemy | Watch for |
+| --- | --- |
+| Varkhen | Cataclysm erupts in a line. Move across it. Wolf Pursuit has three descending impacts. Blood Moon sends eight crescents outwards. He can grab and throw, delay an aftershock and enter a faster phase at half health. |
+| Grim Knight | Thunder Cage punishes crossing its perimeter. Judgement tracks four successive positions. A lightning double delays a strike. Reversal reflects a shot. Heaven Piercer launches and follows. Hundred Fists is a rapid 15-hit barrage with a heavy finish. |
+| Scourger | Dodge the outgoing and returning Primal Spear. Watch for a vault, impale, three-part cyclone, circling hunt, projectile-clearing gust and low-health frenzy. |
+| King’s Demon | Leave fallen bodies before they erupt. Break sight to interrupt life drain. Watch for possession, bone armor, a sacrificial heal and a hand rising from the ground. |
+
+**Primal Spear credit.** [Primal Spear](https://sketchfab.com/3d-models/primal-spear-44bd2bb12b2a48c281dc72ac4a89d21c) by [Netraraj](https://sketchfab.com/Netraraj). The public project includes a built-in spear. If you have the original Exile download, copy `assets/models/primal_spear.glb` into the same folder in this checkout to use the supplied model automatically. Both versions have the same 3.54 m reach and grip. The optional file stays outside version control.
+
+## Flow
+
+Run **Show-Flow.cmd** to watch seven in-engine demonstrations. Press **Esc** to exit. The camera follows the Stone Sword from guard through a sprint and linked cuts, then shows the aerial draw, spear vault, four crimson releases, shoulder roll, mage flight and pin escape. The first five shots play at 72–83% speed for review. The last two run at combat speed. Inputs in the preview are scripted. Use **Play.cmd** for regular play.
+
+- The player carries the weapon low on the right during a run. In a two-handed stance, the right palm leads near the guard and the other hand sits farther down the hilt. Some turning cuts and thrusts release the support hand. A missed swing follows through farther. On contact, the shoulder yields and hard blocks can move the player back slightly.
+- Grim Knight drives a knee upward while drawing the Demon Sword and reverses the lead leg for a spear vault. Varkhen recoils separately from each crimson release. The fourth push is the strongest. The Crimson Magus shifts leg and ankle angles during hovering, casting and dashing.
+- An undead soldier varies the pace of pursuit, then shortens the approach into sword range. A rolling enemy folds at the shoulder, rotates over the tucked torso and recovers on the exit step.
+- During Scourger’s pin, **W** raises the forearms and tucks the chin, **A** and **D** twist opposite shoulders away, and **S** arches back. Follow the letter displayed on the HUD. Five successful responses earn a kick and recovery. Fewer than five trigger the ordinary escape roll if the player survives.
+
+## Relics
+
+Double-click **Show-Relics.cmd** for the seven-part combat preview. The first shot slows the sword study to 81% speed. The other shots use normal combat timing. **Esc** closes the preview.
+
+Equip the Stone Sword with **1**. Tap left mouse to continue an eight-cut chain. During the last 0.28 seconds of a light cut, you can queue the next cut or press **R** to end the chain. Each light cut costs 11 stamina. Save 27 for the finisher.
+
+| Input | Result |
+| --- | --- |
+| Left click → R | Stone Lift drives the edge upward and adds 12 posture damage on an unguarded hit. |
+| Two clicks → R | Stone Wheel can hit around the player as the blade turns. |
+| Three clicks → R | Stone Fall takes a long step and deals 18% more damage than the standing heavy. |
+| Perfect deflect → release guard → left click within 0.48 s | A quick counter thrust. An available deathblow takes priority. |
+| R from neutral or after the eighth cut | Heavy cleave. |
+
+Watch the color of the sword trail. A blue-white line traces the stone edge. **E** turns it amber and extends the cutting range. The leading boot steps into contact while the back heel follows the swing.
+
+**Spatial spear.** Grim Knight now opens with the spatial summon if you are within 8.3 m. It appears four times in his 17-action rotation. Additional opportunities have a 32% chance at 2.7 to 9 m after a ten-second cooldown. After the first two thrusts, he keeps the Gold Spear for 5.9 seconds. He can rush from range, circle through paired sweeps, vault into a downward thrust and use his close spear combinations. Watch his feet for the charge and dodge across its line. The faster teleport strikes belong to the six-second Lightning God state after Spear Rain.
+
+**Varkhen.** His original attacks remain in the rotation. A lateral roll can lead to a low spinning return or a jumping cleave. When he jumps away with a raised blade, expect four descending crescents spaced 0.33 seconds apart. Tap guard for each wave or move clear of the line.
+
+All enemies can roll or jump back when threatened on the ground and space permits. A successful evasive step starts a 2.55-second cooldown. During Scourger’s pin, watch the staff rise and answer the displayed direction before each impact. The player twists aside while the staff keeps its length and slides through the grip.
+
+The swords retain the supplied meshes and embedded textures under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Runtime adjustments set the grip, size and orientation and add glow to the Demon Sword.
+
+- [Stone Sword](https://sketchfab.com/3d-models/stone-sword-e56ac47793ae466689fa3d612216d2ee) by [Organization](https://sketchfab.com/organizationx)
+- [Demon Sword](https://sketchfab.com/3d-models/demon-sword-9b385527820545a39bacf4410297767c) by [kyrylyushkov](https://sketchfab.com/kyrylyushkov)
+
+## Grim Knight’s spears
+
+Double-click **Show-Spears.cmd** to watch the volleys, tenth spear and pickup at 65% speed. **Play.cmd** uses the original combat timing. The first nine projectiles and the separate spatial spear combo use Gold Spear. The tenth uses Egyptian Spear from its rune through its throw, pickup and Lightning God strikes.
+
+Both models are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The GLBs retain their original geometry and embedded metadata. The game adjusts their size, orientation and material glow at runtime.
+
+- [Gold Spear](https://sketchfab.com/3d-models/gold-spear-f67cdd808e224e9b8d682394a5608832) by [GrimDoom](https://sketchfab.com/GrimDoom)
+- [Egyptian Spear](https://sketchfab.com/3d-models/egyptian-spear-30c4408fb3094224a38e9c3f528f54ca) by [agrimor](https://sketchfab.com/agrimor)
+
+## Combat Renaissance
+
+Use **Show-Duels.cmd** for a five-part demonstration. The first two exchanges and the sword study run at 67% simulation speed. The rune volley and soldier pursuit run at combat speed. The sword and spear close-ups use a studio camera. The other encounters use gameplay lock-on.
+
+Use **Tab** or the middle mouse button to lock on. The camera tracks a point between the fighters. It draws closer at sword range, shifts across the shoulder to separate their silhouettes, and pulls back for slams, flight, spear rain and teleport attacks. A sphere sweep checks clearance against terrain and scenery.
+
+Grim Knight channels golden electricity through punches, kicks, summoned blades and runes. The six-second transformation adds brighter arcs, afterimages and flanking flashes. Successful parries vent the defender’s amber and the opponent’s elemental color. Each consecutive deflection within 0.61 seconds strengthens the release up to six increments. Blocks make a smaller discharge. These visual changes do not increase damage.
+
 ## Sword combat
 
 Double-click **Show-Runes.cmd** to see the new spear pickup and a half-speed comparison of blocks and timed deflects. Use **Show-Thunder.cmd** for a staged preview of the three boss fights. Press Esc to exit. For live combat, launch **Play.cmd**.
 
-Tap **right mouse** during the last 0.19 seconds before each melee hit. A perfect deflect preserves HP and posture, strains the attacker, and stops the action for 0.05 seconds. Each press catches one hit. Release and tap again for the next beat. Watch the hand and blade on impact. A deflect sweeps the strike to one side with an orange trail. Frontal deflects alternate left and right. Side strikes are redirected according to the incoming angle. Holding guard blocks subsequent frontal hits for 15% chip damage. The sword recoils under a light hit and glances sideways under a heavier one. The posture label shows GUARD before contact, then BLOCK or DEFLECT when the hit resolves. Guard also works against the crimson crescent, the golden spear throw and every lightning thrust, including flank attacks. Roll or blink clear of the other area spells.
+Tap **right mouse** during the last 0.19 seconds before each melee hit. A perfect deflect preserves HP and posture, strains the attacker, and stops the action for 0.05 seconds. Each press catches one hit. Release and tap again for the next beat. Watch the hand and blade on impact. Overhead, low, rising and thrusting attacks have dedicated redirects. Sweeps alternate according to the attack beat. Unclassified hits use the approach angle or alternate if centered. Holding guard blocks subsequent frontal hits for 15% chip damage. The sword recoils under a light hit and glances sideways under a heavier one. The posture label shows GUARD before contact, then BLOCK or DEFLECT when the hit resolves. Guard also works against the crimson crescent, the golden spear throw and every lightning thrust, including flank attacks. Roll or blink clear of the other area spells.
 
 Your amber gauge starts at 100. A blocked hit costs 1.4 times its damage in posture, with a minimum of 9. At zero, your guard breaks for 1.1 seconds. After one second without a hit, posture recovers at up to 16 per second, or 34 when guarding. Low health slows recovery. Taking 10 HP of unguarded damage in a rolling two-second window still causes the original one-second stagger.
 
@@ -32,15 +123,15 @@ An enemy free to react can slip sideways. The chance starts at 40%, rises by one
 
 **Bite escape.** A soldier can lunge up to 5.35 m while your poise is broken. If it catches you, press the single letter shown on screen. The next W, A, S or D appears after each answer. Green and red ticks show your previous results. Get eight of the ten random prompts right within six seconds. A wrong key from that set uses a prompt. Holding a key does not repeat it. Success staggers your attacker. Failure or timeout costs 5% of maximum HP. Only one soldier can grab you at a time, and other attacks cannot deal damage during the hold.
 
-**Crimson Magus.** Head left from spawn. Look for the red hood and gold crown. During a ten-second flight the mage can chain one to four short dashes when crowded or blocked. Dodge the fireball blast and the broad wind slice. Wait for the three-second red shield to fade before attacking. The mage lands for five seconds between flights.
+**Crimson Magus.** The third encounter features the Crimson Magus. Look for the red hood and gold crown. During a ten-second flight the mage can chain one to four short dashes when crowded or blocked. Dodge the fireball blast and the broad wind slice. The three-second hand ward tracks your position. The disc intercepts frontal lead, fire, lightning and blood arrows. Aim around the rim, attack from behind or close for a melee strike. The mage lands for five seconds between flights.
 
-**Grim Knight’s spear rain.** Vertical runes open behind Grim Knight. The spears slide out horizontally before turning toward their targets. Dodge three volleys of three. A golden rune releases the last spear beside his right arm. It hangs there for one second as he reaches out. He catches the shaft, raises it above his shoulder and throws it at you. His six-second Lightning God state starts at release. He teleports to the impact, takes the spear and attacks from multiple angles. Each flash warns of a thrust 0.21 seconds later. A lightning string contains five attacks. His gauntlets and spear can deflect 43% of incoming hits for 90% damage reduction.
+**Grim Knight’s spear rain.** Vertical runes open behind Grim Knight. The spears slide out horizontally before turning toward their targets. Dodge three volleys of three. A golden rune releases the Egyptian Spear beside his right arm. It hangs there for one second as he reaches out. He catches the shaft, raises it above his shoulder and throws it at you. His six-second Lightning God state starts at release. He teleports to the impact, takes the spear and attacks from multiple angles. Each flash warns of a thrust 0.21 seconds later. A lightning string contains five attacks. His gauntlets and spear can deflect 43% of incoming hits for 90% damage reduction.
 
-**Grim Knight’s greatsword.** He reaches into a rift during his jump, pulls out the blade, raises it over his shoulders, then drives it into the ground. Roll through the landing shockwave. When you stay close, he follows with a sweep, reverse slash and lunging stab. He can dodge 40% of lead shots and 20% of elemental shots while free to evade.
+**Grim Knight’s greatsword.** He reaches into a rift during his jump, pulls out the Demon Sword, raises it over his shoulders, then drives it into the ground. Roll through the landing shockwave. When you stay close, he follows with a sweep, reverse slash and lunging stab. He can dodge 40% of lead shots and 20% of elemental shots while free to evade.
 
 **Varkhen.** Watch the crimson sword for a traveling crescent and seven sweeps in two seconds. The flurry resolves the posture break on the final sweep. Guard four or more hits to earn the opening. Each eligible incoming hit has an 80% chance to meet an alternating blade parry that reduces damage by 90%. He can still blink sideways in black-violet mist against threatening shots.
 
-**The Scourger.** A green dash opens with a staff sweep. Expect a second sweep, thrust and crushing blow. A back-jump warns of a flying tackle. Roll, or blink as a gunner. If pinned, press the shown WASD key before each impact. The first directional answer counts. Each wrong or missed prompt costs 5 HP. Nine attacks take 3.7 seconds. Survive to roll free. Five or more correct answers stagger Scourger and deal 51 posture damage.
+**The Scourger.** A green dash opens with a staff sweep. Expect a second sweep, thrust and crushing blow. A back-jump warns of a flying tackle. Roll, or blink as a gunner. If pinned, press the shown WASD key before each impact. The first directional answer counts. Each wrong or missed prompt costs 5 HP. Nine attacks take 3.7 seconds. Survive to escape. Five or more correct answers kick Scourger off balance and deal 51 posture damage.
 
 **Undead.** The marksman escapes up to three times at close range, then relies on his bayonet. After nine seconds without an escape, his charges reset. Soldiers run into range and use three fast sword cuts. The second cut can break your poise if the first also landed.
 
@@ -50,16 +141,24 @@ Double-click **Show-Motion.cmd** for a looping studio view of all seven characte
 
 Grim Knight steps into a jab, drives through a rear cross and turns into a lead hook. Watch his front foot and the hand returning to guard between hits. His magic barrage alternates hands for seven rapid punches and ends with a heavy cross. Deflect the sequence or roll out of reach. To fight him, go right past the first barricade.
 
-The Assassin now opens with a forehand, follows with a backhand and finishes with a descending cut. Tap again during the latter part of the current swing to queue the next one. Press R for a heavy cleave. Right-click during the first third of a cut to cancel into guard.
+The Assassin chains a forehand, backhand, descending cut, rising cut, advancing thrust, wheel cut, return cut and crown cut. Each costs 11 stamina. The heavy cleave and execution use separate animations. Tap again during the latter part of the current swing to queue the next one. Press R for a heavy cleave. Right-click during the first third of a cut to cancel into guard.
 
 Varkhen now shifts backward, raises the sword, steps through the strike, then stays low while recovering. His slam hits at 0.95 seconds in a 1.85-second clip. Aura advances the animation faster, including its hit event.
 
 ## Cross the plains
 
-Ten enemies start on the field. Varkhen guards the road. The Grim Knight is across the right-hand barricade. Move farther right beyond the tower to find the Scourger. King's Demon is deep to the left with a marksman and four soldiers. The HUD guides you toward the nearest living enemy when you have no lock and the nearest target is over 12 m away.
+Fight five encounters in order. Each victory starts a two-second countdown. The next opponent appears near you, with a preference for open ground in your camera’s view. Press **Tab** to lock on again.
+
+1. Varkhen
+2. Grim Knight
+3. Crimson Magus
+4. The Scourger
+5. King’s Demon, one undead marksman and four cursed soldiers
+
+The final group fights together. Surviving undead keep fighting after the necromancer dies. Defeat the entire group to win. The HUD tracks encounters and individual defeats. F5 restarts at Varkhen.
 
 - Varkhen cycles through a delayed cleave, double sweep, Eclipse combo, slam and lunge. Watch the red shockwaves on his overhead slam.
-- The Grim Knight mixes ranged spells, teleport punches, kick and fist combinations and a summoned spear. Watch for the purple spatial rift.
+- The Grim Knight mixes ranged spells, teleport punches, kick and fist combinations and a summoned spear. Watch for the golden spatial rift.
 - King's Demon checks the five undead slots every 15 seconds. If one is empty, she can raise one casualty on her next summon. Interrupt her cast or defeat her first. The remaining army stays on the field.
 - The marksman fires a magic round every third shot and stabs at close range. The soldier and Scourger can deflect a sword strike. Each threatening shot can trigger one Scourger blink. After seven successful dodges, he needs seven seconds to recharge. A seven-second gap between dodges also resets a partial chain.
 
@@ -74,7 +173,7 @@ Clear all enemies to win. Continue exploring after victory or use **F5** to rese
 | Space or Shift | Roll for 23 stamina, invulnerable from 0.08 to 0.46 seconds |
 | 1 / 2 | Swordsman / Arcane Gunner |
 | Sword left / right click | Combo or deathblow / deflect or hold guard |
-| R with sword | Heavy cleave |
+| R with sword | Heavy cleave or combo finisher |
 | E | Toggle blade infusion and slice trunks or tower posts |
 | C | Spend 30 Aura to reinforce movement, attack speed and recovery for 7 seconds |
 | Gun left / right mouse | Fire / hold to aim |
@@ -92,7 +191,7 @@ The revolver accepts lead, fireball and lightning only. Fireball is the incendia
 
 ## Assets and implementation
 
-The seven character GLBs have been reanimated. The other bundled models and textures are unchanged. See [MOTION.md](assets/MOTION.md) for the revised clip list and [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the original rig specification. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The summoned spear is generated at SpearSocket_R. Impacts without supplied timestamps use clip-specific gameplay timing. Tune costs and damage in balance.cfg.
+The seven character GLBs contain 307 animations. Light and heavy cuts sample the moving blade against enemy capsules during the middle of each cut. Props, executions and enemy attack strings retain authored range and timing. Guard effects use the nearest point along the player blade to a weapon segment or attack anchor, so there can be a visual gap at maximum reach. The other bundled models and textures are unchanged. See [MOTION.md](assets/MOTION.md) for the revised clip list and [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the original rig specification. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The spatial Gold Spear attaches to SpearSocket_R. The Gold and Egyptian spears use a tip pivot and a length of 3.28 m. Impacts without supplied timestamps use clip-specific gameplay timing. The base spells use balance.cfg. The new techniques use Scripts/Combat/ArtBook.cs and Scripts/Entities/Exile.cs.
 
 The downloadable edition includes all seven character GLBs under `assets/models`. In a Git checkout, keep both Scourger archive parts together. The first build joins and extracts them automatically. Use the files in this release together. Substituting the earlier characters removes the added animation tracks. The optional Python tools rebuild the edited character files from the original seven GLBs and the motion capture files listed in the animation inventory. They are unnecessary for play.
 
@@ -111,6 +210,7 @@ For Linux with the .NET version of Godot available as godot, use the following.
 ```bash
 bash build-offline.sh
 godot --headless --fixed-fps 60 -- --smoke-test
+godot --headless --fixed-fps 60 -- --wave-test
 godot --path .
 ```
 
