@@ -1,11 +1,11 @@
 // MagiKill: Awakening — Advanced Sword Combat (no weapon binding)
-// Directional attacks, Half-Swording, Momentum-Based Damage, and Limb Injuries.
+// Directional openers, Half-Swording, Momentum-Based Damage, Limb Injuries & Midair Aura Step.
 public partial class PlayerController
 {
     public bool HalfSwording { get; private set; }
     public float LegInjury { get; private set; }
     public float ArmInjury { get; private set; }
-    public float MomentumBonus { get; private set; }
+    public float MomentumBonus { get; private set; } = 1;
     public bool SpellCompressed { get; internal set; }
     public bool AirStepReady { get; internal set; } = true;
     private float prevYawAwake, yawRateAwake, exhaustBreath;
@@ -19,6 +19,8 @@ public partial class PlayerController
         MomentumBonus = 1;
         SpellCompressed = false;
         AirStepReady = true;
+        exhaustBreath = 0;
+        ClearPhantomArsenal();
     }
 
     internal void HealInjuries()
@@ -33,23 +35,37 @@ public partial class PlayerController
         SpellCompressed = false;
     }
 
+    internal bool TryMidairAuraStep()
+    {
+        float ground = rig.MotionRig.FlatStage ? 0 : PlainsGenerator.Ground(Position.X, Position.Z);
+        if (IsOnFloor() || Position.Y <= ground + .35f || airborne > 0 || InFlight || !AirStepReady) return false;
+        if (!keys.Contains(Key.Space) || roll > 0 || stun > 0 || Broken > 0 || Aura.Energy < 10) return false;
+        AirStepReady = false;
+        keys.Remove(Key.Space);
+        Aura.Pay(10);
+        Velocity = new Vector3(Velocity.X, 9.4f, Velocity.Z);
+        game.Fx.AuraFoothold(Position - Y(.05f));
+        game.Sound.Play(Cue.Blink, .7f);
+        game.Message("AURA STEP", .55f);
+        return true;
+    }
+
     internal void AwakeningTick(float dt, Vector3 moveInput)
     {
-        // Track angular turn velocity for momentum damage
         yawRateAwake = Abs(AngleDifference(prevYawAwake, yaw)) / Max(dt, 1e-4f);
         prevYawAwake = yaw;
         lastMoveDirLocal = moveInput.IsZeroApprox() ? Vector3.Zero : GlobalBasis.Inverse() * moveInput;
 
-        // Toggle Half-Swording with Z in sword mode
-        if (!Gunner && keys.Contains(Key.Z))
+        // Toggle Half-Swording with Z in pure sword mode (Dual mode uses Z to reload offhand)
+        if (!Gunner && !Dual && keys.Contains(Key.Z))
         {
             HalfSwording = !HalfSwording;
             game.Sound.Play(Cue.Click, HalfSwording ? 1.15f : .85f);
             game.Message(HalfSwording ? "HALF-SWORD  •  Armor-Piercing" : "STANDARD GRIP", .95f);
         }
-        if (Gunner && HalfSwording) HalfSwording = false;
+        if ((Gunner || Dual) && HalfSwording) HalfSwording = false;
 
-        // Compute live momentum multiplier (speed + falling + spin)
+        // Live momentum multiplier (speed + falling + spin)
         float spd = Flat(GetRealVelocity()).Length();
         float fallSpd = Max(0, -Velocity.Y);
         float spin = Clamp(yawRateAwake / 6.5f, 0, 1);
@@ -61,28 +77,23 @@ public partial class PlayerController
         LegInjury = Max(0, LegInjury - dt * healRate);
         ArmInjury = Max(0, ArmInjury - dt * healRate);
 
-        // Air-step reset on landing
         if (IsOnFloor()) AirStepReady = true;
+    }
 
-        // Midair Aura Step foothold (press Space in midair when ready and not already rolling)
-        if (!IsOnFloor() && airborne <= 0 && !InFlight && AirStepReady && keys.Contains(Key.Space) && Aura.Energy >= 10)
-        {
-            AirStepReady = false;
-            Aura.Pay(10);
-            Velocity = new Vector3(Velocity.X, 9.4f, Velocity.Z);
-            game.Fx.AuraFoothold(Position - Y(.05f));
-            game.Sound.Play(Cue.Blink, .7f);
-            game.Message("AURA STEP", .55f);
-        }
-
+    // Runs AFTER rig.Hero() and SwordPose() so procedural overlays are actually visible and never overwritten.
+    internal void AwakeningPose(float dt, Vector3 velocity)
+    {
         // Half-sword offhand slide onto blade
-        if (HalfSwording && !Gunner && !Dual && roll <= 0 && rig.Sword.Visible)
+        if (HalfSwording && !Gunner && !Dual && roll <= 0 && stun <= 0 && rig.Sword.Visible)
         {
             var gripMid = rig.BladeBase.Lerp(rig.Tip, .36f);
             rig.MotionRig.AimOffhand(gripMid, false);
         }
 
-        // Combat exhaustion heavier breathing when stamina or HP is low
+        // Subtle limp sway when legs are injured
+        rig.MotionRig.LimpSway(velocity, dt, LegInjury);
+
+        // Combat exhaustion heavier breathing when stamina or HP is low (uses safe overlay wrapping)
         if (Stamina < 28 || Hp < 35)
         {
             exhaustBreath += dt * (Stamina < 15 ? 5.6f : 3.9f);
@@ -99,13 +110,12 @@ public partial class PlayerController
         return lastMoveDirLocal.Z < 0 ? "StepThrust" : "RisingCut";
     }
 
-    internal void ApplyLimbInjury(float damage, Vector3 hitDir)
+    internal void ApplyLimbInjury(float damage, AttackLine? line = null)
     {
-        if (damage < 14) return;
+        if (damage < 14 || (Practice && !Mortal)) return;
         float sev = Clamp(damage / 140f, .06f, .28f);
-        // Alternating / directional injury: strong frontal/low hits hurt legs, side/guard hits hurt arms
-        float localY = hitDir.Y;
-        if (localY < -.15f || game.Rng.Randf() < .45f)
+        bool legHit = line == AttackLine.Low || (line == null && LegInjury < ArmInjury);
+        if (legHit)
         {
             LegInjury = Min(1, LegInjury + sev);
             if (LegInjury > .55f) game.Message("LEG INJURED  •  Slower Movement", .9f);

@@ -35,6 +35,7 @@ public sealed class CharacterModel
     private readonly BoneAttachment3D[] attachments;
     private readonly Node3D? scourgerArmature;
     private readonly Quaternion homeOrientation;
+    private readonly Dictionary<string, int[]> droppedRotations = [];
     public string Clip { get; private set; } = "";
     public float Length(string clip) => (float)Player.GetAnimation(clip).Length;
     public CharacterModel(Node3D parent, Role role)
@@ -72,8 +73,26 @@ public sealed class CharacterModel
         if (role == Role.Demon) DemonSkin.Correct(Parts.Single());
         foreach (var n in Body.FindChildren("*", "Node3D", true, false).OfType<Node3D>())
             Sockets[n.Name.ToString()] = n;
+        string[] guardedBones = ["Hips", "Chest", "Cloak_Top", "Cloak_Mid", "Cloak_Bot"];
+        var guardedIds = guardedBones.Select(b => (Name: b, Id: Bones.FindBone(b))).Where(x => x.Id >= 0).ToArray();
         foreach (var name in Player.GetAnimationList())
-            Player.GetAnimation(name).LoopMode = name is "StreetGuard" or "PinnedGuard" or "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+        {
+            var anim = Player.GetAnimation(name);
+            anim.LoopMode = name is "StreetGuard" or "PinnedGuard" or "BraceBite" or "BiteHold" or "CrimsonHover" or "Idle" or "Run" or "Walk" or "AimRevolver" or "ForwardLeft" or "ForwardRight" or "BackLeft" or "BackRight" or "StrafeLeft" or "StrafeRight" or "Retreat" or "HoverTurn" or "GuardStep" or "Bound" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+            if (guardedIds.Length > 0)
+            {
+                var tracked = new HashSet<string>();
+                for (int t = 0; t < anim.GetTrackCount(); t++)
+                {
+                    if (anim.TrackGetType(t) != Animation.TrackType.Rotation3D) continue;
+                    string path = anim.TrackGetPath(t).ToString();
+                    int sep = path.IndexOf(':');
+                    if (sep >= 0) tracked.Add(path[(sep + 1)..]);
+                }
+                var missing = guardedIds.Where(g => !tracked.Contains(g.Name)).Select(g => g.Id).ToArray();
+                if (missing.Length > 0) droppedRotations[name] = missing;
+            }
+        }
         // Object_83's vertices are offset from the rifle node's origin. Use the
         // actual barrel and bayonet endpoints in that node's local coordinates.
         if (role == Role.Marksman)
@@ -105,6 +124,11 @@ public sealed class CharacterModel
         }
         if(name=="Parry" && Bones.FindBone("Index1_R")>=0 && Player.CurrentAnimationPosition+dt*speed>=Length(name))
             Player.Seek(.18+Player.CurrentAnimationPosition-Length(name),true);
+        // Reset core bones whose constant rest tracks Godot dropped on GLTF import
+        // so prior clips or procedural overlays can never stick or accumulate.
+        if (droppedRotations.TryGetValue(name, out var resetIds))
+            foreach (int id in resetIds)
+                Bones.SetBonePoseRotation(id, Bones.GetBoneRest(id).Basis.GetRotationQuaternion());
         Player.Advance(dt * speed);
         // Rear Attack keys a half-turn on the armature parent. Godot drops
         // constant tracks in the other clips, so an interrupted turn can stick.

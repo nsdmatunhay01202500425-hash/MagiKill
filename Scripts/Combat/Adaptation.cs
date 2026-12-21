@@ -6,6 +6,13 @@ public partial class PlayerController
     private readonly List<Node3D> phantomWeapons = [];
     private float phantomArsenalTime, phantomFireWait;
 
+    internal void ClearPhantomArsenal()
+    {
+        phantomArsenalTime = 0;
+        foreach (var w in phantomWeapons) if (GodotObject.IsInstanceValid(w)) w.QueueFree();
+        phantomWeapons.Clear();
+    }
+
     internal void TickPhantomArsenal(float dt)
     {
         if (phantomArsenalTime <= 0) return;
@@ -64,10 +71,10 @@ public partial class PlayerController
         switch (id)
         {
             case Art.Thunderclap:
-                JumpSide(0, 0, false);
                 var leapGoal = Warp.Destination(this, capsule, Position + Forward * 4.8f);
                 fx.BoltStep(rig, Position, leapGoal);
                 Position = leapGoal;
+                blinkSafe = .19f;
                 fx.Lightning(Chest - Forward * 1.4f, Chest + Forward * 1.8f, .058f);
                 fx.Burst(Chest + Forward * .9f, "ffce27", 5.2f);
                 Cut(3.1f, 34 * artPower, .1f, 44, true, 12);
@@ -84,8 +91,6 @@ public partial class PlayerController
                 return true;
 
             case Art.PredatorPursuit:
-                for (int j = 0; j < 2; j++)
-                    JumpSide(j == 0 ? 1 : -1, 3.2f, true);
                 fx.Quake(Position + Forward * 1.1f);
                 fx.ScorchMark(Position + Forward * 1.1f, "19ff6e", 1.7f);
                 Cut(3.8f, 44 * artPower, -.15f, 36, true, 6);

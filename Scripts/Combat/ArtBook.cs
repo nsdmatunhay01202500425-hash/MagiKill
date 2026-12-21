@@ -80,26 +80,27 @@ public sealed class ArtBook
     public int Mastered=>All.Count(a=>a.Stolen && Master(a.Id));
     public bool CrimsonThunderUnlocked=>Master(Art.Crescent) && (Master(Art.StormFist) || Master(Art.Flash));
     public bool Master(Art a)=>Practice[(int)a]>=5;
-    public bool Ready(Art a)=>!All[(int)a].Stolen || (a==Art.CrimsonThunder?CrimsonThunderUnlocked:Seen[(int)a]>=2 && Understood[(int)a]);
-    public string AdaptationStage(Art a)
-    {
-        int i=(int)a;
-        if(!All[i].Stolen)return "INNATE";
-        if(a==Art.CrimsonThunder)return CrimsonThunderUnlocked?"EVOLUTION":"LOCKED  •  Master Crescent + Lightning";
-        if(Seen[i]<2)return $"OBSERVATION  {Seen[i]}/2";
-        if(!Understood[i])return "COMPREHENSION  •  Defend/Evade";
-        if(Practice[i]<3)return $"IMITATION  {Practice[i]}/5";
-        if(Practice[i]<5)return $"REFINEMENT  {Practice[i]}/5";
-        return Links.ContainsKey(a)?"EVOLUTION":"MASTERED";
-    }
+    public bool Ready(Art a)=>!All[(int)a].Stolen || (a==Art.CrimsonThunder && CrimsonThunderUnlocked) || (Seen[(int)a]>=2 && Understood[(int)a]);
     public string Status(Art a)
     {
         int i=(int)a;
         if(!All[i].Stolen)return "READY";
-        if(a==Art.CrimsonThunder)return CrimsonThunderUnlocked?"EVOLUTION  •  READY":"Master Crimson Aura + Lightning";
-        if(!Ready(a))return AdaptationStage(a);
+        if(a==Art.CrimsonThunder && CrimsonThunderUnlocked)return Links.ContainsKey(a)?"EVOLVED + "+All[(int)Links[a]].Title:"EVOLUTION  •  READY";
+        if(Seen[i]<2)return $"OBSERVATION  {Seen[i]}/2";
+        if(!Understood[i])return "COMPREHENSION  •  Defend/Evade";
         if(Links.TryGetValue(a,out var b))return "EVOLVED + "+All[(int)b].Title;
-        return AdaptationStage(a);
+        if(Practice[i]<3)return $"IMITATION  {Practice[i]}/5";
+        if(Practice[i]<5)return $"REFINEMENT  {Practice[i]}/5";
+        return "MASTERED";
+    }
+    internal void UnlockCrimsonThunder()
+    {
+        Practice[(int)Art.Crescent]=Max(Practice[(int)Art.Crescent],5);
+        Practice[(int)Art.StormFist]=Max(Practice[(int)Art.StormFist],5);
+        Seen[(int)Art.CrimsonThunder]=2;
+        Understood[(int)Art.CrimsonThunder]=true;
+        Practice[(int)Art.CrimsonThunder]=5;
+        Save();
     }
     internal void Training()
     {

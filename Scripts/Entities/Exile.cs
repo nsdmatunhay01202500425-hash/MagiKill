@@ -116,13 +116,15 @@ public partial class PlayerController
         float lunge=a.Id switch{
             Art.Sweep=>Push(.13f,.49f,1.8f), Art.Shoulder=>Push(.08f,.46f,2.26f),
             Art.Rat=>Push(.17f,.62f,2.44f),Art.Step=>Push(.03f,.89f,4.8f),Art.Slam=>Push(.06f,.71f,5.7f),
+            Art.HeavenSplitter=>Push(.06f,.58f,3.6f),Art.AuraStepAir=>Push(.18f,.85f,4.2f),
             Art.Primal or Art.Spatial=>Push(.12f,.54f,2.25f),Art.StormFist or Art.Swift=>Push(.06f,.64f,3.6f),
             Art.Kick or Art.Pommel or Art.Reverse or Art.Scavenge=>Push(.1f,.46f,1.1f),_=>0};
-        if(lunge>0 && quarry!=null && a.Id!=Art.Step)lunge=Min(lunge,Max(0,(Flat(quarry.Position-Position).Length()-.99f)/dt));
+        if(lunge>0 && quarry!=null && a.Id is not (Art.Step or Art.AuraStepAir))lunge=Min(lunge,Max(0,(Flat(quarry.Position-Position).Length()-.99f)/dt));
         if(a.Id==Art.Rat && u is >.12f and <.45f)blinkSafe=.045f;
         if(snared>0)lunge=0;
         if(a.Id==Art.Step)game.Fx.Footfall(Position,path*7);
-        float height=a.Id==Art.Slam?1.9f*Sin(Pi*Clamp((u-.07f)/.63f,0,1)):0;
+        float height=a.Id==Art.Slam?1.9f*Sin(Pi*Clamp((u-.07f)/.63f,0,1)):
+            a.Id==Art.HeavenSplitter?1.65f*Sin(Pi*Clamp((u-.05f)/.58f,0,1)):0;
         Velocity=path*lunge+Y(height>0?Clamp((fromArt.Y+height-Position.Y)/dt,-22,18):ExileGravity(dt));
         MoveAndSlide();
         rig.Hero(dt,0,-1,0,false,a.Round && !Dual,pitch,recoil,false,false,shot,Cylinder.Angle,reaction:a.Clip);
@@ -171,7 +173,13 @@ public partial class PlayerController
                 Cut(pole?3.88f:2.75f,pole?33:21,a.Id==Art.Primal?.05f:.24f,10);
             }
         }
-        else if(At(a.Id switch {Art.Slam=>.705f,Art.Delay=>.676f,Art.Sweep=>.49f,_ when a.Round=>.18f,_=>.46f}))
+        else if(a.Id==Art.PredatorPursuit)
+        {
+            if(At(.16f))JumpSide(1,3.2f,true);
+            if(At(.36f))JumpSide(-1,3.2f,true);
+            if(At(.56f))Release(a);
+        }
+        else if(At(a.Id switch {Art.Slam=>.705f,Art.HeavenSplitter=>.61f,Art.Delay=>.676f,Art.Sweep=>.49f,_ when a.Round=>.18f,_=>.46f}))
             Release(a);
         if(Casting==null)return true;
         if(At(.8f) && a.Stolen)

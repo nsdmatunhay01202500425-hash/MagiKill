@@ -26,7 +26,7 @@ public sealed partial class VfxManager
         public readonly HashSet<EnemyKnight> Checked = [];
         public float Life = 3;
     }
-    private sealed record Pending(ArcaneSeal Seal, Spell Spell, Vector3 Origin, Vector3 Direction, KnightRig? Rig);
+    private sealed record Pending(ArcaneSeal Seal, Spell Spell, Vector3 Origin, Vector3 Direction, KnightRig? Rig, bool Compressed = false);
     private sealed class Fragment(Node3D node, Vector3 velocity, Vector3 angular, float life)
     {
         public readonly Node3D Node = node;
@@ -156,13 +156,14 @@ public sealed partial class VfxManager
         MageShots++; Sparks(p, "ffae19", 24); Wave(p, dir, "ffe997", 2.5f);
         Projectile(p, dir, 17, true); g.Sound.Play(Cue.Thunder, .51f);
     }
-    private void Projectile(Vector3 from, Vector3 dir, float power, bool hostile)
+    private void Projectile(Vector3 from, Vector3 dir, float power, bool hostile, bool compressed = false)
     {
         var n = Pivot(g, from);
-        if(hostile)Oval(n,ColorMat("ffae19"),default,Vector3.One*.139f);
+        float size = compressed ? .62f : 1f;
+        if(hostile)Oval(n,ColorMat("ffae19"),default,Vector3.One*.139f*size);
         else
         {
-            Oval(n,ColorMat("ffe5a0"),default,Vector3.One*.074f);
+            Oval(n,ColorMat("ffe5a0"),default,Vector3.One*.074f*size);
             var flame=new ShaderMaterial{Shader=new Shader{Code="""
                 shader_type spatial;
                 render_mode blend_add, unshaded, depth_draw_never;
@@ -174,12 +175,12 @@ public sealed partial class VfxManager
                     ALPHA=.15+.76*f;
                 }
                 """}};
-            Oval(n,flame,default,Vector3.One*.183f);
+            Oval(n,flame,default,Vector3.One*.183f*size);
         }
-        Add(n, new OmniLight3D { LightColor = new(hostile ? "ffae19" : "ff6d25"), LightEnergy = 3, OmniRange = 4 });
-        shots.Add(new(n, dir * (hostile ? 13 : 25), power, hostile){Eligible=!hostile});
+        Add(n, new OmniLight3D { LightColor = new(hostile ? "ffae19" : "ff6d25"), LightEnergy = compressed ? 4.2f : 3, OmniRange = 4 });
+        shots.Add(new(n, dir * (hostile ? 13 : compressed ? 37.5f : 25), power, hostile){Eligible=!hostile});
     }
-    public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null)
+    public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null, bool compressed = false)
     {
         g.Sound.Play(Cue.Click, .65f);
         if (spell.Type == DamageType.Physical)
@@ -198,10 +199,10 @@ public sealed partial class VfxManager
         }
         bool fire = spell.Type == DamageType.Fire;
         string color = fire ? "ff7a1a" : "6ee7ff";
-        var seal = new ArcaneSeal(g, sealShader, fire ? SealKind.Fire : SealKind.Lightning, from + dir * .12f, dir, .85f, .08f, .35f,
+        var seal = new ArcaneSeal(g, sealShader, fire ? SealKind.Fire : SealKind.Lightning, from + dir * .12f, dir, compressed ? .55f : .85f, compressed ? .045f : .08f, .35f,
             color, fire ? "ffd580" : "ffffff", fire ? fireCircle : lightningCircle);
         Flash(seal.Center, color, 2, .14f);
-        SpellCircles++; seals.Add(seal); pending.Add(new(seal, spell, from, dir, rig));
+        SpellCircles++; seals.Add(seal); pending.Add(new(seal, spell, from, dir, rig, compressed));
         for (int i = 0; i < 21; i++) particles.Emit(seal.Center, Jitter() * 1.67f, color, .017f, R(.13f, .4f), .6f, 1, 2, stretch: .63f);
     }
     private void Launch(Pending q, Vector3 from)
@@ -213,7 +214,7 @@ public sealed partial class VfxManager
         Wave(LastSealCenter, dir, color, 1.96f); Flash(from, color, 4, .17f);
         if (fire)
         {
-            Projectile(from, dir, q.Spell.Power, false); g.Sound.Play(Cue.Fire, .52f); return;
+            Projectile(from, dir, q.Spell.Power, false, q.Compressed); g.Sound.Play(Cue.Fire, .52f); return;
         }
         foreach (var e in g.Enemies) e.Evade(from, dir, 83, true);
         var (body, p) = DamageSystem.Ray(g.Player, from, from + dir * 83);
@@ -238,7 +239,7 @@ public sealed partial class VfxManager
             if (q.Rig != null && q.Rig.Gun.Visible && q.Rig.Muzzle.DistanceTo(from) < .64f &&
                 DamageSystem.Ray(g.Player, g.Player.Chest, q.Rig.Muzzle, 3).Body == null) from = q.Rig.Muzzle;
             q.Seal.Face(from + q.Direction * .12f, q.Direction);
-            if (q.Seal.Age < .08f) continue;
+            if (q.Seal.Age < (q.Compressed ? .045f : .08f)) continue;
             Launch(q, from); pending.RemoveAt(i);
         }
         for (int i = shots.Count - 1; i >= 0; i--)

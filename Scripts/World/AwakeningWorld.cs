@@ -28,6 +28,13 @@ public sealed class AwakeningWorld
         BuildRainSystem();
     }
 
+    private static void SolidBox(Node3D parent, Material mat, Vector3 size, Vector3 pos, Vector3 rot = default)
+    {
+        var body = Add(parent, new StaticBody3D { Position = pos, Rotation = rot, CollisionLayer = 2 });
+        Box(body, mat, size, Vector3.Zero);
+        Collider(body, new BoxShape3D { Size = size }, Vector3.Zero);
+    }
+
     private void BuildLandmarks()
     {
         var stone = g.Art.Stone;
@@ -41,31 +48,28 @@ public sealed class AwakeningWorld
             var hz = (i % 2) * 5.2f;
             var house = Pivot(village, V(hx, 0, hz));
             house.Rotation = Y((i - 1) * .28f);
-            Box(house, wood, V(4.2f, 2.8f, .28f), V(0, 1.4f, -2.0f));
-            Box(house, stone, V(.28f, 2.2f, 4.0f), V(-2.0f, 1.1f, 0));
-            Box(house, stone, V(.28f, 1.7f, 4.0f), V(2.0f, .85f, 0));
-            // Slanted ruined roof planks
-            var roof = Box(house, wood, V(4.8f, .16f, 2.9f), V(0, 3.0f, -.8f));
-            roof.Rotation = V(.36f, 0, 0);
+            SolidBox(house, wood, V(4.2f, 2.8f, .28f), V(0, 1.4f, -2.0f));
+            SolidBox(house, stone, V(.28f, 2.2f, 4.0f), V(-2.0f, 1.1f, 0));
+            SolidBox(house, stone, V(.28f, 1.7f, 4.0f), V(2.0f, .85f, 0));
+            SolidBox(house, wood, V(4.8f, .16f, 2.9f), V(0, 3.0f, -.8f), V(.36f, 0, 0));
         }
 
         // 2. Destroyed Knight Fortress (32, -30)
         var fort = Pivot(g, PlainsGenerator.Land(32, -30));
-        Box(fort, stone, V(2.6f, 6.2f, 2.6f), V(-4.2f, 3.1f, 0));
-        Box(fort, stone, V(2.6f, 5.1f, 2.6f), V(4.2f, 2.55f, 0));
-        var lintel = Box(fort, stone, V(10.6f, 1.2f, 2.2f), V(0, 5.9f, 0));
-        lintel.Rotation = V(0, 0, -.09f);
+        SolidBox(fort, stone, V(2.6f, 6.2f, 2.6f), V(-4.2f, 3.1f, 0));
+        SolidBox(fort, stone, V(2.6f, 5.1f, 2.6f), V(4.2f, 2.55f, 0));
+        SolidBox(fort, stone, V(10.6f, 1.2f, 2.2f), V(0, 5.9f, 0), V(0, 0, -.09f));
         for (int i = -2; i <= 2; i++)
-            Box(fort, stone, V(.9f, 1.1f, .9f), V(i * 2.1f, 6.9f, 0));
+            SolidBox(fort, stone, V(.9f, 1.1f, .9f), V(i * 2.1f, 6.9f, 0));
 
         // 3. Underground Cult Sanctuary Entrance (-6, -42)
         var cult = Pivot(g, PlainsGenerator.Land(-6, -42));
         var dark = Mat("1a1416", .2f, .95f);
         var glowRed = Glow("ff1a2e", 3.6f);
-        Box(cult, stone, V(1.6f, 4.2f, 3.2f), V(-2.8f, 2.1f, 0));
-        Box(cult, stone, V(1.6f, 4.2f, 3.2f), V(2.8f, 2.1f, 0));
-        Box(cult, stone, V(7.4f, 1.1f, 3.4f), V(0, 4.4f, 0));
-        Box(cult, dark, V(4.1f, 3.8f, .4f), V(0, 1.9f, .8f));
+        SolidBox(cult, stone, V(1.6f, 4.2f, 3.2f), V(-2.8f, 2.1f, 0));
+        SolidBox(cult, stone, V(1.6f, 4.2f, 3.2f), V(2.8f, 2.1f, 0));
+        SolidBox(cult, stone, V(7.4f, 1.1f, 3.4f), V(0, 4.4f, 0));
+        SolidBox(cult, dark, V(4.1f, 3.8f, .4f), V(0, 1.9f, .8f));
         // Twin crimson sanctuary braziers
         foreach (int s in new[] { -1, 1 })
         {
@@ -147,8 +151,8 @@ public sealed class AwakeningWorld
     public void Tick(float dt)
     {
         weatherClock += dt;
-        // Cycle overcast dusk -> thunderstorm every ~55 seconds
-        bool nowStorm = (weatherClock % 55f) > 22f;
+        // Cycle overcast dusk (50s) -> thunderstorm (25s)
+        bool nowStorm = (weatherClock % 75f) > 50f;
         if (nowStorm != Storming)
         {
             Storming = nowStorm;
@@ -171,17 +175,13 @@ public sealed class AwakeningWorld
         }
 
         // Hidden Martial Arts Master interactive Evolution Trial
-        if (masterNpc != null && g.Player.Position.DistanceTo(masterNpc.GlobalPosition) < 5.0f)
+        if (masterNpc != null && !g.Paused && g.Player.Hp > 0 && g.Player.Grappler == null && !g.Player.Book.Open &&
+            g.Player.Position.DistanceTo(masterNpc.GlobalPosition) < 5.0f)
         {
             if (g.Toast == "") g.Message("I  ·  MASTER'S EVOLUTION TRIAL (Crimson Thunder)", 1.2f);
             if (Input.IsKeyPressed(Key.I) && !g.Player.Book.CrimsonThunderUnlocked)
             {
-                var b = g.Player.Book;
-                b.Practice[(int)Art.Crescent] = 5;
-                b.Practice[(int)Art.StormFist] = 5;
-                b.Practice[(int)Art.CrimsonThunder] = 5;
-                b.Seen[(int)Art.CrimsonThunder] = 2;
-                b.Understood[(int)Art.CrimsonThunder] = true;
+                g.Player.Book.UnlockCrimsonThunder();
                 g.Player.HealInjuries();
                 g.Fx.AuraFoothold(masterNpc.GlobalPosition);
                 g.Fx.Lightning(g.Player.Chest + Y(9), g.Player.Position, .075f);

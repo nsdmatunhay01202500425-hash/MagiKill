@@ -30,7 +30,7 @@ public partial class HudOverlay
         DrawRect(new(x,y,1058,676),new Color("10151bf9"));DrawRect(new(x+5,y+5,1048,666),new Color("907453"),false,1);
         Text("THE  BANISHED     /     FIELD NOTES",x+37,y+42,14,gold);
         Text("Stolen Arts",x+34,y+89,36,ivory);
-        Text($"{b.Mastered}  /  12     MASTERED",x+818,y+47,15,gold);
+        Text($"{b.Mastered}  /  {ArtBook.All.Count(a=>a.Stolen)}     MASTERED",x+818,y+47,15,gold);
         Text("J    Return to the field",x+818,y+80,15,muted);
         string[] sections=["Street","Aura","Chamber","Stolen"];
         for(int n=0;n<4;n++)
@@ -39,16 +39,21 @@ public partial class HudOverlay
             Text(sections[n],at,y+132,19,b.Page==n?gold:muted);
             if(n==b.Page)DrawRect(new(at,y+144,88,2),gold);
         }
-        for(int i=0;i<b.Size;i++)
+        int visible = Min(12, b.Size);
+        int offset = Clamp(b.Row - visible / 2, 0, Max(0, b.Size - visible));
+        for(int k=0;k<visible;k++)
         {
+            int i = offset + k;
             var a=ArtBook.All[b.Start+i];
-            float v=y+179+i*33;
+            float v=y+179+k*33;
             if(i==b.Row){DrawRect(new(x+26,v-23,470,31),selected);DrawRect(new(x+26,v-23,3,31),gold);}
             Text((i+1).ToString("00"),x+41,v,12,gold);
             Text(a.Title,x+79,v,16,b.Ready(a.Id)?ivory:muted);
             int slot=Array.IndexOf(b.Slots,a.Id);
             Text(slot<0?b.Ready(a.Id)?"":"Learn":ArtBook.Keys[slot].ToString(),x+422,v,14,new Color(a.Color));
         }
+        if (offset > 0) Text("▲", x + 480, y + 165, 12, gold);
+        if (offset + visible < b.Size) Text("▼", x + 480, y + 566, 12, gold);
         float dx=x+539;
         DrawLine(new(dx-22,y+120),new(dx-22,y+563),new Color("514536"));
         var art=b.Pick;var tint=new Color(art.Color);

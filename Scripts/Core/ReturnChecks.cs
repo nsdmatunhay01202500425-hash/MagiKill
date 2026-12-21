@@ -74,7 +74,7 @@ public sealed partial class SmokeTest
         PlayerFrames(2);Check(P.Aura.Body>0,"held C activates body aura at half a second");
         P.Read(new InputEventKey{Keycode=Key.C,Pressed=false});
         P.Rehearse();P.EnablePractice();
-        Check(P.Book.Mastered==12 && ArtBook.All.All(a=>P.Book.Ready(a.Id)) && P.CanDual,"all arts and dual wielding ready");
+        Check(P.Book.Mastered==ArtBook.All.Count(a=>a.Stolen) && ArtBook.All.All(a=>P.Book.Ready(a.Id)) && P.CanDual,"all arts and dual wielding ready");
         P.Hp=7;P.ArcaneDamage(150);
         Check(P.Hp==1 && P.Broken>0,"immortal on direct damage, poise still breaks");
         P.ResetEncounter();Stage(dummy,2);P.Hp=1;Guard();PlayerFrames(16);P.Receive(dummy,12);
@@ -108,5 +108,20 @@ public sealed partial class SmokeTest
         }
         Check(P.Rig.Model.Clip=="Walk" && minHeight>.025f && peak<.06f,$"walk, lowest sword tip {minHeight:F2}m, peak elbow step {peak:F3}m");
         P.Position=start;P.Rig.MotionRig.FlatStage=false;
+        // Regression check: standing in Gunner mode at low stamina/HP must never compound Chest/Cloak pitch into a 360 flip.
+        P.Rehearse(); KeyDown(Key.Key2); PlayerFrames(30);
+        P.Hp=20; P.Stamina=5;
+        var sk = P.Rig.Model.Bones;
+        int chestId = sk.FindBone("Chest"), cloakId = sk.FindBone("Cloak_Top"), hipsId = sk.FindBone("Hips");
+        float maxChest = 0, maxCloak = 0, maxHips = 0;
+        for (int i = 0; i < 180; i++)
+        {
+            P.Stamina = 5; P.Tick(Dt); Fx.Tick(Dt);
+            maxChest = Max(maxChest, sk.GetBonePoseRotation(chestId).AngleTo(sk.GetBoneRest(chestId).Basis.GetRotationQuaternion()));
+            maxCloak = Max(maxCloak, sk.GetBonePoseRotation(cloakId).AngleTo(sk.GetBoneRest(cloakId).Basis.GetRotationQuaternion()));
+            maxHips = Max(maxHips, sk.GetBonePoseRotation(hipsId).AngleTo(sk.GetBoneRest(hipsId).Basis.GetRotationQuaternion()));
+        }
+        Check(P.Gunner && P.Rig.Model.Clip == "AimRevolver" && maxChest < .45f && maxCloak < .65f && maxHips < .25f,
+            $"gunner idle chest/cloak/hips bounded ({maxChest:F2}, {maxCloak:F2}, {maxHips:F2} rad)");
     }
 }

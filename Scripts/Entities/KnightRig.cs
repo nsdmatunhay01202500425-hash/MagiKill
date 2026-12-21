@@ -78,9 +78,18 @@ public sealed class KnightRig
             edge.Scale = V(1, a.DistanceTo(b), 1);
         }
     }
+    public void AimGun(float pitch, float recoil, float open, float angle, float shot)
+    {
+        var barrel = Root.GlobalBasis * Basis.FromEuler(V(pitch + recoil * .37f + .45f * open, .7f * open, -.85f * open));
+        MotionRig.FitPistol(false, barrel);
+        Gun.GlobalBasis = barrel;
+        Drum.Rotation = V(0, 0, angle);
+        Hammer.Rotation = V(-.68f * SmoothStep(.21f, .34f, shot), 0, 0);
+        MotionRig.SupportGun(Model.Clip == "Reload" ? .97f : Model.Clip is "AimRevolver" or "ShootRecoil" ? .86f : .62f);
+    }
     public void Hero(float dt, float speed, float phase, float length, bool guard, bool gun, float pitch, float recoil,
         bool rolling, bool reverse, float shot, float angle, Vector3 travel = default, string attack = "SwordSlash",
-        bool loading = false, string? reaction = null, float rollRate = 1)
+        bool loading = false, string? reaction = null, float rollRate = 1, bool restartShot = false)
     {
         Gun.Visible = gun; Sword.Visible = !gun;
         string? clip = reaction ?? (rolling ? "DodgeRoll" : guard ? "Parry" : phase >= 0 ? attack : gun && shot > 0 ? "ShootRecoil" : gun && loading ? "Reload" : null);
@@ -89,17 +98,13 @@ public sealed class KnightRig
         {
             float rate = phase >= 0 && clip == attack ? Model.Length(clip) / length :
                 clip == "KickFree" ? rollRate : clip == "DodgeRoll" ? .65f / .62f * rollRate : 1;
-            Model.Play(clip, dt, rate, phase == 0 && dt > 0);
+            Model.Play(clip, dt, rate, (phase == 0 && dt > 0) || (restartShot && clip == "ShootRecoil"));
             MotionRig.Finish(dt);
         }
         if (gun)
         {
             float open = clip == "Reload" ? Sin(Pi * Clamp((float)Model.Player.CurrentAnimationPosition / 1.48f, 0, 1)) : 0;
-            var barrel=Root.GlobalBasis*Basis.FromEuler(V(pitch+recoil*.37f+.45f*open,.7f*open,-.85f*open));
-            MotionRig.FitPistol(false,barrel);
-            Gun.GlobalBasis=barrel;
-            Drum.Rotation = V(0, 0, angle);
-            Hammer.Rotation = V(-.68f * SmoothStep(.21f, .34f, shot), 0, 0);
+            AimGun(pitch, recoil, open, angle, shot);
         }
         else
         {

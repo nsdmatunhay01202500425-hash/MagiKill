@@ -1,49 +1,44 @@
-// MagiKill: Awakening — Procedural Cloth/Scarf Sway, Exhaustion Breathing,
-// Spellcasting Finger Articulation & Limb Injury Limp Sway.
+// MagiKill: Awakening — Non-compounding Procedural Pose Overlays
+// Uses rest/cached-pose wrapping (same pattern as BodyMotion.Drape) so bones whose
+// constant tracks Godot strips (e.g. Chest/Hips in AimRevolver) can never compound.
 public sealed partial class BodyMotion
 {
-    private float clothPhase, clothLag;
+    private float limpPhase;
+    private readonly Dictionary<int, (Quaternion original, Quaternion applied)> awakeWraps = [];
 
-    public void ClothAndHair(Vector3 velocity, float yawRate, float dt, float legInjury = 0)
+    private void ApplyOverlay(string bone, Quaternion delta)
+    {
+        if (!ids.TryGetValue(bone, out int id)) return;
+        var q = B.GetBonePoseRotation(id);
+        if (awakeWraps.TryGetValue(id, out var last) && q.IsEqualApprox(last.applied))
+            q = last.original;
+        var next = (delta * q).Normalized();
+        B.SetBonePoseRotation(id, next);
+        awakeWraps[id] = (q, next);
+    }
+
+    public void LimpSway(Vector3 velocity, float dt, float legInjury)
     {
         float spd = Flat(velocity).Length();
-        clothPhase += dt * (2.6f + spd * 1.15f);
-        clothLag = Lerp(clothLag, Clamp(spd * .09f, 0, .52f), 1 - Exp(-dt * 8));
-        float swingSide = Clamp(yawRate * .06f, -.28f, .28f);
-
-        foreach (string b in new[] { "Cloak_Top", "Cloak_Mid", "Cloak_Bot", "Scarf1_52", "Scarf2_51", "Scarf3_50" })
-        {
-            if (!ids.TryGetValue(b, out int id)) continue;
-            float amp = b.Contains("Bot") || b.Contains("3") ? 1.35f : b.Contains("Mid") || b.Contains("2") ? 1.0f : .55f;
-            float rx = clothLag * amp + .055f * amp * Sin(clothPhase + id * .4f);
-            float rz = swingSide * amp + .032f * amp * Cos(clothPhase * .7f + id * .3f);
-            B.SetBonePoseRotation(id, new Quaternion(Vector3.Right, rx) * new Quaternion(Vector3.Back, rz) * B.GetBonePoseRotation(id));
-        }
-
-        // Subtle limp sway when legs are injured
-        if (legInjury > .18f && spd > .2f && ids.TryGetValue("Hips", out int hip))
-        {
-            float limp = Sin(clothPhase * 1.4f) * .095f * legInjury;
-            B.SetBonePoseRotation(hip, new Quaternion(Vector3.Back, limp) * B.GetBonePoseRotation(hip));
-        }
+        if (legInjury <= .18f || spd <= .2f) return;
+        limpPhase += dt * (3.6f + spd * 1.4f);
+        float limp = Sin(limpPhase) * .085f * legInjury;
+        ApplyOverlay("Hips", new Quaternion(Vector3.Back, limp));
         model.Sync();
     }
 
     public void ExhaustionBreath(float phase, float intensity)
     {
         if (intensity <= .01f) return;
-        float heave = Sin(phase) * .075f * intensity;
-        if (ids.TryGetValue("Chest", out int chest))
-            B.SetBonePoseRotation(chest, new Quaternion(Vector3.Right, heave + .06f * intensity) * B.GetBonePoseRotation(chest));
-        if (ids.TryGetValue("Head", out int head))
-            B.SetBonePoseRotation(head, new Quaternion(Vector3.Right, .05f * intensity - heave * .45f) * B.GetBonePoseRotation(head));
+        float heave = Sin(phase) * .065f * intensity;
+        ApplyOverlay("Chest", new Quaternion(Vector3.Right, heave + .045f * intensity));
+        ApplyOverlay("Head", new Quaternion(Vector3.Right, .035f * intensity - heave * .45f));
         model.Sync();
     }
 
     public void PhaseTilt(string bone, Vector3 euler)
     {
-        if (!ids.TryGetValue(bone, out int id)) return;
-        B.SetBonePoseRotation(id, Basis.FromEuler(euler).GetRotationQuaternion() * B.GetBonePoseRotation(id));
+        ApplyOverlay(bone, Basis.FromEuler(euler).GetRotationQuaternion());
         model.Sync();
     }
 

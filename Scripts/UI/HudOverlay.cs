@@ -141,14 +141,6 @@ public partial class HudOverlay : Control
         Bar(32, 103, 207, 7, P.Mana / 100, "487fbe");
         if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
         Bar(32, 121, 207, 7, P.Aura.Energy / 100, "df9e36");
-        var badges = new List<string>();
-        if (P.HalfSwording) badges.Add("HALF-SWORD");
-        if (P.SpellCompressed) badges.Add("COMPRESSED");
-        if (P.MomentumBonus > 1.2f) badges.Add($"MOMENTUM +{(P.MomentumBonus - 1) * 100:F0}%");
-        if (P.LegInjury > .25f) badges.Add($"LEG {P.LegInjury * 100:F0}%");
-        if (P.ArmInjury > .25f) badges.Add($"ARM {P.ArmInjury * 100:F0}%");
-        if (badges.Count > 0) Text(string.Join("  ·  ", badges), 32, 145, 13, gold);
-        if (Game.WorldAtmosphere is { } wa) Text($"{wa.WeatherLabel}  ·  F11 Sanctum", 32, 165, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
         var fights=Game.Fights;
         if(Game.Arena==null)Text(fights==null?"THE  ASHEN  WATCH":$"ENCOUNTER    {fights.Number} / {fights.Count}", screen.X - 228, 46, 16, gold);
         if(fights is {Wait:>0} && P.Hp>0 && !Game.Paused && !P.Hints)
@@ -203,7 +195,15 @@ public partial class HudOverlay : Control
             if(road.Memory!="")Text(road.Memory,mid,h*.71f,20,ivory,true);
         }
         if(Game.Arena is {} lab)ArenaHud(lab);
-        if(P.Practice)Text(P.Mortal?"TRAINING    /    MORTAL": "PRACTICE    /    1 HP MIN    •    12 ARTS",34,185,13,gold);
+        if(P.Practice)Text(P.Mortal?"TRAINING    /    MORTAL": $"PRACTICE    /    1 HP MIN    •    {ArtBook.All.Count(a=>a.Stolen)} ARTS",34,173,13,gold);
+        var badges = new List<string>();
+        if (P.HalfSwording) badges.Add("HALF-SWORD");
+        if (P.SpellCompressed) badges.Add("COMPRESSED");
+        if (P.MomentumBonus > 1.2f) badges.Add($"MOMENTUM +{(P.MomentumBonus - 1) * 100:F0}%");
+        if (P.LegInjury > .25f) badges.Add($"LEG {P.LegInjury * 100:F0}%");
+        if (P.ArmInjury > .25f) badges.Add($"ARM {P.ArmInjury * 100:F0}%");
+        if (badges.Count > 0) Text(string.Join("  ·  ", badges), 34, P.Practice ? 191 : 173, 13, gold);
+        if (Game.WorldAtmosphere is { } wa) Text($"{wa.WeatherLabel}  ·  F11 Sanctum", 34, P.Practice ? 211 : 193, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
         if(P.CanRecover)Text("SPACE    Air recovery",mid,h*.56f,19,gold,true);
         if(P.ReturnCue!="" && !P.Hints && !Game.Paused && P.Grappler==null)
             Text(P.ReturnCue,mid,h*.62f,20,gold,true);

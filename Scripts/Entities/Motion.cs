@@ -356,12 +356,16 @@ public sealed partial class BodyMotion
                 var target = hand * V(-.016f, .07f, 0);
                 Solve("UpperArm_L", "Forearm_L", "Hand_L", target, V(.8f, -.4f, -.28f), grip);
             }
-            if (role == Role.Assassin && clip is "Reload" or "AimRevolver" or "ShootRecoil")
-            {
-                var target = Joint(ids["Hand_R"]) + V(.08f, -.062f, .022f);
-                Solve("UpperArm_L", "Forearm_L", "Hand_L", target, V(.6f, -1, 0), clip == "Reload" ? .97f : .86f);
-            }
+            // Gunner left-hand support IK runs after FitPistol() via SupportGun() so it tracks vertical pitch and moving strafes.
         }
+        model.Sync();
+    }
+    public void SupportGun(float weight)
+    {
+        if (role != Role.Assassin || weight <= 0) return;
+        var hand = B.GetBoneGlobalPose(ids["Hand_R"]);
+        var target = hand.Origin + hand.Basis.Orthonormalized() * V(.05f, -.058f, .025f);
+        Solve("UpperArm_L", "Forearm_L", "Hand_L", target, V(.6f, -1, 0), weight);
         model.Sync();
     }
 }

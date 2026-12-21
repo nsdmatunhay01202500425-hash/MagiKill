@@ -98,6 +98,7 @@ public partial class EnemyKnight : CharacterBody3D
         game.Sound.Play(Cue.Impact);
         if (!Alive)
         {
+            ClearPhaseVisuals();
             Rig.Root.Transform=Transform3D.Identity; staff?.Hide(); EndEffects(); Action = ""; Mode = State.Dead; ClearMagic(); CollisionLayer = CollisionMask = 0;
             Rig.Halo.LightEnergy = 0; game.Fx.Mist(Chest, true);
             death = rise = flinch = 0; gait = default; Rig.Model.Play("Death", 0, 1, true); return;
@@ -565,6 +566,7 @@ public partial class EnemyKnight : CharacterBody3D
         {
             Rig.MotionRig.Flow(dt,GetRealVelocity());Rig.MotionRig.BraceFeet();
         }
+        TickPhasePose(dt);
         PlaceWeapon(); AimWard();
         if (Kind == Role.Varkhen)
         {

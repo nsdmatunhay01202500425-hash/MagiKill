@@ -169,6 +169,7 @@ public partial class PlayerController
     {
         Array.Clear(Book.Rest);Mana=Stamina=100;Aura.Refill();Blinks.Tick(10);
         Cylinder=new(game.Spells);miss=shot=Exhaustion=regenWait=0;awakened=false;pendingWarp=null;
+        AwakeningReset();
     }
 }
 public partial class EnemyKnight
@@ -178,5 +179,6 @@ public partial class EnemyKnight
     {
         leanWait=guardWait=escapeWait=evadeRest=boostWait=blinkWait=summonRest=catchRest=dodgeWait=tackleWait=biteWait=dashWait=groundWait=0;
         Escapes=Chain=0;nextLegend=escapeCharge=recovery=0;
+        ResetPhaseTwo();
     }
 }
