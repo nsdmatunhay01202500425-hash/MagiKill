@@ -14,6 +14,7 @@ public partial class GameRoot : Node3D
     public string Toast = "";
     private float toastTime, stop;
     internal Encounters? Fights { get; private set; }
+    internal AwakeningWorld? WorldAtmosphere { get; private set; }
     private EncounterCheck? encounterCheck;
     private ArenaTour? tour;
     private float preview;
@@ -39,6 +40,7 @@ public partial class GameRoot : Node3D
         Player = new(); Player.Spawn(this);
         void Spawn(Role role, float x, float z) => new EnemyKnight().Spawn(this, PlainsGenerator.Land(x, z), role);
         if(ActiveSession && !InArena)Road=new(this);
+        if(!InArena)WorldAtmosphere=new(this);
         if(InArena)Arena=new(this);
         else {
         Spawn(Role.Varkhen, 0, -2); Spawn(Role.Revenant, 14, -10);
@@ -146,6 +148,7 @@ public partial class GameRoot : Node3D
             }
             if (k.Keycode == Key.F5 || ((Won || Player.Hp <= 0) && k.Keycode == Key.Enter))
             { GetTree().Paused = false; GetTree().ReloadCurrentScene(); return; }
+            if (k.Keycode == Key.F11) { WorldAtmosphere?.CycleFastTravel(); return; }
             if (k.Keycode == Key.H) Player.Hints = !Player.Hints;
             if (k.Keycode is Key.Equal or Key.Minus)
             {
@@ -179,6 +182,7 @@ public partial class GameRoot : Node3D
         }
         else Player.Fall(dt);
         Fx.Tick(dt);
+        WorldAtmosphere?.Tick(dt);
         foreach (var b in Props) b.Tick(dt);
         Fights?.Tick(dt);
         encounterCheck?.Step();

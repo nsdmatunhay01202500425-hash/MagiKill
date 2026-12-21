@@ -93,6 +93,7 @@ public partial class EnemyKnight : CharacterBody3D
         if(!guardedHit)Rig.MotionRig.Weather(hit.Damage/108f,.064f);
         if(Armor>0)hit=hit with {Damage=hit.Damage*.35f};
         alerted = true; Hp = Max(0, Hp - hit.Damage);
+        TryPhaseTwo();
         game.Fx.Sparks(hit.Point, hit.Type == DamageType.Lightning ? "9edaff" : "ffae54", 8);
         game.Sound.Play(Cue.Impact);
         if (!Alive)
@@ -312,6 +313,7 @@ public partial class EnemyKnight : CharacterBody3D
         contacts++; Strikes++; Mode = State.Strike;
         ContactAt=Position+Y(.08f);ContactYaw=Rotation.Y;ContactRadius=reach;Omni=radial;ContactLife=.23f;
         if (Kind == Role.Revenant && !light) game.Fx.MartialImpact(point, Front);
+        damage *= (1f - ArmInjury * .30f);
         // Keep ground swings and radial impacts below a flying target. A raised weapon
         // can still reach the hurt capsule if the striking segment actually crosses it.
         float lower=Min(Position.Y+.2f,point.Y)-.31f;
@@ -546,6 +548,9 @@ public partial class EnemyKnight : CharacterBody3D
         if(travelFrame && Kind==Role.Varkhen)motion*=1+.57f*closing;
         if(travelFrame && Kind==Role.Soldier)motion*=1+.29f*(1-Hp/MaxHp);
         if(travelFrame && (Possessed>0 || Raging))motion*=1.23f;
+        motion *= (1f - LegInjury * .35f);
+        TickInjuries(dt);
+        TickPhaseTwo(dt);
         Velocity = motion + Y(Vertical(dt)); MoveAndSlide();
         LandSword();
         if(shoveTime>0)Shove(dt);

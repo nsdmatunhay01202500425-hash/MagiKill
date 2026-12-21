@@ -125,7 +125,7 @@ public partial class HudOverlay : Control
             if(enemy!=null && enemy.Alive)
             {
                 float y=Study?h-88:55;
-                Text(enemy.Title+(enemy.GodTime>0?$"    /    LIGHTNING GOD   {enemy.GodTime:F1}s":""),mid,y-13,17,enemy.GodTime>0?new Color("ffd740"):ivory,true);
+                Text(enemy.PhaseTitle+(enemy.GodTime>0?$"    /    LIGHTNING GOD   {enemy.GodTime:F1}s":""),mid,y-13,17,enemy.PhaseTwo?new Color("ff3b4a"):enemy.GodTime>0?new Color("ffd740"):ivory,true);
                 Bar(mid-188,y,376,7,enemy.Hp/enemy.MaxHp,"b83239");
                 Bar(mid-158,y+17,316,9,enemy.Posture/100,"f2a539");
                 Text("POSTURE",mid,y+47,13,gold,true);
@@ -141,6 +141,14 @@ public partial class HudOverlay : Control
         Bar(32, 103, 207, 7, P.Mana / 100, "487fbe");
         if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
         Bar(32, 121, 207, 7, P.Aura.Energy / 100, "df9e36");
+        var badges = new List<string>();
+        if (P.HalfSwording) badges.Add("HALF-SWORD");
+        if (P.SpellCompressed) badges.Add("COMPRESSED");
+        if (P.MomentumBonus > 1.2f) badges.Add($"MOMENTUM +{(P.MomentumBonus - 1) * 100:F0}%");
+        if (P.LegInjury > .25f) badges.Add($"LEG {P.LegInjury * 100:F0}%");
+        if (P.ArmInjury > .25f) badges.Add($"ARM {P.ArmInjury * 100:F0}%");
+        if (badges.Count > 0) Text(string.Join("  ·  ", badges), 32, 145, 13, gold);
+        if (Game.WorldAtmosphere is { } wa) Text($"{wa.WeatherLabel}  ·  F11 Sanctum", 32, 165, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
         var fights=Game.Fights;
         if(Game.Arena==null)Text(fights==null?"THE  ASHEN  WATCH":$"ENCOUNTER    {fights.Number} / {fights.Count}", screen.X - 228, 46, 16, gold);
         if(fights is {Wait:>0} && P.Hp>0 && !Game.Paused && !P.Hints)

@@ -72,15 +72,18 @@ public partial class EnemyKnight
         wardTime=0; ward?.QueueFree(); ward=null;
         Hurt(new(MaxHp*(Minion || Kind==Role.Crimson ? 1:.6f),DamageType.Physical,Chest,direction));
     }
-    internal bool PlayerHit(Hit hit, float? counterRoll=null, float? slipRoll=null,bool projectile=false)
+    internal bool PlayerHit(Hit hit, float? counterRoll=null, float? slipRoll=null,bool projectile=false,bool pierceArmor=false)
     {
         if (!Alive || Elusive) return false;
+        if (pierceArmor && Armor > 0) hit = hit with { Damage = hit.Damage * 1.65f };
         bool ready=!Vulnerable && rise<=0 && Action is not ("EvadeRoll" or "Backspring" or "VaultBreaker" or "SkyReaver" or "BiteHold" or "MountStrike" or "SpearPickup" or "SkyTackle");
-        bool duelist=Kind is Role.Varkhen or Role.Revenant;
+        // Phase II Varkhen (Bloodbound Knight) abandons his defensive parry stance!
+        bool duelist=(Kind==Role.Varkhen && !PhaseTwo) || Kind==Role.Revenant;
         // Projectile defenses already resolve on approach. Never parry or lean again at impact.
         if(duelist && (projectile || Action=="Reversal"))ready=false;
+        float parryRate = (Kind==Role.Varkhen ? .55f : .35f) * (pierceArmor ? .35f : 1f);
         if (ready && duelist &&
-            (counterRoll??game.Rng.Randf()) < (Kind==Role.Varkhen ? .55f:.35f))
+            (counterRoll??game.Rng.Randf()) < parryRate)
         {
             bool red=Kind==Role.Varkhen;
             var p=ClashPosition(projectile ? hit.Point : null);

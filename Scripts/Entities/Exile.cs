@@ -138,6 +138,7 @@ public partial class PlayerController
         rig.MotionRig.BraceFeet();
         Armory(dt);
         rig.MotionRig.Grip(dt,a.Round&&!Dual,false,a.Round,Dual,a.Id is Art.StormFist or Art.Arrows or Art.Ward);
+        if (a.Id is Art.Arrows or Art.Ward or Art.SpellCompression or Art.CrimsonThunder) rig.MotionRig.CastFingers(elapsedArt);
         rig.Sword.Visible=!a.Round && summoned==null && a.Id is not (Art.StormFist or Art.Arrows or Art.Ward or Art.Flight);
         if(a.Round && Dual)rig.Sword.Show();
         if(summoned!=null)
@@ -243,6 +244,7 @@ public partial class PlayerController
     {
         var fx=game.Fx;
         if(a.Round){RoundEffect(a.Id);return;}
+        if(ReleaseAwakeningArt(a.Id))return;
         switch(a.Id)
         {
             case Art.Shoulder:Cut(2.16f,15,.36f,33,true,9);break;

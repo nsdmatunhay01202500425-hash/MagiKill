@@ -3,7 +3,8 @@ public enum Art
     Shoulder, Sweep, Pommel, Kick, Reverse, Rat, Delay, Catch, Desperate, Scavenge,
     Burst, Compression, Phantom, Step, Rupture, Reversal, Drive,
     Ricochet, Intercept, Fusion, Detonate, BlinkShot, Fan, Gravity, Silence, Execution,
-    Crescent, Slam, StormFist, Spatial, Flash, Chain, Primal, Arrows, Flight, Ward, Enchant, Swift
+    Crescent, Slam, StormFist, Spatial, Flash, Chain, Primal, Arrows, Flight, Ward, Enchant, Swift,
+    Thunderclap, BloodMoon, PredatorPursuit, HeavenSplitter, PhantomArsenal, SpellCompression, AuraStepAir, CrimsonThunder
 }
 public sealed record Technique(Art Id,string Title,string Clip,string Detail,int Cost,float Rest,Role? Teacher=null,string Sources="")
 {
@@ -52,7 +53,15 @@ public sealed class ArtBook
         new(Art.Flight,"Flight","CrimsonHover","Rise for six seconds and fire from above. Cast again to land.",29,10,Role.Crimson,"AirDash CrimsonHover WindSlice"),
         new(Art.Ward,"Directional Ward","CrimsonWard","Hold a frontal ward for four seconds to repel projectiles.",18,7,Role.Crimson,"CrimsonWard CrimsonFire"),
         new(Art.Enchant,"Enchanted Ammunition","Reload","Enchant the next three standard lead rounds with lightning.",15,6,Role.Marksman,"AimFire ShootRecoil"),
-        new(Art.Swift,"Swift Sword Arts","SwordSlash","Close distance with three fast slashes.",14,2.4f,Role.Soldier,"SwiftArts Attack1_SlashCombo")
+        new(Art.Swift,"Swift Sword Arts","SwordSlash","Close distance with three fast slashes.",14,2.4f,Role.Soldier,"SwiftArts Attack1_SlashCombo"),
+        new(Art.Thunderclap,"Thunderclap","ShoulderDrive","Instantaneous lightning-assisted shoulder strike.",16,3.2f,Role.Revenant,"TeleportPunch SupermanPunch"),
+        new(Art.BloodMoon,"Blood Moon","WheelCut","Release five expanding crimson crescents outward.",24,5.5f,Role.Varkhen,"BloodMoon CrimsonWave"),
+        new(Art.PredatorPursuit,"Predator’s Pursuit","Pounce","Rapid directional blinks followed by a descending strike.",22,4.8f,Role.Scourger,"PredatorVault DashStaff"),
+        new(Art.HeavenSplitter,"Heaven Splitter","StoneFall","Airborne lightning-infused overhead sword cleave.",26,5.2f,Role.Revenant,"HeavenPiercer Judgement"),
+        new(Art.PhantomArsenal,"Phantom Arsenal","SpearForm","Conjure floating stolen weapons orbiting and striking with you.",28,11,Role.Revenant,"SummonSpearFromSpace ForgeGreatsword"),
+        new(Art.SpellCompression,"Spell Compression","AimRevolver","Condense your next revolver spell: smaller, faster, +55% stronger.",14,4.5f,Role.Demon,"CastRedOrb CastBloodArrows"),
+        new(Art.AuraStepAir,"Aura Step (Air)","BlinkStep","Create a glowing foothold in midair to vault or pursue.",10,1.4f,Role.Scourger,"RapidBlinkDodge"),
+        new(Art.CrimsonThunder,"Crimson Thunder","WheelCut","Evolved fusion of Crimson Aura & Golden Lightning.",30,6.5f,Role.Varkhen,"BloodMoon OathWrath")
     ];
     public static readonly Key[] Keys=[Key.F,Key.G,Key.V,Key.B];
     public readonly Art[] Slots=[Art.Kick,Art.Rat,Art.Burst,Art.Fan];
@@ -66,18 +75,31 @@ public sealed class ArtBook
     public int Page,Row;
     public bool Open;
     public int Start=>new[]{0,10,17,26}[Page];
-    public int Size=>new[]{10,7,9,12}[Page];
+    public int Size=>new[]{10,7,9,20}[Page];
     public Technique Pick=>All[Start+Row];
     public int Mastered=>All.Count(a=>a.Stolen && Master(a.Id));
+    public bool CrimsonThunderUnlocked=>Master(Art.Crescent) && (Master(Art.StormFist) || Master(Art.Flash));
     public bool Master(Art a)=>Practice[(int)a]>=5;
-    public bool Ready(Art a)=>!All[(int)a].Stolen || Seen[(int)a]>=2 && Understood[(int)a];
+    public bool Ready(Art a)=>!All[(int)a].Stolen || (a==Art.CrimsonThunder?CrimsonThunderUnlocked:Seen[(int)a]>=2 && Understood[(int)a]);
+    public string AdaptationStage(Art a)
+    {
+        int i=(int)a;
+        if(!All[i].Stolen)return "INNATE";
+        if(a==Art.CrimsonThunder)return CrimsonThunderUnlocked?"EVOLUTION":"LOCKED  •  Master Crescent + Lightning";
+        if(Seen[i]<2)return $"OBSERVATION  {Seen[i]}/2";
+        if(!Understood[i])return "COMPREHENSION  •  Defend/Evade";
+        if(Practice[i]<3)return $"IMITATION  {Practice[i]}/5";
+        if(Practice[i]<5)return $"REFINEMENT  {Practice[i]}/5";
+        return Links.ContainsKey(a)?"EVOLUTION":"MASTERED";
+    }
     public string Status(Art a)
     {
         int i=(int)a;
         if(!All[i].Stolen)return "READY";
-        if(!Ready(a))return $"Seen {Seen[i]}/2  •  "+(Understood[i]?"Read":"Evade");
-        if(Links.TryGetValue(a,out var b))return "Evolved + "+All[(int)b].Title;
-        return Master(a)?"Mastered":$"Practice {Practice[i]}/5";
+        if(a==Art.CrimsonThunder)return CrimsonThunderUnlocked?"EVOLUTION  •  READY":"Master Crimson Aura + Lightning";
+        if(!Ready(a))return AdaptationStage(a);
+        if(Links.TryGetValue(a,out var b))return "EVOLVED + "+All[(int)b].Title;
+        return AdaptationStage(a);
     }
     internal void Training()
     {

@@ -106,8 +106,10 @@ public partial class PlayerController : CharacterBody3D
         if (Broken <= 0) rig.Model.Play(reaction, 0, 1, true);
         rig.MotionRig.Wound(direction,damage);rig.MotionRig.Weather(damage/84f,.05f);
         Hp = Max(0, Hp - damage); RegisterDamage(damage); stun = Broken > 0 ? 0 : light ? .044f : .26f; attack = 0; queued = false;
+        ApplyLimbInjury(damage, direction);
         Cylinder.Cancel(); if (!light) game.Freeze(.066f); game.Sound.Play(Cue.Impact, light ? .38f : 1);
         game.Fx.Sparks(Chest, "b6361b", 11);
+        game.Fx.BloodSplatter(Chest, direction.IsZeroApprox() ? -Forward : direction, light ? 6 : 13);
         if (Hp == 0)
         {
             game.ClearVeil();stowed?.Hide();holster?.Hide();
@@ -174,7 +176,7 @@ public partial class PlayerController : CharacterBody3D
         if(dive){airborne=0;Velocity=Y(-5);strong=true;finisher="StoneFall";}
         heavy = strong; hit = connected = false; queued = heavyBuffer = false;
         combo = strong || !linked ? 0 : (combo + 1) % Cuts.Length;
-        strikeClip = victim != null ? "Riposte" : strong ? finisher : counterTime>0 ? "StepThrust" : Cuts[combo];
+        strikeClip = victim != null ? "Riposte" : strong ? finisher : counterTime>0 ? "StepThrust" : DirectionalCut(Cuts[combo]);
         attackLength = (victim != null ? .65f : strong ? rig.Model.Length(finisher) : counterTime>0 ? .32f : Beats[combo]) / (Aura.Body > 0 ? 1.35f : 1);
         if(counterTime>0 && !strong && victim==null) game.Fx.Counter(rig.BladeBase,Forward);
         if(victim!=null)FinishShot(victim);
@@ -198,8 +200,8 @@ public partial class PlayerController : CharacterBody3D
             }
             victim=null; return;
         }
-        float reach = (heavy ? 2.73f : 2.41f) + (Aura.Blade ? .88f : 0);
-        float power = game.Spells.Weapon(heavy ? "heavy" : "light") * (Aura.Blade ? 1.58f : 1) * (1 + Min(combo,2) * .12f);
+        float reach = (heavy ? 2.73f : 2.41f) + (Aura.Blade ? .88f : 0) - (HalfSwording ? .35f : 0);
+        float power = game.Spells.Weapon(heavy ? "heavy" : "light") * (Aura.Blade ? 1.58f : 1) * (1 + Min(combo,2) * .12f) * MomentumBonus * PowerInjuryMult;
         if(Compression>0){power*=1.36f;reach+=.44f;}
         if(Boost>0 || Awakening>0)power*=1.25f;
         if(strikeClip=="StoneFall")power*=1.18f;
@@ -234,7 +236,12 @@ public partial class PlayerController : CharacterBody3D
             if(Clash(e,false))return;
             struck.Add(e);
             if (e.Deflect()) { attack = 0; queued = false; stun = .42f; return; }
-            if (!e.PlayerHit(new(power, type, nearest, Forward))) continue;
+            if (HalfSwording) power *= 1.15f;
+            if (!e.PlayerHit(new(power, type, nearest, Forward), pierceArmor: HalfSwording)) continue;
+            if (HalfSwording) e.Strain(18);
+            if (MomentumBonus > 1.25f) game.Fx.Sparks(nearest, "ffd740", 11);
+            e.InflictLimbInjury(power, nearest);
+            game.Fx.BloodSplatter(nearest, Forward, heavy ? 12 : 7);
             if(strikeClip=="StoneLift" && e.Alive && e.Action is not ("CrossLeft" or "CrossRight" or "CatchLeft" or "CatchRight"))
                 e.Strain(12);
             swapWindow=.76f;
@@ -272,6 +279,12 @@ public partial class PlayerController : CharacterBody3D
         if (!Aiming && Target == null && block.Body == null) dir = (dir + V(game.Rng.RandfRange(-.017f, .017f), game.Rng.RandfRange(-.017f, .017f), 0)).Normalized();
         ShowMove(Habit.Gun);PursueHybrid();
         spell=Imbue(id);
+        if (SpellCompressed && spell.Type != DamageType.Physical)
+        {
+            SpellCompressed = false;
+            spell = spell with { Power = spell.Power * 1.55f };
+            game.Fx.Sparks(muzzle, "89e8ff", 16);
+        }
         game.Fx.Shoot(muzzle, dir, spell, block.Body == null ? rig : null);
         Cylinder.Spend(); Mana -= spell.Mana; shot = .35f; recoil = spell.Type == DamageType.Physical ? .32f : 0;
     }
@@ -341,7 +354,9 @@ public partial class PlayerController : CharacterBody3D
         else if ((left || keys.Contains(Key.R)) && attack>0 && attack<.28f && !heavy && victim==null)
         { heavyBuffer=keys.Contains(Key.R); queued=true; }
         var intent = move * (Input.IsKeyPressed(Key.Alt)?1.83f:Aiming ? 2.45f : Aura.Body > 0 ? 6.4f : 4.75f);
-        intent*=Exhaustion>0?.65f:Boost>0?1.42f:Awakening>0?1.3f:1;
+        intent*= (Exhaustion>0?.65f:Boost>0?1.42f:Awakening>0?1.3f:1) * SpeedInjuryMult;
+        AwakeningTick(dt, move);
+        TickPhantomArsenal(dt);
         travel = travel.MoveToward(intent, dt * (intent.IsZeroApprox() ? 36 : 31));
         var motion = travel;
         float rollRate = 1;
@@ -394,6 +409,7 @@ public partial class PlayerController : CharacterBody3D
             rig.MotionRig.ReadGuard(read is {Mode:EnemyKnight.State.Windup or EnemyKnight.State.Strike}?read.GuardLine:null,dt);
         }
         rig.MotionRig.GuardBreath(dt,Posture,clock,velocity);
+        rig.MotionRig.ClothAndHair(velocity,yawRateAwake,dt,LegInjury);
         if(kickFree){rig.Gun.Hide();rig.Sword.Hide();}
         else if(!Gunner)rig.MotionRig.SwordPose(phase,connected,heavy,recoilWeight,recoilSide,roll>0,Dual);
         if(rig.Model.Clip is "Idle" or "Run" or "StreetGuard" or "GuardStep")
