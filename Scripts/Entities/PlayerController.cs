@@ -381,8 +381,8 @@ public partial class PlayerController : CharacterBody3D
 
         }
         else if (attack > 0) motion = Forward * Motion.Speed(strikeClip, 1 - attack / attackLength, 1 - Max(0, attack - dt) / attackLength, dt);
-        else if (Gunner || Target != null || !move.IsZeroApprox() || Parry.Active)
-            Rotation = Y(LerpAngle(Rotation.Y, Gunner || Target != null || Parry.Active ? yaw : Heading(dir), 1 - Exp(-dt * 21)));
+        else if ((Gunner && (Aiming || shot > 0)) || Target != null || !move.IsZeroApprox() || Parry.Active)
+            Rotation = Y(LerpAngle(Rotation.Y, (Gunner && (Aiming || shot > 0)) || Target != null || Parry.Active ? yaw : Heading(dir), 1 - Exp(-dt * 21)));
         if(attack>0 && victim==null && Target is { Alive:true } foe)
         {
             var delta=Flat(foe.Position-Position);
