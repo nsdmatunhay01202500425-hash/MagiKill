@@ -56,7 +56,7 @@ public partial class PlayerController : CharacterBody3D
         CollisionLayer = 16; CollisionMask = 7; FloorSnapLength = .46f;
         Add(g, this); Collider(this, capsule, Y(.89f));
         rig = new(this, Role.Assassin);
-        Camera = Add(g, new Camera3D { Current = true, Near = .055f, Far = 160, Fov = 61 });
+        Camera = Add(g, new Camera3D { Current = true, Near = .055f, Far = 520, Fov = 61 });
         Camera.Position = Position + V(.67f, 2.36f, 4.2f);
     }
     public void Read(InputEvent e)

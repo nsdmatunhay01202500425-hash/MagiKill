@@ -203,7 +203,11 @@ public partial class HudOverlay : Control
         if (P.LegInjury > .25f) badges.Add($"LEG {P.LegInjury * 100:F0}%");
         if (P.ArmInjury > .25f) badges.Add($"ARM {P.ArmInjury * 100:F0}%");
         if (badges.Count > 0) Text(string.Join("  ·  ", badges), 34, P.Practice ? 191 : 173, 13, gold);
-        if (Game.WorldAtmosphere is { } wa) Text($"{wa.WeatherLabel}  ·  F11 Sanctum", 34, P.Practice ? 211 : 193, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
+        if (Game.WorldAtmosphere is { } wa)
+        {
+            Text($"{wa.CurrentRegion(P.Position)}  ·  Puzzles {wa.SolvedPuzzles}/{wa.TotalPuzzles}", 34, P.Practice ? 211 : 193, 12, gold);
+            Text($"{wa.WeatherLabel}  ·  F11 Sanctum", 34, P.Practice ? 228 : 210, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
+        }
         if(P.CanRecover)Text("SPACE    Air recovery",mid,h*.56f,19,gold,true);
         if(P.ReturnCue!="" && !P.Hints && !Game.Paused && P.Grappler==null)
             Text(P.ReturnCue,mid,h*.62f,20,gold,true);

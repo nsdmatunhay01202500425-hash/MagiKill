@@ -1,16 +1,28 @@
-// MagiKill: Awakening — Dynamic Weather & Thunderstorms, Interconnected Landmarks,
-// Hidden Martial Arts Master & Resting Sanctum Waystones (F11 fast travel & heal).
+// MagiKill: Kingdom of Zieghart — Open World Orchestrator
+// Coordinates Oakhaven Village, Ashenhollow (Slaughtered/Abandoned Village),
+// Big Terraced Ricefields, Massive Citadel of Zieghart Fortress, 3 Puzzle Ruins,
+// Hidden Martial Arts Master, Sanctum Fast Travel (F11), and Dynamic Weather.
 public sealed class AwakeningWorld
 {
     public readonly (string Name, Vector3 Pos)[] Sanctums = [
-        ("Ashen Plains",      PlainsGenerator.Land(0, 9)),
-        ("Abandoned Village", PlainsGenerator.Land(-34, -22)),
-        ("Knight Fortress",   PlainsGenerator.Land(32, -30)),
-        ("Cult Sanctuary",    PlainsGenerator.Land(-6, -42)),
+        ("Ashen Plains",                 PlainsGenerator.Land(0, 9)),
+        ("Oakhaven Village",             PlainsGenerator.Land(-118, -56)),
+        ("Zieghart Ricefields",          PlainsGenerator.Land(-100, 12)),
+        ("Citadel of Zieghart",          PlainsGenerator.Land(0, -106)),
+        ("Ashenhollow (Ruined Village)", PlainsGenerator.Land(108, -56)),
+        ("Sun-Dial Ruins",               PlainsGenerator.Land(-72, 76)),
+        ("Weeping Archway Ruins",        PlainsGenerator.Land(84, 72)),
+        ("Hall of Fallen Pillars",       PlainsGenerator.Land(0, 110)),
     ];
     public string WeatherLabel { get; private set; } = "OVERCAST";
     public bool Storming { get; private set; }
+    public int SolvedPuzzles => puzzles?.SolvedCount ?? 0;
+    public int TotalPuzzles => ZieghartPuzzles.TotalPuzzles;
+
     private readonly GameRoot g;
+    private readonly ZieghartBuilder builder;
+    private readonly ZieghartFortress fortress;
+    private readonly ZieghartPuzzles puzzles;
     private int currentSanctum;
     private float weatherClock, lightningWait = 6.5f;
     private OmniLight3D? flashLight;
@@ -22,80 +34,90 @@ public sealed class AwakeningWorld
     {
         g = root;
         sun = g.FindChildren("*", "DirectionalLight3D", true, false).OfType<DirectionalLight3D>().FirstOrDefault();
-        BuildLandmarks();
-        BuildSanctumBonfires();
-        BuildHiddenMaster();
+        var worldRoot = Pivot(g, Vector3.Zero);
+        worldRoot.Name = "KingdomOfZieghart";
+
+        builder = new ZieghartBuilder(g);
+        fortress = new ZieghartFortress(g, builder);
+        puzzles = new ZieghartPuzzles(g, builder);
+
+        // 1. Intact Medieval Village (15 houses, blacksmith, horse stables, market & big ricefield)
+        builder.BuildVillage(worldRoot, V(-135, 0, -75), ruined: false);
+
+        // 2. Slaughtered & Abandoned Village (14 ruined burnt/mossy/overgrown houses, smithy, stables, market & withered paddies)
+        builder.BuildVillage(worldRoot, V(125, 0, -75), ruined: true);
+
+        // 3. Massive Capital Fortress: Citadel of Zieghart (110m x 92m, 28m Spires)
+        fortress.Build(worldRoot);
+
+        // 4. Ancient Ruins & 3 Interactive Puzzles
+        puzzles.Build(worldRoot);
+
+        // 5. Cobblestone Roads connecting the Kingdom of Zieghart
+        builder.AddRoad(V(0, 0, -20), V(0, 0, -112), 4.2f);          // Plains -> Citadel Gate
+        builder.AddRoad(V(-22, 0, -18), V(-100, 0, -64), 3.4f);      // Plains -> Oakhaven Village
+        builder.AddRoad(V(22, 0, -18), V(90, 0, -64), 3.4f);         // Plains -> Ashenhollow Ruined Village
+        builder.AddRoad(V(-135, 0, -45), V(-135, 0, -18), 3.0f);     // Oakhaven -> Ricefields
+        builder.AddRoad(V(0, 0, 28), V(0, 0, 110), 3.2f);            // Plains -> Hall of Fallen Pillars
+        builder.AddRoad(V(-24, 0, 24), V(-72, 0, 74), 2.8f);         // Plains -> Sun-Dial Ruins
+        builder.AddRoad(V(24, 0, 24), V(82, 0, 68), 2.8f);           // Plains -> Weeping Archway Ruins
+
+        // 6. Cult Sanctuary Shrine & Hidden Martial Arts Master
+        BuildCultSanctuary(worldRoot);
+        BuildSanctumBonfires(worldRoot);
+        BuildHiddenMaster(worldRoot);
+        builder.FinalizeBatches(worldRoot);
         BuildRainSystem();
     }
 
-    private static void SolidBox(Node3D parent, Material mat, Vector3 size, Vector3 pos, Vector3 rot = default)
+    public string CurrentRegion(Vector3 p)
     {
-        var body = Add(parent, new StaticBody3D { Position = pos, Rotation = rot, CollisionLayer = 2 });
-        Box(body, mat, size, Vector3.Zero);
-        Collider(body, new BoxShape3D { Size = size }, Vector3.Zero);
+        if (p.Z < -114 && Abs(p.X) < 62) return "CITADEL OF ZIEGHART";
+        if (p.X < -85 && p.Z < -26) return "OAKHAVEN VILLAGE";
+        if (p.X < -95 && p.Z is >= -26 and <= 52) return "ZIEGHART RICEFIELDS";
+        if (p.X > 78 && p.Z < -26) return "ASHENHOLLOW (RUINED)";
+        if (p.X > 85 && p.Z is >= -26 and <= 52) return "WITHERED PADDIES";
+        if (Flat(p - V(-85, 0, 85)).Length() < 26) return "SUN-DIAL RUINS";
+        if (Flat(p - V(95, 0, 80)).Length() < 26) return "WEEPING ARCHWAY";
+        if (Flat(p - V(0, 0, 128)).Length() < 26) return "HALL OF FALLEN PILLARS";
+        if (Flat(p - V(-6, 0, -42)).Length() < 14) return "CULT SANCTUARY";
+        return "ASHEN PLAINS  ·  ZIEGHART";
     }
 
-    private void BuildLandmarks()
+    private void BuildCultSanctuary(Node3D parent)
     {
-        var stone = g.Art.Stone;
-        var wood = g.Art.Wood();
-
-        // 1. Abandoned Medieval Village (-34, -22)
-        var village = Pivot(g, PlainsGenerator.Land(-34, -22));
-        for (int i = 0; i < 3; i++)
-        {
-            var hx = (i - 1) * 7.5f;
-            var hz = (i % 2) * 5.2f;
-            var house = Pivot(village, V(hx, 0, hz));
-            house.Rotation = Y((i - 1) * .28f);
-            SolidBox(house, wood, V(4.2f, 2.8f, .28f), V(0, 1.4f, -2.0f));
-            SolidBox(house, stone, V(.28f, 2.2f, 4.0f), V(-2.0f, 1.1f, 0));
-            SolidBox(house, stone, V(.28f, 1.7f, 4.0f), V(2.0f, .85f, 0));
-            SolidBox(house, wood, V(4.8f, .16f, 2.9f), V(0, 3.0f, -.8f), V(.36f, 0, 0));
-        }
-
-        // 2. Destroyed Knight Fortress (32, -30)
-        var fort = Pivot(g, PlainsGenerator.Land(32, -30));
-        SolidBox(fort, stone, V(2.6f, 6.2f, 2.6f), V(-4.2f, 3.1f, 0));
-        SolidBox(fort, stone, V(2.6f, 5.1f, 2.6f), V(4.2f, 2.55f, 0));
-        SolidBox(fort, stone, V(10.6f, 1.2f, 2.2f), V(0, 5.9f, 0), V(0, 0, -.09f));
-        for (int i = -2; i <= 2; i++)
-            SolidBox(fort, stone, V(.9f, 1.1f, .9f), V(i * 2.1f, 6.9f, 0));
-
-        // 3. Underground Cult Sanctuary Entrance (-6, -42)
-        var cult = Pivot(g, PlainsGenerator.Land(-6, -42));
+        var cult = Pivot(parent, PlainsGenerator.Land(-6, -42));
         var dark = Mat("1a1416", .2f, .95f);
         var glowRed = Glow("ff1a2e", 3.6f);
-        SolidBox(cult, stone, V(1.6f, 4.2f, 3.2f), V(-2.8f, 2.1f, 0));
-        SolidBox(cult, stone, V(1.6f, 4.2f, 3.2f), V(2.8f, 2.1f, 0));
-        SolidBox(cult, stone, V(7.4f, 1.1f, 3.4f), V(0, 4.4f, 0));
-        SolidBox(cult, dark, V(4.1f, 3.8f, .4f), V(0, 1.9f, .8f));
-        // Twin crimson sanctuary braziers
+        ZieghartBuilder.Wall(cult, builder.Stone, V(-2.8f, 2.1f, 0), V(1.6f, 4.2f, 3.2f));
+        ZieghartBuilder.Wall(cult, builder.Stone, V(2.8f, 2.1f, 0), V(1.6f, 4.2f, 3.2f));
+        ZieghartBuilder.Wall(cult, builder.Stone, V(0, 4.4f, 0), V(7.4f, 1.1f, 3.4f));
+        ZieghartBuilder.Wall(cult, dark, V(0, 1.9f, .8f), V(4.1f, 3.8f, .4f));
         foreach (int s in new[] { -1, 1 })
         {
-            Tube(cult, stone, V(s * 3.8f, 0, 2.4f), V(s * 3.8f, 1.15f, 2.4f), .24f, .34f, 6);
+            Tube(cult, builder.Stone, V(s * 3.8f, 0, 2.4f), V(s * 3.8f, 1.15f, 2.4f), .24f, .34f, 6);
             Oval(cult, glowRed, V(s * 3.8f, 1.38f, 2.4f), Vector3.One * .24f);
             Add(cult, new OmniLight3D { Position = V(s * 3.8f, 1.8f, 2.4f), LightColor = new("ff2a3c"), LightEnergy = 3.2f, OmniRange = 7 });
         }
     }
 
-    private void BuildSanctumBonfires()
+    private void BuildSanctumBonfires(Node3D parent)
     {
         var ember = Glow("ff9f2e", 4.2f);
         foreach (var (_, pos) in Sanctums)
         {
-            var shrine = Pivot(g, pos + V(2.4f, 0, 2.0f));
-            Tube(shrine, g.Art.Stone, default, Y(.25f), .68f, .52f, 8);
-            Tube(shrine, g.Art.Iron, V(0, .15f, 0), V(.18f, 1.35f, .06f), .028f, .016f, 5);
+            var shrine = Pivot(parent, pos + V(2.4f, 0, 2.0f));
+            Tube(shrine, builder.Stone, default, Y(.25f), .68f, .52f, 8);
+            Tube(shrine, builder.Iron, V(0, .15f, 0), V(.18f, 1.35f, .06f), .028f, .016f, 5);
             Oval(shrine, ember, Y(.45f), V(.22f, .36f, .22f));
             Add(shrine, new OmniLight3D { Position = Y(.95f), LightColor = new("ffaa44"), LightEnergy = 2.6f, OmniRange = 6.5f });
         }
     }
 
-    private void BuildHiddenMaster()
+    private void BuildHiddenMaster(Node3D parent)
     {
         var spot = PlainsGenerator.Land(-10.5f, -40.5f);
-        masterNpc = Pivot(g, spot);
+        masterNpc = Pivot(parent, spot);
         var robe = Mat("2b2833", .05f, .88f);
         var gold = Glow("e8be66", 2.8f);
         Tube(masterNpc, robe, default, Y(1.42f), .36f, .21f, 8);
@@ -106,7 +128,7 @@ public sealed class AwakeningWorld
 
     private void BuildRainSystem()
     {
-        flashLight = Add(g, new OmniLight3D { Position = V(0, 26, -12), LightColor = new("c8e2ff"), LightEnergy = 0, OmniRange = 95 });
+        flashLight = Add(g, new OmniLight3D { Position = V(0, 26, -12), LightColor = new("c8e2ff"), LightEnergy = 0, OmniRange = 140 });
         var dropMesh = new BoxMesh { Size = V(.015f, .78f, .015f) };
         var mat = new StandardMaterial3D
         {
@@ -140,7 +162,7 @@ public sealed class AwakeningWorld
         currentSanctum = (currentSanctum + 1) % Sanctums.Length;
         var (name, pos) = Sanctums[currentSanctum];
         var p = g.Player;
-        p.Position = pos + Y(.12f);
+        p.Position = pos + Y(.18f);
         p.Velocity = Vector3.Zero;
         p.HealInjuries();
         g.Fx.Burst(p.Chest, "ffd780", 4.2f);
@@ -151,7 +173,6 @@ public sealed class AwakeningWorld
     public void Tick(float dt)
     {
         weatherClock += dt;
-        // Cycle overcast dusk (50s) -> thunderstorm (25s)
         bool nowStorm = (weatherClock % 75f) > 50f;
         if (nowStorm != Storming)
         {
@@ -173,6 +194,9 @@ public sealed class AwakeningWorld
             if (flashLight != null) { flashLight.GlobalPosition = boltAt + Y(18); flashLight.LightEnergy = 18; }
             g.Sound.Play(Cue.Thunder, .75f);
         }
+
+        // Tick the 3 Zieghart ancient ruin puzzles
+        puzzles.Tick(dt);
 
         // Hidden Martial Arts Master interactive Evolution Trial
         if (masterNpc != null && !g.Paused && g.Player.Hp > 0 && g.Player.Grappler == null && !g.Player.Book.Open &&
