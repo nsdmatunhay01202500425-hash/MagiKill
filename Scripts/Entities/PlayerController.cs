@@ -105,7 +105,7 @@ public partial class PlayerController : CharacterBody3D
         ReleaseCatch();EndArt();lastWound=1.2f;
         ClearGuardMotion(); Parry.Reset(); quiet=1; reaction = Motion.Reaction(this, direction.IsZeroApprox() ? -Forward : direction);
         if (Broken <= 0) rig.Model.Play(reaction, 0, 1, true);
-        rig.MotionRig.Wound(direction,damage);rig.MotionRig.Weather(damage/84f,.05f);
+        rig.MotionRig.Wound(direction,damage);
         Hp = Max(0, Hp - damage); RegisterDamage(damage); stun = Broken > 0 ? 0 : light ? .044f : .26f; attack = 0; queued = false;
         ApplyLimbInjury(damage, line);
         Cylinder.Cancel(); if (!light) game.Freeze(.066f); game.Sound.Play(Cue.Impact, light ? .38f : 1);
@@ -196,7 +196,7 @@ public partial class PlayerController : CharacterBody3D
             if (victim.Alive && Position.DistanceTo(victim.Position)<3.4f && DamageSystem.Ray(this,Chest,victim.Chest,2).Body==null)
             {
                 game.Fx.Execution(victim.Chest,Forward);
-                rig.MotionRig.Weather(.23f,.04f);victim.Execute(Forward); Shake(.116f); game.Freeze(.125f);
+                victim.Execute(Forward); Shake(.116f); game.Freeze(.125f);
                 game.Sound.Play(Cue.Impact,1.55f); punch=10;
             }
             victim=null; return;
@@ -354,7 +354,7 @@ public partial class PlayerController : CharacterBody3D
         {
             if (rollPressed && Spend(23))
             {
-                rig.MotionRig.Weather(0,.14f);ShowMove(Habit.Roll);kickFree=false; roll = .62f; rollDir = dir; Rotation = Y(Heading(dir)); Cylinder.Cancel();
+                ShowMove(Habit.Roll);kickFree=false; roll = .62f; rollDir = dir; Rotation = Y(Heading(dir)); Cylinder.Cancel();
                 game.Fx.Mist(Position); game.Sound.Play(Cue.Roll);
             }
             else if (Gunner) GunInput(dir);

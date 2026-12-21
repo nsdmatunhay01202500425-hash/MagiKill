@@ -58,47 +58,6 @@ public sealed partial class VfxManager
         Mist(pos);Sparks(chest,"d4a37c",18);g.Player.Shake(.067f);g.Sound.Play(Cue.Impact);
     }
 }
-public sealed partial class BodyMotion
-{
-    private ShaderMaterial? stains;
-    private float blood,wear;
-    internal void Weather(float injury,float grime)
-    {
-        if(stains==null)
-        {
-            stains=new ShaderMaterial{ Shader=new Shader{Code="""
-                shader_type spatial;
-                render_mode blend_mix,depth_draw_never;
-                uniform float wounds;
-                uniform float soil;
-                float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.545);}
-                float cloud(vec2 p){
-                    vec2 s=floor(p);
-                    vec2 f=fract(p);
-                    f=f*f*(3.-2.*f);
-                    return mix(mix(hash(s),hash(s+vec2(1,0)),f.x),
-                               mix(hash(s+vec2(0,1)),hash(s+vec2(1,1)),f.x),f.y);
-                }
-                void fragment(){
-                    vec2 uv=UV*37.;
-                    float n=cloud(uv)*.52+cloud(uv*3.)*.31+cloud(uv*12.)*.17;
-                    float b=smoothstep(.83-.29*wounds,.91-.28*wounds,n)*wounds;
-                    float mud=soil*smoothstep(.53,.8,cloud(uv*.46)+cloud(uv*8.)*.21);
-                    ALBEDO=mix(vec3(.19,.127,.075),vec3(.255,.008,.003),smoothstep(.01,.35,b));
-                    ROUGHNESS=.96-.55*b;
-                    ALPHA=clamp(.57*mud+.84*b,0.,.86);
-                }
-                """}};
-            foreach(var mesh in model.Parts.Where(m=>m.Skin!=null))
-            {
-                if(mesh.MaterialOverlay!=null)stains.NextPass=mesh.MaterialOverlay;
-                mesh.MaterialOverlay=stains;
-            }
-        }
-        blood=Clamp(blood+injury,0,1);wear=Clamp(wear+grime,0,1);
-        stains.SetShaderParameter("wounds",blood);stains.SetShaderParameter("soil",wear);
-    }
-}
 internal static class Impacts
 {
     // Sliding across a slope should carry the rest of a shove into a wall

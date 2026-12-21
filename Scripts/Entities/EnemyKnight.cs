@@ -90,7 +90,6 @@ public partial class EnemyKnight : CharacterBody3D
     {
         if (!Alive) return;
         if (Elusive)return;
-        if(!guardedHit)Rig.MotionRig.Weather(hit.Damage/108f,.064f);
         if(Armor>0)hit=hit with {Damage=hit.Damage*.35f};
         alerted = true; Hp = Max(0, Hp - hit.Damage);
         TryPhaseTwo();
@@ -185,7 +184,6 @@ public partial class EnemyKnight : CharacterBody3D
     internal void Begin(string clip)
     {
         if(Action=="EvadeRoll") Rig.Root.Transform=Transform3D.Identity;
-        if(clip=="EvadeRoll")Rig.MotionRig.Weather(0,.16f);
         counterRollPending=false;
         if(clip=="SummonSpearFromSpace")summonRest=10;
         ResetString(clip);
