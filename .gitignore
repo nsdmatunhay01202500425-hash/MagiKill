@@ -38,5 +38,7 @@ __pycache__/
 !/assets/models/primal_spear.glb
 !/assets/models/world/
 !/assets/models/world/*.glb
+!/assets/models/world/corpses/
+!/assets/models/world/corpses/*.glb
 !/assets/textures/zieghart_*.jpg
 !/assets/textures/zieghart_*.png

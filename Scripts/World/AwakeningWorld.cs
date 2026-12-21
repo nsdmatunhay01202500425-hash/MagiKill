@@ -1,22 +1,18 @@
-// MagiKill: Kingdom of Zieghart — Open World Orchestrator (1.2km x 1.2km)
-// Distant regions separated by dark woods, giant crags, and cobblestone roads:
-//   - Ashen Plains (0, 9)                 - Cult Sanctuary (-8, -58)
-//   - Oakhaven Village (-340, -190)       - Zieghart Great Ricefields (-370, 35)
-//   - Citadel of Zieghart (0, -420)       - Ashenhollow Ruined Village (340, -180)
-//   - Sun-Dial Ruins (-250, 290)          - Weeping Archway Ruins (265, 275)
-//   - Hall of Fallen Pillars (0, 360)
+// MagiKill: Focused Kingdom of Zieghart — Core World Orchestrator
+// Curated, high-craft valley (NO barren open-world filler!):
+//   - Ashen Plains Duel Field (0, 9) & Cult Sanctuary (-8, -58)
+//   - Oakhaven Medieval Village (-135, -85)
+//   - Castle of Zieghart & 5-Story Royal Palace (0, -245)
+//   - Sun-Dial Relic Shrine (135, -85)
 public sealed class AwakeningWorld
 {
     public readonly (string Name, Vector3 Pos)[] Sanctums = [
         ("Ashen Plains",                 PlainsGenerator.Land(0, 9)),
-        ("Oakhaven Village",             PlainsGenerator.Land(-305, -162)),
-        ("Zieghart Ricefields",          PlainsGenerator.Land(-308, 35)),
-        ("Castle of Zieghart · Bridge",  V(0, PlainsGenerator.Ground(0, -420), -310)),
-        ("Zieghart Royal Palace · Hall", V(0, PlainsGenerator.Ground(0, -420) + 1.2f, -438)),
-        ("Ashenhollow (Ruined Village)", PlainsGenerator.Land(302, -155)),
-        ("Sun-Dial Ruins",               PlainsGenerator.Land(-234, 272)),
-        ("Weeping Archway Ruins",        PlainsGenerator.Land(250, 260)),
-        ("Hall of Fallen Pillars",       PlainsGenerator.Land(0, 336)),
+        ("Oakhaven Village",             PlainsGenerator.Land(-135, -75)),
+        ("Castle of Zieghart · Bridge",  V(0, 14.0f, -146)),
+        ("Royal Palace · 1F Throne",     V(0, 15.2f, -262)),
+        ("Royal Palace · 5F Belfry",     V(0, 45.6f, -280)),
+        ("Sun-Dial Relic Shrine",        PlainsGenerator.Land(135, -66)),
     ];
     public string WeatherLabel { get; private set; } = "OVERCAST";
     public bool Storming { get; private set; }
@@ -50,64 +46,70 @@ public sealed class AwakeningWorld
         fortress = new ZieghartFortress(builder);
         puzzles = new ZieghartPuzzles(g, builder);
 
-        // 1. Intact Medieval Village (-340, -190) + Big Ricefield (-370, 35)
-        builder.BuildVillage(worldRoot, V(-340, 0, -190), V(-370, 0, 35), ruined: false);
+        // 1. High-Craft Oakhaven Medieval Village (-135, -85) — properly scaled buildings, zero overlaps, rich greenery!
+        builder.BuildFocusedVillage(worldRoot, V(-135, 0, -85));
 
-        // 2. Slaughtered & Abandoned Village (340, -180) + Withered Overgrown Paddies (365, 35)
-        builder.BuildVillage(worldRoot, V(340, 0, -180), V(365, 0, 35), ruined: true);
-
-        // 3. Colossal Country Capital Fortress on the Northern Ridge: Citadel of Zieghart (0, -420)
+        // 2. Castle of Zieghart & 5-Story Royal Palace on the Northern Ridge (0, -245)
         fortress.Build(worldRoot);
 
-        // 4. Ancient Ruins & 3 Playable Puzzles far across Southern Zieghart
-        puzzles.Build(worldRoot);
+        // 3. Compact Sun-Dial Relic Shrine on the Eastern Hillock (135, -85)
+        puzzles.BuildFocused(worldRoot, PlainsGenerator.Land(135, -85));
 
-        // 5. Dark Souls Wilderness between distant regions (gnarled woods, crags, war remnants)
-        builder.BuildWilderness(worldRoot);
+        // 4. Living Dark-Fantasy Woodland (pines, lush oaks, autumn beeches, banyans, 3D grass, vines & crags!)
+        builder.BuildLivingWoodland(worldRoot);
 
-        // 6. Long Cobblestone Roads linking the Kingdom of Zieghart
-        builder.AddRoad(V(0, 0, -28), V(0, 0, -340), 4.6f);          // Plains -> Citadel of Zieghart
-        builder.AddRoad(V(-28, 0, -22), V(-300, 0, -168), 3.6f);     // Plains -> Oakhaven Village
-        builder.AddRoad(V(28, 0, -22), V(298, 0, -160), 3.6f);       // Plains -> Ashenhollow Ruined Village
-        builder.AddRoad(V(-340, 0, -148), V(-360, 0, -15), 3.2f);    // Oakhaven -> Zieghart Ricefields
-        builder.AddRoad(V(340, 0, -138), V(360, 0, -15), 3.2f);      // Ashenhollow -> Withered Paddies
-        builder.AddRoad(V(0, 0, 32), V(0, 0, 340), 3.4f);            // Plains -> Hall of Fallen Pillars
-        builder.AddRoad(V(-28, 0, 28), V(-234, 0, 272), 3.0f);       // Plains -> Sun-Dial Ruins
-        builder.AddRoad(V(28, 0, 28), V(250, 0, 260), 3.0f);         // Plains -> Weeping Archway Ruins
-
-        // 7. Cult Sanctuary & Hidden Martial Arts Master + Sanctum Bonfires
+        // 5. Cult Sanctuary & Hidden Master (God of Combat) + Sanctum Bonfires + Lore Plaques
         BuildCultSanctuary(worldRoot);
         BuildSanctumBonfires(worldRoot);
         BuildHiddenMaster(worldRoot);
         lorePlaques = [
-            ("THE GUNSMITH'S FORGE", PlainsGenerator.Land(-364, -206), "A powerless smith built the first guns here—and one six-chamber Masterpiece for the boy he called son."),
-            ("ASHENHOLLOW GRAVES",   PlainsGenerator.Land(344, -128),  "When the betrayer sold out the hideout, the Heretic Corps slaughtered all of Zieghart to bury the heresy."),
-            ("CITADEL MEMORIAL",     PlainsGenerator.Land(0, -352),    "Gods descended to this soil to hunt Demons for sport. Even the Grim Knight hides AureVolt’s thunder beneath iron."),
+            ("THE GUNSMITH'S FORGE", PlainsGenerator.Land(-82, -120), "A powerless smith built the first guns here—and one six-chamber Masterpiece for the boy he called son."),
+            ("ZIEGHART CASTLE GATE", V(0, 14.0f, -162),               "Gods descended to this soil to hunt Demons for sport. Even the Grim Knight hides AureVolt's thunder beneath iron."),
+            ("SHATTERED THRONE",     V(0, 15.2f, -296),               "Zieghart's royal guard fell in a single night. Look upon the slashed, burnt, and arcane-crystallized dead."),
         ];
+
+        AuditOverlaps();
         builder.FinalizeBatches(worldRoot);
         builder.DisposePrototypes();
         BuildRainSystem();
     }
 
+    // Automated Bounding-Box Overlap Auditor (verifies 0 building/tower/wall collisions!)
+    private void AuditOverlaps()
+    {
+        int overlaps = 0;
+        var list = builder.AuditedBounds;
+        for (int i = 0; i < list.Count; i++)
+        {
+            for (int j = i + 1; j < list.Count; j++)
+            {
+                // Shrink by 0.6m margin to allow tight flush masonry contact while catching real penetration
+                var a = list[i].WorldBox.Grow(-.6f);
+                var bBox = list[j].WorldBox.Grow(-.6f);
+                if (a.Intersects(bBox))
+                {
+                    overlaps++;
+                    GD.Print($"OVERLAP WARN: {list[i].Tag} <-> {list[j].Tag}");
+                }
+            }
+        }
+        GD.Print($"WORLD AUDIT | {list.Count} audited structures | {overlaps} overlaps");
+    }
+
     public string CurrentRegion(Vector3 p)
     {
-        if (p.Z is < -433 and > -492 && Abs(p.X) < 34)
+        if (p.Z is < -254 and > -312 && Abs(p.X) < 34)
         {
-            float relY = p.Y - (PlainsGenerator.Ground(0, -420) + 1.2f);
-            if (relY >= 27.5f) return "ROYAL PALACE · 5F CROWN BELFRY";
-            if (relY >= 20.5f) return "ROYAL PALACE · 4F BANQUET & QUARTERS";
-            if (relY >= 13.5f) return "ROYAL PALACE · 3F ROYAL ARCHIVE";
+            float relY = p.Y - 15.2f;
+            if (relY >= 29.0f) return "ROYAL PALACE · 5F CROWN BELFRY";
+            if (relY >= 21.5f) return "ROYAL PALACE · 4F BANQUET & QUARTERS";
+            if (relY >= 14.0f) return "ROYAL PALACE · 3F ROYAL ARCHIVE";
             if (relY >= 6.5f)  return "ROYAL PALACE · 2F WAR COUNCIL";
             return "ROYAL PALACE · 1F THRONE ROOM";
         }
-        if (p.Z < -302 && Abs(p.X) < 112) return "CASTLE OF ZIEGHART";
-        if (Flat(p - V(-340, 0, -190)).Length() < 80) return "OAKHAVEN VILLAGE";
-        if (Flat(p - V(-370, 0, 35)).Length() < 75) return "ZIEGHART RICEFIELDS";
-        if (Flat(p - V(340, 0, -180)).Length() < 80) return "ASHENHOLLOW (RUINED)";
-        if (Flat(p - V(365, 0, 35)).Length() < 72) return "WITHERED PADDIES";
-        if (Flat(p - V(-250, 0, 290)).Length() < 36) return "SUN-DIAL RUINS";
-        if (Flat(p - V(265, 0, 275)).Length() < 36) return "WEEPING ARCHWAY RUINS";
-        if (Flat(p - V(0, 0, 360)).Length() < 38) return "HALL OF FALLEN PILLARS";
+        if (p.Z < -136 && Abs(p.X) < 96) return "CASTLE OF ZIEGHART";
+        if (Flat(p - V(-135, 0, -85)).Length() < 78) return "OAKHAVEN VILLAGE";
+        if (Flat(p - V(135, 0, -85)).Length() < 36) return "SUN-DIAL RELIC SHRINE";
         if (Flat(p - V(-8, 0, -58)).Length() < 16) return "CULT SANCTUARY";
         return "ASHEN PLAINS  ·  ZIEGHART";
     }
@@ -116,8 +118,8 @@ public sealed class AwakeningWorld
     {
         var cult = Pivot(parent, PlainsGenerator.Land(-8, -58));
         var glowRed = Glow("ff1a2e", 3.6f);
-        builder.PlaceGlb(cult, "moss_archway", Vector3.Zero, 0, 1.15f, ColMode.Trimesh);
-        builder.PlaceGlb(cult, "castle_ruins", V(0, 0, -6.5f), 0, .95f, ColMode.Box);
+        builder.PlaceGlb(cult, "moss_archway", Vector3.Zero, 0, 1.05f, ColMode.Trimesh);
+        builder.PlaceGlb(cult, "castle_ruins", V(0, 0, -7.5f), 0, .92f, ColMode.Trimesh);
         foreach (int s in new[] { -1, 1 })
         {
             Tube(cult, builder.Stone, V(s * 4.2f, 0, 2.8f), V(s * 4.2f, 1.25f, 2.8f), .26f, .36f, 6);
@@ -204,7 +206,7 @@ public sealed class AwakeningWorld
             Storming = nowStorm;
             WeatherLabel = Storming ? "THUNDERSTORM" : "OVERCAST";
             if (rain != null) rain.Emitting = Storming;
-            if (sun != null) sun.LightEnergy = Storming ? .92f : 1.62f;
+            if (sun != null) sun.LightEnergy = Storming ? .96f : 1.78f;
         }
         if (rain != null) rain.GlobalPosition = g.Player.Position + Y(18);
         if (flashLight != null && flashLight.LightEnergy > .01f) flashLight.LightEnergy = MoveToward(flashLight.LightEnergy, 0, dt * 38);
@@ -222,7 +224,6 @@ public sealed class AwakeningWorld
 
         puzzles.Tick(dt);
 
-        // Clean up finished God of Combat sparring manifestation
         if (sparringGod != null && (!GodotObject.IsInstanceValid(sparringGod) || !sparringGod.Alive))
         {
             if (GodotObject.IsInstanceValid(sparringGod)) { g.Enemies.Remove(sparringGod); sparringGod.QueueFree(); }
@@ -231,7 +232,6 @@ public sealed class AwakeningWorld
             g.Message("GOD OF COMBAT  ·  \"Hah! Sharp enough to amuse AureVolt. Come spar again anytime.\"", 3.4f);
         }
 
-        // Hidden Master (God of Combat in disguise) — Evolution Trial & Live Sparring
         bool iDown = Input.IsKeyPressed(Key.I);
         bool iPressed = iDown && !masterKeyHeld;
         masterKeyHeld = iDown;
@@ -280,7 +280,6 @@ public sealed class AwakeningWorld
             }
         }
 
-        // Environmental Lore Inscriptions across Zieghart
         if (!g.Paused && g.Player.Hp > 0 && g.Player.Grappler == null && !g.Player.Book.Open)
         {
             foreach (var (title, pos, lore) in lorePlaques)

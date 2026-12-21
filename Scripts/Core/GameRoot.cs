@@ -50,6 +50,36 @@ public partial class GameRoot : Node3D
         Spawn(Role.Soldier, -19, -27); Spawn(Role.Soldier, -18, -21);
         Spawn(Role.Crimson, -16, 0);
         }
+        if (OS.GetCmdlineUserArgs().Contains("--capture-world"))
+        {
+            foreach (var e in Enemies) e.Hide();
+            Paused = true;
+            var shots = new (string file, Vector3 playerPos, Vector3 camPos, Vector3 lookAt)[] {
+                ("world_01_village_scale.png",   PlainsGenerator.Land(-163, -110), PlainsGenerator.Land(-158, -100) + Y(2.2f), PlainsGenerator.Land(-163, -118) + Y(2.8f)),
+                ("world_02_woodland_village.png",PlainsGenerator.Land(-135, -75),  PlainsGenerator.Land(-72, -32) + Y(26f),   PlainsGenerator.Land(-138, -88) + Y(5f)),
+                ("world_03_castle_exterior.png", V(0, 14.0f, -155),                V(32, 34f, -108),                           V(0, 22f, -200)),
+                ("world_04_throne_room.png",     V(0, 15.2f, -262),                V(-4.5f, 19.5f, -258),                      V(0, 17.5f, -300)),
+                ("world_05_palace_stairs.png",   V(27.1f, 15.2f, -261),            V(27.1f, 18.8f, -255),                      V(27.1f, 22.8f, -285)),
+                ("world_06_corpses_closeup.png", V(-6.6f, 15.2f, -269),            V(-2.2f, 17.8f, -266),                      V(-6.6f, 15.8f, -269)),
+            };
+            int idx = 0;
+            void NextShot()
+            {
+                if (idx >= shots.Length) { GetTree().Quit(); return; }
+                var (file, pp, cp, la) = shots[idx++];
+                Player.Position = pp; Player.Rotation = Y(Pi);
+                Player.Camera.Position = cp; Player.Camera.LookAt(la); Player.Camera.Fov = 58;
+                GetTree().CreateTimer(.35).Timeout += () =>
+                {
+                    var outPath = ProjectSettings.GlobalizePath("res://verification/" + file);
+                    GetViewport().GetTexture().GetImage().SavePng(outPath);
+                    GD.Print("CAPTURED: " + file);
+                    NextShot();
+                };
+            }
+            GetTree().CreateTimer(.6).Timeout += NextShot;
+            return;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--inspect-models"))
         {
             var cast = new CharacterBody3D[] { Player, Enemies[0], Enemies[1], Enemies[2], Enemies[4], Enemies[5], Enemies[3] };

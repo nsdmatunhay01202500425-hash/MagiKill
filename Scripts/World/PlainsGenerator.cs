@@ -2,43 +2,37 @@ public sealed class PlainsGenerator(GameRoot g)
 {
     private ProceduralTextures Art => g.Art;
     private float Rand(float a, float b) => g.Rng.RandfRange(a, b);
-    public const float WorldHalf = 580;
+    public const float WorldHalf = 340;
 
     // Preserve exact original Ashen Plains heights inside r <= 52 for combat & smoke-test parity,
-    // then blend smoothly into dramatic Dark Souls hills, ridges, valleys, and the elevated Citadel plateau.
+    // then blend cleanly into a focused dark-fantasy valley holding Oakhaven Village & the Castle of Zieghart.
     public static float Ground(float x, float z)
     {
         float core = .36f * Sin(x * .16f) * Cos(z * .21f) + .39f * Sin(z * .13f) + .16f * Sin((z + x) * .39f);
         float r = Sqrt(x * x + z * z);
         if (r <= 52f) return core;
-        float blend = SmoothStep(52f, 115f, r);
-        float macro = 5.4f * Sin(x * .0095f) * Cos(z * .0085f) + 3.2f * Sin((x - z) * .014f) + 1.8f * Cos((x + z * 1.2f) * .024f);
-        // Flatten settlement plateaus cleanly so villages, ricefields, fortress, and ruins sit naturally on the land
-        float Flatten(float cx, float cz, float rx, float rz, float targetH)
+        float blend = SmoothStep(52f, 96f, r);
+        float macro = 3.6f * Sin(x * .014f) * Cos(z * .013f) + 2.2f * Sin((x - z) * .019f) + 1.1f * Cos((x + z) * .028f);
+
+        float Flatten(float cx, float cz, float rx, float rz, float inner = .72f)
         {
             float dx = (x - cx) / rx, dz = (z - cz) / rz;
-            return 1f - SmoothStep(.55f, 1.0f, Sqrt(dx * dx + dz * dz));
+            return 1f - SmoothStep(inner, 1.0f, Sqrt(dx * dx + dz * dz));
         }
+
         float h = core + blend * macro;
-        // Elevated northern ridge plateau for Castle of Zieghart (0, -420) — widened to cleanly hold the 208m x 190m walled fortress city
-        float cit = Flatten(0, -420, 148, 132, 14.5f);
-        h = Lerp(h, 14.5f, cit);
-        // Smooth approach slope leading up from z=-255 to Castle Siege Bridge at z=-310
-        if (Abs(x) < 42 && z is < -250 and > -340)
+        // Elevated northern ridge plateau for Castle of Zieghart (0, -245): inner 74% (102m x 95m) is 100% level at 14.0m!
+        h = Lerp(h, 14.0f, Flatten(0, -245, 138, 128, .74f));
+        // Smooth stone approach ramp rising from z = -98 up to the Siege Bridge at z = -142
+        if (Abs(x) < 34 && z is < -94 and > -152)
         {
-            float w = (1f - SmoothStep(20f, 42f, Abs(x))) * SmoothStep(-250f, -312f, z);
-            h = Lerp(h, 14.5f * SmoothStep(-250f, -315f, z), w * .88f);
+            float w = (1f - SmoothStep(15f, 34f, Abs(x))) * SmoothStep(-94f, -142f, z);
+            h = Lerp(h, 14.0f * SmoothStep(-96f, -144f, z), w * .92f);
         }
-        // Sheltered western valley for Oakhaven Village (-340, -190) & Great Ricefields (-370, 35)
-        h = Lerp(h, 2.0f, Flatten(-340, -190, 95, 85, 2.0f));
-        h = Lerp(h, -1.5f, Flatten(-370, 35, 85, 68, -1.5f));
-        // Scorched eastern hollow for Ashenhollow Abandoned Village (340, -180) & Withered Paddies (365, 35)
-        h = Lerp(h, 1.2f, Flatten(340, -180, 95, 85, 1.2f));
-        h = Lerp(h, -1.8f, Flatten(365, 35, 78, 62, -1.8f));
-        // Ancient puzzle ruin plateaus
-        h = Lerp(h, 3.2f, Flatten(-250, 290, 38, 38, 3.2f));
-        h = Lerp(h, 3.6f, Flatten(265, 275, 42, 42, 3.6f));
-        h = Lerp(h, 2.8f, Flatten(0, 360, 40, 44, 2.8f));
+        // Sheltered flat western meadow plateau for Oakhaven Village (-135, -85)
+        h = Lerp(h, 1.8f, Flatten(-135, -85, 84, 76, .74f));
+        // Eastern hillock shrine for Sun-Dial Relic Ruins (135, -85)
+        h = Lerp(h, 2.4f, Flatten(135, -85, 42, 42, .68f));
         return h;
     }
 
@@ -62,7 +56,7 @@ public sealed class PlainsGenerator(GameRoot g)
                 float a = i * Tau / 1024;
                 float n = noise.GetNoise3D(Cos(a) * 189, Sin(a) * 189, j * 3);
                 float shade = SmoothStep(-.48f, .56f, n) * .48f;
-                image.SetPixel(i, j, new(shade * 1.02f, shade * .98f, shade * .94f));
+                image.SetPixel(i, j, new(shade * 1.04f, shade * .98f, shade * .92f));
             }
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
@@ -70,17 +64,17 @@ public sealed class PlainsGenerator(GameRoot g)
 
     private void Sky()
     {
-        // Grim Dark Souls III / Lothric overcast dusk sky with dying amber sun on the horizon
+        // Grim Dark Souls III / Elden Ring overcast autumn dusk sky (rich atmospheric color, NOT dead grey ash!)
         var sky = new ProceduralSkyMaterial
         {
-            SkyTopColor = new("101720"),
-            SkyHorizonColor = new("545d63"),
+            SkyTopColor = new("162230"),
+            SkyHorizonColor = new("6c706a"),
             SkyCover = Clouds(),
-            GroundHorizonColor = new("6c6e68"),
-            GroundBottomColor = new("1d2020"),
-            SkyCurve = .34f,
-            SunAngleMax = 11,
-            SunCurve = .12f
+            GroundHorizonColor = new("6d6c5e"),
+            GroundBottomColor = new("1e231e"),
+            SkyCurve = .32f,
+            SunAngleMax = 12,
+            SunCurve = .14f
         };
         bool forward = RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
         if (forward) g.GetViewport().ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
@@ -89,57 +83,49 @@ public sealed class PlainsGenerator(GameRoot g)
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = sky },
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new("8a9ba8"),
-            AmbientLightEnergy = .76f,
+            AmbientLightColor = new("97a8b3"),
+            AmbientLightEnergy = .84f,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = .88f,
+            TonemapExposure = .94f,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.08f,
-            AdjustmentSaturation = .86f,
+            AdjustmentContrast = 1.06f,
+            AdjustmentSaturation = .96f,
             FogEnabled = true,
-            FogDensity = .0024f,
-            FogLightColor = new("596369"),
-            FogSkyAffect = .36f,
-            FogHeight = 12f,
-            FogHeightDensity = .018f,
+            FogDensity = .0016f,
+            FogLightColor = new("687172"),
+            FogSkyAffect = .30f,
+            FogHeight = 14f,
+            FogHeightDensity = .012f,
             VolumetricFogEnabled = forward,
-            VolumetricFogDensity = .0028f,
-            VolumetricFogLength = 240,
-            VolumetricFogAlbedo = new("77838c"),
-            VolumetricFogAmbientInject = .42f,
+            VolumetricFogDensity = .0018f,
+            VolumetricFogLength = 220,
+            VolumetricFogAlbedo = new("828f94"),
+            VolumetricFogAmbientInject = .45f,
             GlowEnabled = true,
-            GlowIntensity = 1.2f,
-            GlowBloom = .06f,
+            GlowIntensity = 1.15f,
+            GlowBloom = .05f,
             SsaoEnabled = forward,
-            SsaoIntensity = 1.65f,
-            SsaoRadius = 1.25f,
+            SsaoIntensity = 1.55f,
+            SsaoRadius = 1.2f,
             SdfgiEnabled = forward && g.Gi,
             SdfgiCascades = 2
         };
         Add(g, new WorldEnvironment { Environment = env });
         Add(g, new DirectionalLight3D
         {
-            RotationDegrees = V(-19, -132, 0),
-            LightColor = new("ffd7ab"),
-            LightEnergy = 1.62f,
-            LightAngularDistance = 2.6f,
+            RotationDegrees = V(-24, -135, 0),
+            LightColor = new("ffdfb3"),
+            LightEnergy = 1.78f,
+            LightAngularDistance = 2.4f,
             ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 165,
-            ShadowBlur = 1.35f
-        });
-        if (forward) Add(g, new FogVolume
-        {
-            Size = V(1100, 3.8f, 1100),
-            Position = V(0, -.5f, -30),
-            Material = new FogMaterial { Density = .012f, Albedo = new("6c767c"), EdgeFade = 1.8f, HeightFalloff = .85f }
+            DirectionalShadowMaxDistance = 175,
+            ShadowBlur = 1.3f
         });
         for (int i = 0; i < 4; i++)
         {
             var edge = Facing(i * Pi / 2) * WorldHalf;
-            var size = i % 2 == 0 ? V(WorldHalf * 2 + 24, 38, 36) : V(36, 38, WorldHalf * 2 + 24);
-            if (forward) Add(g, new FogVolume { Position = edge, Size = size, Material = new FogMaterial { Density = .15f, Albedo = new("697378"), EdgeFade = 1.5f } });
             var bound = Add(g, new StaticBody3D { Position = edge, CollisionLayer = 2 });
-            Collider(bound, new BoxShape3D { Size = i % 2 == 0 ? V(WorldHalf * 2 + 8, 52, 3) : V(3, 52, WorldHalf * 2 + 8) });
+            Collider(bound, new BoxShape3D { Size = i % 2 == 0 ? V(WorldHalf * 2 + 8, 56, 3) : V(3, 56, WorldHalf * 2 + 8) });
         }
     }
 
@@ -177,6 +163,11 @@ public sealed class PlainsGenerator(GameRoot g)
                     uniform sampler2D cobble_albedo : source_color, filter_linear_mipmap, repeat_enable;
                     varying vec3 world_pos;
                     varying vec3 world_nrm;
+                    float seg_dist(vec2 p, vec2 a, vec2 b) {
+                        vec2 ab = b - a;
+                        float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0);
+                        return length(p - (a + ab * t));
+                    }
                     void vertex() {
                         world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
                         world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -188,23 +179,28 @@ public sealed class PlainsGenerator(GameRoot g)
                         vec3 rock = texture(rock_albedo, uv * 0.75).rgb;
                         vec3 cob = texture(cobble_albedo, uv * 1.15).rgb;
                         float slope = 1.0 - clamp(world_nrm.y, 0.0, 1.0);
-                        float rock_w = smoothstep(0.06, 0.22, slope);
+                        float rock_w = smoothstep(0.08, 0.24, slope);
                         float cob_w = 0.0;
-                        // Blend mossy cobblestone inside Castle of Zieghart plateau & village squares
-                        if (world_pos.z < -315.0 && abs(world_pos.x) < 118.0) cob_w = 0.80;
-                        if (length(world_pos.xz - vec2(-340.0, -190.0)) < 48.0) cob_w = max(cob_w, 0.55);
-                        if (length(world_pos.xz - vec2(340.0, -180.0)) < 48.0) cob_w = max(cob_w, 0.55);
-                        // Mossy dark-grass tint variation across the plains
+                        // Smooth cobblestone stone paths linking Ashen Plains -> Oakhaven -> Castle Siege Bridge -> Sun-Dial Shrine
+                        float d_castle = seg_dist(world_pos.xz, vec2(0.0, -24.0), vec2(0.0, -142.0));
+                        float d_vill   = seg_dist(world_pos.xz, vec2(-20.0, -18.0), vec2(-135.0, -85.0));
+                        float d_vc     = seg_dist(world_pos.xz, vec2(-95.0, -110.0), vec2(-8.0, -138.0));
+                        float d_shrine = seg_dist(world_pos.xz, vec2(20.0, -18.0), vec2(135.0, -85.0));
+                        float path_d = min(min(d_castle, d_vill), min(d_vc, d_shrine));
+                        cob_w = max(cob_w, (1.0 - smoothstep(2.6, 5.2, path_d)) * 0.85);
+                        if (world_pos.z < -140.0 && abs(world_pos.x) < 98.0) cob_w = max(cob_w, 0.86);
+                        if (length(world_pos.xz - vec2(-135.0, -85.0)) < 38.0) cob_w = max(cob_w, 0.65);
+                        // Living mossy-olive meadow & ancient forest floor variation (NOT barren grey!)
                         float macro = sin(world_pos.x * 0.031) * cos(world_pos.z * 0.027) * 0.5 + 0.5;
-                        vec3 grass_tint = mix(vec3(0.76, 0.80, 0.68), vec3(0.62, 0.60, 0.54), macro);
-                        vec3 col = mix(mud * grass_tint, cob, cob_w);
-                        col = mix(col, rock * 0.92, rock_w);
+                        vec3 meadow_tint = mix(vec3(0.76, 0.90, 0.66), vec3(0.68, 0.76, 0.58), macro);
+                        vec3 col = mix(mud * meadow_tint, cob, cob_w);
+                        col = mix(col, rock * 0.90, rock_w);
                         ALBEDO = col;
                         NORMAL_MAP = mix(texture(mud_normal, uv).rgb, texture(rock_normal, uv * 0.75).rgb, rock_w);
                         NORMAL_MAP_DEPTH = 0.95;
                         float r = texture(mud_rough, uv).g;
-                        ROUGHNESS = mix(clamp(r * 0.95 + 0.12, 0.22, 0.96), 0.78, rock_w);
-                        SPECULAR = mix(0.45, 0.35, rock_w);
+                        ROUGHNESS = mix(clamp(r * 0.28 + 0.68, 0.68, 0.96), 0.84, rock_w);
+                        SPECULAR = 0.22;
                     }
                     """
             }
@@ -236,9 +232,9 @@ public sealed class PlainsGenerator(GameRoot g)
         ShowMesh(coreBody, coreMesh, terrainMat, default);
         Collider(coreBody, coreMesh.CreateTrimeshShape());
 
-        // 2. Vast 1.2km x 1.2km open-world outer terrain [-588, 588] at 6m resolution (excludes inner [-60, 60])
+        // 2. Focused high-detail 700m x 700m outer valley terrain [-352, 352] at 4m resolution (excludes inner [-60, 60])
         var stOuter = new SurfaceTool(); stOuter.Begin(Mesh.PrimitiveType.Triangles);
-        const int half = 588, step = 6;
+        const int half = 352, step = 4;
         for (int z = -half; z < half; z += step)
             for (int x = -half; x < half; x += step)
             {
@@ -250,19 +246,6 @@ public sealed class PlainsGenerator(GameRoot g)
         var outerBody = Add(g, new StaticBody3D { CollisionLayer = 1 });
         ShowMesh(outerBody, outerMesh, terrainMat, default);
         Collider(outerBody, outerMesh.CreateTrimeshShape());
-
-        // Scattered weathered road & field stones
-        var rock = Ashlar(V(1, .24f, .8f), g.Rng);
-        var stones = new List<Transform3D>();
-        for (int i = 0; i < 3200; i++)
-        {
-            float z = Rand(-55, 55), x = Trail(z) + Rand(-1.58f, 1.58f);
-            if (i > 900) { x = Rand(-520, 520); z = Rand(-520, 520); }
-            float s = Rand(.18f, 1.15f);
-            var basis = new Basis(Vector3.Up, Rand(-Pi, Pi)).Scaled(V(s, i > 900 ? Rand(.4f, 2.8f) : .55f, s));
-            stones.Add(new(basis, Land(x, z) - Y(.046f)));
-        }
-        Batch(rock, Art.Stone, stones);
     }
 
     private void Batch(Mesh mesh, Material material, List<Transform3D> transforms)
@@ -274,27 +257,28 @@ public sealed class PlainsGenerator(GameRoot g)
 
     private void Grass()
     {
-        foreach (string tint in new[] { "4e4d3a", "6f6549", "34392c" })
+        // Living mossy-olive & warm autumn meadow grass blades across the valley!
+        foreach (string tint in new[] { "465732", "5e653a", "354428" })
         {
             var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
             for (int i = 0; i < 15; i++)
             {
                 var d = Facing(i * 2.4f);
                 var a = d * Rand(0, .18f); var b = a + d.Cross(Vector3.Up) * Rand(.009f, .026f);
-                var tip = a + Y(Rand(.14f, .45f)) + d * Rand(.07f, .24f);
+                var tip = a + Y(Rand(.15f, .48f)) + d * Rand(.07f, .24f);
                 Tri(st, a, b, tip, new(0, 1), new(1, 1), new(.5f, 0));
             }
-            var mat = Mat(tint, 0, .97f); mat.MetallicSpecular = .12f; mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            var mat = Mat(tint, 0, .94f); mat.MetallicSpecular = .12f; mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
             var list = new List<Transform3D>();
-            for (int i = 0; i < 24000; i++)
+            for (int i = 0; i < 22000; i++)
             {
-                float span = i < 7500 ? 32 : i < 14000 ? 110 : 520;
+                float span = i < 7000 ? 36 : i < 14000 ? 115 : 295;
                 float x = Rand(-span, span), z = Rand(-span, span);
                 if (Abs(x - Trail(z)) < Rand(.85f, 1.8f) && Abs(z) < 60) continue;
-                // Keep Castle of Zieghart courtyard and flooded ricefields clean
-                if (x is > -118 and < 118 && z is > -528 and < -305) continue;
-                if (x is > -435 and < -305 && z is > -15 and < 85) continue;
-                float scale = Rand(.52f, 1.48f) * (.93f + .41f * Sin(x * 1.4f) * Cos(z * 1.7f));
+                // Keep Castle of Zieghart interior & Oakhaven market square flagstones clean
+                if (x is > -94 and < 94 && z is > -342 and < -140) continue;
+                if (Flat(V(x, 0, z) - V(-135, 0, -85)).Length() < 24f) continue;
+                float scale = Rand(.55f, 1.52f) * (.93f + .41f * Sin(x * 1.4f) * Cos(z * 1.7f));
                 list.Add(new(new Basis(Vector3.Up, Rand(0, Tau)).Scaled(Vector3.One * scale), Land(x, z) - Y(.024f)));
             }
             Batch(Finish(st), mat, list);
@@ -326,19 +310,19 @@ public sealed class PlainsGenerator(GameRoot g)
     private void Skyline()
     {
         var ridge = new SurfaceTool(); ridge.Begin(Mesh.PrimitiveType.Triangles);
-        var noise = new FastNoiseLite { Frequency = .035f, Seed = 595, FractalOctaves = 5 };
+        var noise = new FastNoiseLite { Frequency = .038f, Seed = 595, FractalOctaves = 5 };
         Vector3 Peak(int index, int ring)
         {
-            var p = Facing(index * Tau / 320) * (575 + ring * 26);
-            return p + Y(-6f + ring * 11.5f + noise.GetNoise2D(p.X * .18f, p.Z * .18f) * ring * 7.5f);
+            var p = Facing(index * Tau / 260) * (350 + ring * 24);
+            return p + Y(-4f + ring * 10.5f + noise.GetNoise2D(p.X * .18f, p.Z * .18f) * ring * 6.5f);
         }
-        for (int i = 0; i < 320; i++) for (int j = 0; j < 11; j++)
+        for (int i = 0; i < 260; i++) for (int j = 0; j < 10; j++)
             {
                 var a = Peak(i, j); var b = Peak(i + 1, j); var c = Peak(i + 1, j + 1); var d = Peak(i, j + 1);
                 Tri(ridge, a, b, c, new(0, 0), new(1, 0), new(1, 1));
                 Tri(ridge, a, c, d, new(0, 0), new(1, 1), new(0, 1));
             }
-        var m = Mat("232a2f"); m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        var m = Mat("293433"); m.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         ShowMesh(g, Finish(ridge), m, default);
     }
 }

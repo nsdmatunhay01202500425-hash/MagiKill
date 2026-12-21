@@ -13,8 +13,8 @@ public partial class PuzzleTarget : StaticBody3D, IDestructible
 
 public sealed class ZieghartPuzzles(GameRoot g, ZieghartBuilder b)
 {
-    public int SolvedCount => (brazierSolved ? 1 : 0) + (vaultSolved ? 1 : 0) + (plateSolved ? 1 : 0);
-    public const int TotalPuzzles = 3;
+    public int SolvedCount => brazierSolved ? 1 : 0;
+    public const int TotalPuzzles = 1;
     public bool BrazierSolved => brazierSolved;
     public bool VaultSolved => vaultSolved;
     public bool PlateSolved => plateSolved;
@@ -46,6 +46,11 @@ public sealed class ZieghartPuzzles(GameRoot g, ZieghartBuilder b)
     private float plateCooldown;
     private Vector3 hallCenter;
     private StandardMaterial3D? obeliskGlow;
+
+    public void BuildFocused(Node3D parent, Vector3 center)
+    {
+        BuildSunDialRuins(parent, center);
+    }
 
     public void Build(Node3D parent)
     {
@@ -320,7 +325,7 @@ public sealed class ZieghartPuzzles(GameRoot g, ZieghartBuilder b)
         if (!vaultSolved && Flat(p.Position - vaultCenter).Length() < 22f && g.Toast == "")
             g.Message("SHOOT THE 3 ELEVATED CRYSTALS  ·  Unseal Zieghart Vault", 1.2f);
 
-        if (!plateSolved)
+        if (!plateSolved && plateMat[0] != null)
         {
             plateCooldown = Max(0, plateCooldown - dt);
             if (plateCooldown <= 0 && Flat(p.Position - hallCenter).Length() < 18f)

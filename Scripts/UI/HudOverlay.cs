@@ -258,30 +258,24 @@ public partial class HudOverlay : Control
 
         Color roadCol = new("5a5143");
         (Vector2 a, Vector2 b)[] roads = [
-            (MapPt(0, 0), MapPt(0, -420)),
-            (MapPt(0, 0), MapPt(-340, -190)), (MapPt(-340, -190), MapPt(-370, 35)),
-            (MapPt(0, 0), MapPt(340, -180)),  (MapPt(340, -180), MapPt(365, 35)),
-            (MapPt(0, 0), MapPt(0, 360)),
-            (MapPt(0, 0), MapPt(-250, 290)),  (MapPt(0, 0), MapPt(265, 275)),
+            (MapPt(0, 0), MapPt(0, -245)),
+            (MapPt(0, 0), MapPt(-135, -85)),
+            (MapPt(-135, -85), MapPt(0, -146)),
+            (MapPt(0, 0), MapPt(135, -85)),
         ];
-        foreach (var (a, b) in roads) DrawLine(a, b, roadCol, 2f, true);
+        foreach (var (a, b) in roads) DrawLine(a, b, roadCol, 2.2f, true);
 
         (string name, float wx, float wz, Color col)[] sites = [
-            ("Citadel of Zieghart", 0, -420, new Color("e85042")),
-            ("Oakhaven Village", -340, -190, ivory),
-            ("Ricefields", -370, 35, new Color("7fb052")),
-            ("Ashenhollow (Ruined)", 340, -180, new Color("c47d58")),
-            ("Withered Paddies", 365, 35, new Color("757a55")),
+            ("Castle of Zieghart", 0, -245, new Color("e85042")),
+            ("Oakhaven Village", -135, -85, ivory),
             ("Cult Sanctuary", -8, -58, new Color("c9425a")),
             ("Ashen Plains", 0, 9, gold),
-            ("Sun-Dial Puzzle", -250, 290, map.PuzzleSolved(0) ? gold : new Color("6ee7ff")),
-            ("Archway Vault Puzzle", 265, 275, map.PuzzleSolved(1) ? gold : new Color("6ee7ff")),
-            ("Fallen Pillars Puzzle", 0, 360, map.PuzzleSolved(2) ? gold : new Color("6ee7ff")),
+            ("Sun-Dial Relic Shrine", 135, -85, map.PuzzleSolved(0) ? gold : new Color("6ee7ff")),
         ];
         foreach (var (name, wx, wz, col) in sites)
         {
             var pt = MapPt(wx, wz);
-            Diamond(pt, name.Contains("Citadel") ? 8 : 5, col);
+            Diamond(pt, name.Contains("Castle") ? 8 : 5, col);
             Text(name, pt.X, pt.Y - 11, 12, col, true);
         }
 
