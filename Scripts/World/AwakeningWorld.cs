@@ -34,6 +34,9 @@ public sealed class AwakeningWorld
     private GpuParticles3D? rain;
     private DirectionalLight3D? sun;
     private Node3D? masterNpc;
+    private EnemyKnight? sparringGod;
+    private bool masterKeyHeld;
+    private readonly (string Title, Vector3 Pos, string Lore)[] lorePlaques;
 
     public AwakeningWorld(GameRoot root)
     {
@@ -75,6 +78,11 @@ public sealed class AwakeningWorld
         BuildCultSanctuary(worldRoot);
         BuildSanctumBonfires(worldRoot);
         BuildHiddenMaster(worldRoot);
+        lorePlaques = [
+            ("THE GUNSMITH'S FORGE", PlainsGenerator.Land(-364, -206), "A powerless smith built the first guns here—and one six-chamber Masterpiece for the boy he called son."),
+            ("ASHENHOLLOW GRAVES",   PlainsGenerator.Land(344, -128),  "When the betrayer sold out the hideout, the Heretic Corps slaughtered all of Zieghart to bury the heresy."),
+            ("CITADEL MEMORIAL",     PlainsGenerator.Land(0, -352),    "Gods descended to this soil to hunt Demons for sport. Even the Grim Knight hides AureVolt’s thunder beneath iron."),
+        ];
         builder.FinalizeBatches(worldRoot);
         builder.DisposePrototypes();
         BuildRainSystem();
@@ -204,19 +212,72 @@ public sealed class AwakeningWorld
 
         puzzles.Tick(dt);
 
-        if (masterNpc != null && !g.Paused && g.Player.Hp > 0 && g.Player.Grappler == null && !g.Player.Book.Open &&
-            g.Player.Position.DistanceTo(masterNpc.GlobalPosition) < 5.0f)
+        // Clean up finished God of Combat sparring manifestation
+        if (sparringGod != null && (!GodotObject.IsInstanceValid(sparringGod) || !sparringGod.Alive))
         {
-            if (g.Toast == "") g.Message("I  ·  MASTER'S EVOLUTION TRIAL (Crimson Thunder)", 1.2f);
-            if (Input.IsKeyPressed(Key.I) && !g.Player.Book.CrimsonThunderUnlocked)
+            if (GodotObject.IsInstanceValid(sparringGod)) { g.Enemies.Remove(sparringGod); sparringGod.QueueFree(); }
+            sparringGod = null;
+            g.Player.HealInjuries();
+            g.Message("GOD OF COMBAT  ·  \"Hah! Sharp enough to amuse AureVolt. Come spar again anytime.\"", 3.4f);
+        }
+
+        // Hidden Master (God of Combat in disguise) — Evolution Trial & Live Sparring
+        bool iDown = Input.IsKeyPressed(Key.I);
+        bool iPressed = iDown && !masterKeyHeld;
+        masterKeyHeld = iDown;
+
+        if (masterNpc != null && !g.Paused && g.Player.Hp > 0 && g.Player.Grappler == null && !g.Player.Book.Open &&
+            g.Player.Position.DistanceTo(masterNpc.GlobalPosition) < 5.5f)
+        {
+            if (g.Toast == "")
+                g.Message(sparringGod != null
+                    ? "I  ·  END SPARRING WITH THE GOD OF COMBAT"
+                    : !g.Player.Book.CrimsonThunderUnlocked
+                        ? "I  ·  GOD OF COMBAT  (Evolution Trial: Crimson Thunder)"
+                        : "I  ·  SPAR WITH THE GOD OF COMBAT", 1.2f);
+            if (iPressed)
             {
-                g.Player.Book.UnlockCrimsonThunder();
-                g.Player.HealInjuries();
-                g.Fx.AuraFoothold(masterNpc.GlobalPosition);
-                g.Fx.Lightning(g.Player.Chest + Y(9), g.Player.Position, .075f);
-                g.Fx.Burst(g.Player.Chest, "ff2a40", 7.0f);
-                g.Sound.Play(Cue.Thunder, 1.2f);
-                g.Message("EVOLUTION UNLOCKED  /  CRIMSON THUNDER  (Assign in J)", 2.8f);
+                if (!g.Player.Book.CrimsonThunderUnlocked)
+                {
+                    g.Player.Book.UnlockCrimsonThunder();
+                    g.Player.HealInjuries();
+                    g.Fx.AuraFoothold(masterNpc.GlobalPosition);
+                    g.Fx.Lightning(g.Player.Chest + Y(9), g.Player.Position, .075f);
+                    g.Fx.Burst(g.Player.Chest, "ff2a40", 7.0f);
+                    g.Sound.Play(Cue.Thunder, 1.2f);
+                    g.Message("GOD OF COMBAT  ·  \"Aura, Mana, and mortal iron! Take Crimson Thunder—press I to spar!\"", 3.4f);
+                }
+                else if (sparringGod == null && g.ActiveSession)
+                {
+                    var spawnAt = masterNpc.GlobalPosition + V(3.6f, 0, 4.2f);
+                    spawnAt.Y = PlainsGenerator.Ground(spawnAt.X, spawnAt.Z);
+                    sparringGod = new EnemyKnight();
+                    sparringGod.Spawn(g, spawnAt, Role.Revenant);
+                    sparringGod.CustomTitle = "GOD OF COMBAT  ·  SPARRING";
+                    g.Player.HealInjuries();
+                    g.Fx.Burst(spawnAt + Y(1.2f), "ffd740", 7.5f);
+                    g.Sound.Play(Cue.Expose, 1.1f);
+                    g.Message("GOD OF COMBAT  ·  \"Show me that stolen crown's blood! Come!\"", 2.6f);
+                }
+                else if (sparringGod != null)
+                {
+                    g.Enemies.Remove(sparringGod);
+                    sparringGod.QueueFree();
+                    sparringGod = null;
+                    g.Player.HealInjuries();
+                    g.Message("GOD OF COMBAT  ·  \"Rest well, little hybrid.\"", 2.0f);
+                }
+            }
+        }
+
+        // Environmental Lore Inscriptions across Zieghart
+        if (!g.Paused && g.Player.Hp > 0 && g.Player.Grappler == null && !g.Player.Book.Open)
+        {
+            foreach (var (title, pos, lore) in lorePlaques)
+            {
+                if (Flat(g.Player.Position - pos).Length() > 7.5f) continue;
+                if (g.Toast == "") g.Message($"I  ·  READ  {title}", .9f);
+                if (iPressed) { g.Sound.Play(Cue.Expose, .8f); g.Message($"{title}  ·  \"{lore}\"", 4.2f); }
             }
         }
     }

@@ -6,14 +6,15 @@
 public partial class EnemyKnight
 {
     public bool PhaseTwo { get; private set; }
-    public string PhaseTitle => PhaseTwo ? Kind switch
+    public string? CustomTitle { get; set; }
+    public string PhaseTitle => CustomTitle ?? (PhaseTwo ? Kind switch
     {
-        Role.Varkhen => "BLOODBOUND KNIGHT",
-        Role.Revenant => "HEAVEN'S JUDGMENT",
-        Role.Scourger => "PRIMAL INSTINCT",
+        Role.Varkhen => "VARKHEN  ·  BLOODBOUND COMMANDER",
+        Role.Revenant => "AUREVOLT  ·  LIGHTNING GOD",
+        Role.Scourger => "SCOURGER  ·  PRIMAL DEMON",
         Role.Demon => "QUEEN OF THE DEPARTED",
         _ => Title
-    } : Title;
+    } : Title);
 
     private readonly List<Node3D> phaseOrbiters = [];
     private Node3D? boneLimbs;

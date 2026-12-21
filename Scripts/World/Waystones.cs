@@ -2,9 +2,9 @@
 internal sealed class Waystones
 {
     private static readonly (int x,int z,string title,string note)[] places=[
-        (-13,9,"The Gate","The elders would not touch my hand."),
-        (16,-11,"The Shelter","A beggar took it and led me home."),
-        (-25,-24,"The Yard","Through a gap in the wall, I learned the first cut.")
+        (-13,9,"The Concealed Hearth","Under a friend’s veil I hid in plain sight, biting back tears as the Heretic Corps left."),
+        (16,-11,"The Gunsmith’s Vow","He held neither Aura nor Mana—yet forged the Masterpiece so ordinary men could answer the Blessed."),
+        (-25,-24,"The Erased Crown","An Aura King and a Magic Queen once defied heaven’s law. Their forgotten blood now wakes in mine.")
     ];
     private const string SavePath="user://exile-stones.cfg";
     private readonly GameRoot game;

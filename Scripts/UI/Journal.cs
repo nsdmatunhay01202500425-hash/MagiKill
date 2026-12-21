@@ -83,7 +83,7 @@ public partial class HudOverlay
         }
         else
         {
-            Wrap("They called me untouchable and sent me away. Beggars fed me. From the gutter I watched the knights drill and the mages work. I took what I could use.",y+350,16,muted);
+            Wrap("The Heretic Corps slew the Gunsmith who raised me and put Zieghart to the sword. Hidden under a friend’s veil, I held back my tears and fled with his Masterpiece—unaware my blood belonged to an older, erased crown of Aura and Mana.",y+342,15,muted);
             Wrap("Find the three waystones (I) to reduce street costs by 20%.",y+439,15,tint);
             Wrap("Master one stolen art for dual wielding (T). Master three and reach 30 HP or less to awaken (U) once per life.",y+485,16,gold);
         }
