@@ -1,11 +1,16 @@
-// MagiKill: Kingdom of Zieghart — Modular Architectural Builder
-// Builds living-layout & slaughtered/abandoned medieval villages (14+ houses, blacksmith,
-// horse stables, market, and large terraced ricefields) with full StaticBody3D collision.
+// MagiKill: Kingdom of Zieghart — GLB Architecture & World Builder
+// Uses remodeled, Dark-Souls-graded GLB models & seamless PBR textures from the user's asset drive,
+// with cached prototype duplication and exact StaticBody3D (Trimesh / Box / Trunk) collision.
+public enum ColMode { None, Box, Trunk, Trimesh }
+
 public sealed class ZieghartBuilder
 {
     private readonly GameRoot g;
-    public readonly Material Stone, Wood, DarkWood, BurntWood, Plaster, Thatch, SlateRoof, Moss, Vine, Straw, Iron, Water, Mud, Cobble, BannerRed;
-    private readonly Material[] clothPalette;
+    private readonly Dictionary<string, Node3D> protoCache = [];
+    private readonly Dictionary<string, Aabb> aabbCache = [];
+    private readonly Dictionary<Mesh, Shape3D> triShapeCache = [];
+
+    public readonly Material Stone, Wood, DarkWood, BurntWood, Iron, Water, MudPbr, CobblePbr, RockPbr, Straw, BannerRed;
     private readonly List<Transform3D> riceStalks = [], overgrowth = [], roadCobbles = [];
 
     public ZieghartBuilder(GameRoot root)
@@ -13,30 +18,43 @@ public sealed class ZieghartBuilder
         g = root;
         Stone = g.Art.Stone;
         Wood = g.Art.Wood();
-        DarkWood = Mat("3a2b20", .04f, .9f);
-        BurntWood = Mat("161312", .02f, .96f);
-        Plaster = Mat("9e9482", 0, .93f);
-        Thatch = Mat("8d7a4f", 0, .95f);
-        SlateRoof = Mat("363d46", .08f, .86f);
-        Moss = Mat("344a2a", 0, .94f);
-        Vine = Mat("293f22", 0, .92f);
-        Straw = Mat("b59b56", 0, .95f);
+        DarkWood = Mat("2e2219", .04f, .9f);
+        BurntWood = Mat("141110", .02f, .96f);
         Iron = g.Art.Iron;
-        Mud = Mat("4a3e31", 0, .92f);
-        Cobble = Mat("5c5850", .05f, .9f);
-        BannerRed = Mat("6e1620", 0, .88f);
-        var waterMat = new StandardMaterial3D
+        Straw = Mat("8f7b44", 0, .95f);
+        BannerRed = Mat("5e121a", 0, .88f);
+        Water = new StandardMaterial3D
         {
-            AlbedoColor = new Color(.14f, .24f, .22f, .82f),
+            AlbedoColor = new Color(.10f, .18f, .17f, .84f),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            Roughness = .14f,
-            Metallic = .28f
+            Roughness = .12f,
+            Metallic = .32f
         };
-        Water = waterMat;
-        clothPalette = [Mat("78262a", 0, .9f), Mat("9e7534", 0, .9f), Mat("365066", 0, .9f), Mat("3e573b", 0, .9f), Mat("7a492e", 0, .9f), Mat("a89c86", 0, .9f)];
+        CobblePbr = MakePbr("zieghart_cobble", 6f, .78f);
+        MudPbr = MakePbr("zieghart_mud", 5f, .86f);
+        RockPbr = MakePbr("zieghart_rock", 4f, .84f);
     }
 
-    // Solid wall / obstacle collider (CollisionLayer = 2: Scenery)
+    private static StandardMaterial3D MakePbr(string prefix, float uvScale, float fallbackRough)
+    {
+        var m = new StandardMaterial3D { Roughness = fallbackRough, Uv1Scale = Vector3.One * uvScale };
+        static ImageTexture? Load(string file)
+        {
+            var p = ProjectSettings.GlobalizePath($"res://assets/textures/{file}");
+            if (!FileAccess.FileExists(p)) return null;
+            using var img = Image.LoadFromFile(p);
+            if (img == null || img.IsEmpty()) return null;
+            img.GenerateMipmaps();
+            return ImageTexture.CreateFromImage(img);
+        }
+        m.AlbedoTexture = Load(prefix + "_albedo.jpg");
+        var norm = Load(prefix + "_normal.jpg");
+        if (norm != null) { m.NormalEnabled = true; m.NormalTexture = norm; m.NormalScale = .95f; }
+        var rough = Load(prefix + "_rough.jpg");
+        if (rough != null) { m.RoughnessTexture = rough; m.RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Green; }
+        return m;
+    }
+
     public static StaticBody3D Wall(Node3D parent, Material mat, Vector3 pos, Vector3 size, Vector3 rot = default)
     {
         var body = Add(parent, new StaticBody3D { Position = pos, Rotation = rot, CollisionLayer = DamageSystem.Scenery });
@@ -45,7 +63,6 @@ public sealed class ZieghartBuilder
         return body;
     }
 
-    // Walkable surface collider (CollisionLayer = 1: Soil + Layer 2 for ray/blink floor checks)
     public static StaticBody3D Walkable(Node3D parent, Material mat, Vector3 pos, Vector3 size, Vector3 rot = default)
     {
         var body = Add(parent, new StaticBody3D { Position = pos, Rotation = rot, CollisionLayer = DamageSystem.Soil | DamageSystem.Scenery });
@@ -62,313 +79,216 @@ public sealed class ZieghartBuilder
         return body;
     }
 
-    // Build a decent walkable medieval house (or its burnt, mossy, half-collapsed ruined counterpart)
-    public void BuildHouse(Node3D parent, Vector3 worldPos, float yaw, int variant, bool ruined)
+    private Node3D GetPrototype(string name)
     {
-        var root = Pivot(parent, worldPos);
-        root.Rotation = Y(yaw);
-        float w = 6.2f + (variant % 3) * .8f;
-        float d = 5.4f + ((variant + 1) % 2) * .9f;
-        float h = 3.1f + (variant % 2) * .35f;
-        float t = .32f;
-        float doorW = 1.45f, doorH = 2.35f;
-
-        var wallMat = ruined && variant % 3 == 0 ? BurntWood : Plaster;
-        var beamMat = ruined ? (variant % 2 == 0 ? BurntWood : DarkWood) : DarkWood;
-        var roofMat = ruined ? BurntWood : (variant % 2 == 0 ? SlateRoof : Thatch);
-
-        // Raised stone foundation plinth + walkable interior timber floor
-        Walkable(root, Stone, Y(.12f), V(w + .4f, .55f, d + .4f));
-        Walkable(root, ruined ? BurntWood : Wood, Y(.40f), V(w - .2f, .08f, d - .2f));
-
-        // Front wall (with walkable doorway opening at center + lintel above)
-        float sideSeg = (w - doorW) * .5f;
-        float frontH = ruined && variant % 4 == 1 ? h * .68f : h;
-        Wall(root, wallMat, V(-(doorW + sideSeg) * .5f, .4f + frontH * .5f, d * .5f - t * .5f), V(sideSeg, frontH, t));
-        Wall(root, wallMat, V((doorW + sideSeg) * .5f, .4f + frontH * .5f, d * .5f - t * .5f), V(sideSeg, frontH, t));
-        if (!ruined || variant % 3 != 2)
-            Wall(root, beamMat, V(0, .4f + doorH + (h - doorH) * .5f, d * .5f - t * .5f), V(doorW + .2f, h - doorH, t + .04f));
-
-        // Back wall
-        float backH = ruined && variant % 3 == 0 ? h * .55f : h;
-        Wall(root, wallMat, V(0, .4f + backH * .5f, -d * .5f + t * .5f), V(w, backH, t));
-
-        // Left & Right side walls (ruined variants may have a breached gap)
-        float leftH = ruined && variant % 2 == 1 ? h * .58f : h;
-        Wall(root, wallMat, V(-w * .5f + t * .5f, .4f + leftH * .5f, 0), V(t, leftH, d - t * 2));
-        if (ruined && variant % 3 == 1)
+        if (protoCache.TryGetValue(name, out var cached)) return cached;
+        var scene = Assets.Load("world/" + name);
+        // Compute merged local AABB across all meshes in the GLB once
+        bool any = false;
+        Aabb total = default;
+        void Walk(Node n, Transform3D xform)
         {
-            Wall(root, wallMat, V(w * .5f - t * .5f, .4f + h * .45f, -d * .28f), V(t, h * .9f, d * .35f));
-            Wall(root, Stone, V(w * .5f + .4f, .35f, d * .15f), V(1.1f, .7f, 1.3f), V(.1f, .4f, .2f)); // collapsed rubble
-        }
-        else
-            Wall(root, wallMat, V(w * .5f - t * .5f, .4f + h * .5f, 0), V(t, h, d - t * 2));
-
-        // Corner timber posts & horizontal mid-beams for medieval half-timbered detail
-        foreach (int sx in new[] { -1, 1 })
-            foreach (int sz in new[] { -1, 1 })
-                Box(root, beamMat, V(sx * (w * .5f - .08f), .4f + h * .5f, sz * (d * .5f - .08f)), V(.24f, h, .24f));
-        Box(root, beamMat, V(0, .4f + h * .5f, d * .5f + .02f), V(w + .1f, .18f, .12f));
-        Box(root, beamMat, V(0, .4f + h * .5f, -d * .5f - .02f), V(w + .1f, .18f, .12f));
-
-        // Shuttered window frames on front & sides
-        foreach (int sx in new[] { -1, 1 })
-        {
-            Box(root, beamMat, V(sx * (w * .33f), 1.85f, d * .5f + .04f), V(.92f, .86f, .09f));
-            Box(root, Mat("1d2128", .2f, .35f), V(sx * (w * .33f), 1.85f, d * .5f + .06f), V(.68f, .62f, .05f));
-        }
-
-        // Gabled pitched roof with overhangs (ruined houses have partial collapsed / charred rafters)
-        float roofRun = d * .58f;
-        float pitch = .56f;
-        float ridgeY = .4f + h + Sin(pitch) * roofRun * .5f;
-        if (!ruined || variant % 2 == 0)
-        {
-            Wall(root, roofMat, V(0, ridgeY, -roofRun * .42f), V(w + .75f, .24f, roofRun), V(-pitch, 0, 0));
-            if (!ruined || variant % 4 == 0)
-                Wall(root, roofMat, V(0, ridgeY, roofRun * .42f), V(w + .75f, .24f, roofRun), V(pitch, 0, 0));
-            else
+            var cur = n is Node3D n3 ? xform * n3.Transform : xform;
+            if (n is MeshInstance3D mi && mi.Mesh != null)
             {
-                // Exposed charred rafters where front roof caved in
-                for (int r = -2; r <= 2; r++)
-                    Box(root, BurntWood, V(r * (w * .2f), ridgeY - .1f, roofRun * .35f), V(.14f, .14f, roofRun * .85f)).Rotation = V(pitch + .18f, 0, 0);
+                mi.ExtraCullMargin = 2f;
+                var b = cur * mi.Mesh.GetAabb();
+                total = any ? total.Merge(b) : b;
+                any = true;
             }
-            Box(root, beamMat, V(0, ridgeY + Sin(pitch) * roofRun * .46f, 0), V(w + .85f, .22f, .22f));
+            foreach (var ch in n.GetChildren()) Walk(ch, cur);
         }
-        else
-        {
-            // Fully collapsed burnt roof: fallen beam & charred debris inside
-            Wall(root, BurntWood, V(.4f, .75f, -.3f), V(w * .72f, .26f, .28f), V(.12f, .35f, -.25f));
-            Wall(root, Stone, V(-.8f, .55f, .2f), V(1.3f, .62f, 1.1f), V(0, .6f, .1f));
-        }
-
-        // Stone chimney
-        Wall(root, Stone, V(w * .34f, .4f + h * .75f, -d * .34f), V(.95f, h * 1.45f, .95f));
-
-        // Interior hearth & wooden table
-        Wall(root, Stone, V(w * .34f, .75f, -d * .34f), V(1.1f, .7f, 1.1f));
-        Wall(root, ruined ? BurntWood : Wood, V(-w * .18f, .82f, -.3f), V(1.45f, .78f, .85f), ruined ? V(.22f, .5f, .15f) : default);
-
-        if (ruined)
-        {
-            // Moss patches on stone walls & plinth + climbing ivy vines + interior/exterior overgrowth
-            Box(root, Moss, V(-w * .5f - .03f, 1.1f, .4f), V(.08f, 1.1f, 1.8f));
-            Box(root, Moss, V(w * .28f, .9f, d * .5f + .03f), V(1.4f, .95f, .08f));
-            Box(root, Vine, V(-w * .48f, 1.8f, d * .48f), V(.16f, 2.3f, .16f));
-            Box(root, Moss, V(w * .34f, h * 1.1f, -d * .34f + .5f), V(.8f, 1.2f, .1f));
-            AddOvergrowthCluster(worldPos, 3.8f, 7);
-        }
+        Walk(scene, Transform3D.Identity);
+        aabbCache[name] = any ? total : new Aabb(V(-1, 0, -1), V(2, 2, 2));
+        protoCache[name] = scene;
+        return scene;
     }
 
-    // Build a medieval Blacksmith (open forge, glowing hearth, chimney, anvil, barrel, weapon rack)
-    public void BuildBlacksmith(Node3D parent, Vector3 worldPos, float yaw, bool ruined)
+    public void DisposePrototypes()
     {
-        var root = Pivot(parent, worldPos);
-        root.Rotation = Y(yaw);
-        float w = 10.2f, d = 7.2f, h = 3.8f;
-
-        Walkable(root, Cobble, Y(.14f), V(w + .6f, .55f, d + .6f));
-        // Solid stone rear & side walls; open front smithing bay
-        Wall(root, Stone, V(0, .4f + h * .5f, -d * .5f + .25f), V(w, h, .5f));
-        Wall(root, Stone, V(-w * .5f + .25f, .4f + h * .5f, -.6f), V(.5f, h, d - 1.2f));
-        Wall(root, Stone, V(w * .5f - .25f, .4f + h * .5f, -1.2f), V(.5f, h, d - 2.4f));
-
-        // Front timber columns holding heavy canopy roof
-        var timber = ruined ? BurntWood : DarkWood;
-        for (int i = -2; i <= 2; i += 2)
-            Wall(root, timber, V(i * 2.2f, .4f + h * .5f, d * .5f - .3f), V(.34f, h, .34f));
-
-        // Pitched smithy roof
-        if (!ruined)
-        {
-            Wall(root, SlateRoof, V(0, .4f + h + .85f, -1.7f), V(w + .9f, .28f, 4.4f), V(-.42f, 0, 0));
-            Wall(root, SlateRoof, V(0, .4f + h + .85f, 1.7f), V(w + .9f, .28f, 4.4f), V(.42f, 0, 0));
-        }
-        else
-        {
-            Wall(root, BurntWood, V(-1.4f, .4f + h + .7f, -1.6f), V(w * .68f, .28f, 4.2f), V(-.42f, 0, .06f));
-            Wall(root, BurntWood, V(2.4f, .85f, .9f), V(4.2f, .25f, .3f), V(.2f, .4f, -.3f));
-        }
-
-        // Massive stone forge & tall chimney
-        Wall(root, Stone, V(-2.2f, 1.2f, -2.2f), V(2.8f, 1.6f, 2.0f));
-        Wall(root, Stone, V(-2.2f, 3.8f, -2.5f), V(1.6f, 5.8f, 1.5f));
-        if (!ruined)
-        {
-            Box(root, Glow("ff5e1a", 4.2f), V(-2.2f, 2.06f, -2.0f), V(1.4f, .18f, 1.0f));
-            Add(root, new OmniLight3D { Position = V(-2.2f, 2.8f, -1.6f), LightColor = new("ff8236"), LightEnergy = 4.5f, OmniRange = 11 });
-        }
-        else
-        {
-            Box(root, BurntWood, V(-2.2f, 2.06f, -2.0f), V(1.4f, .18f, 1.0f));
-            Box(root, Moss, V(-2.2f, 3.2f, -1.7f), V(1.3f, 1.8f, .12f));
-            AddOvergrowthCluster(worldPos, 5.0f, 10);
-        }
-
-        // Anvil on oak stump + quenching barrel + weapon rack
-        SolidCylinder(root, timber, V(.8f, .85f, -.2f), .38f, .88f);
-        Wall(root, Iron, V(.8f, 1.48f, -.2f), V(.92f, .36f, .42f));
-        SolidCylinder(root, timber, V(2.1f, .88f, -1.1f), .42f, .95f);
-        Box(root, Water, V(2.1f, 1.32f, -1.1f), V(.65f, .06f, .65f));
-        Wall(root, timber, V(3.8f, 1.3f, -2.6f), V(1.8f, 1.7f, .35f)); // weapon rack
-        for (int s = -1; s <= 1; s++)
-            Box(root, Iron, V(3.8f + s * .42f, 1.5f, -2.38f), V(.07f, 1.25f, .04f));
+        foreach (var p in protoCache.Values) p.Free();
+        protoCache.Clear();
     }
 
-    // Build Horse Stables (4 stalls, hay bales, water trough, fenced paddock)
-    public void BuildStables(Node3D parent, Vector3 worldPos, float yaw, bool ruined)
+    // Place a remodeled GLB with exact cached collision (Trimesh for walkable structures, Box for houses, Trunk for trees)
+    public Node3D PlaceGlb(Node3D parent, string name, Vector3 pos, float yaw = 0, float scale = 1f, ColMode col = ColMode.Box, bool walkable = false, float sink = .08f)
     {
-        var root = Pivot(parent, worldPos);
-        root.Rotation = Y(yaw);
-        float w = 14.4f, d = 6.2f, h = 3.5f;
-        var timber = ruined ? BurntWood : DarkWood;
+        var proto = GetPrototype(name);
+        var inst = (Node3D)proto.Duplicate(0);
+        inst.Position = pos - Y(sink);
+        inst.Rotation = Y(yaw);
+        inst.Scale = Vector3.One * scale;
+        parent.AddChild(inst);
 
-        Walkable(root, Mud, Y(.10f), V(w + .6f, .45f, d + .6f));
-        Wall(root, Stone, V(0, .4f + h * .5f, -d * .5f + .2f), V(w, h, .4f));
-        Wall(root, timber, V(-w * .5f + .2f, .4f + h * .5f, 0), V(.4f, h, d));
-        Wall(root, timber, V(w * .5f - .2f, .4f + h * .5f, 0), V(.4f, h, d));
+        uint layer = walkable ? (DamageSystem.Soil | DamageSystem.Scenery) : DamageSystem.Scenery;
+        var aabb = aabbCache[name];
 
-        // 4 Stall partitions & front posts
-        for (int i = 0; i <= 4; i++)
+        if (col == ColMode.Box)
         {
-            float sx = -w * .5f + i * (w / 4f);
-            if (i is > 0 and < 4)
-                Wall(root, timber, V(sx, 1.1f, -.4f), V(.2f, 1.55f, d - 1.4f));
-            Wall(root, timber, V(sx, .4f + h * .5f, d * .5f - .2f), V(.28f, h, .28f));
+            var body = Add(inst, new StaticBody3D { CollisionLayer = layer });
+            var sz = aabb.Size * V(.86f, .92f, .86f);
+            Collider(body, new BoxShape3D { Size = sz }, aabb.GetCenter());
         }
+        else if (col == ColMode.Trunk)
+        {
+            var body = Add(inst, new StaticBody3D { CollisionLayer = DamageSystem.Scenery });
+            float r = Clamp(Min(aabb.Size.X, aabb.Size.Z) * .13f, .45f, 1.35f);
+            float h = Max(2.5f, aabb.Size.Y * .62f);
+            Collider(body, new CylinderShape3D { Radius = r, Height = h }, V(aabb.GetCenter().X, h * .5f, aabb.GetCenter().Z));
+        }
+        else if (col == ColMode.Trimesh)
+        {
+            var body = Add(inst, new StaticBody3D { CollisionLayer = layer });
+            void Attach(Node n, Transform3D xform)
+            {
+                var cur = n is Node3D n3 ? xform * n3.Transform : xform;
+                if (n is MeshInstance3D mi && mi.Mesh != null)
+                {
+                    if (!triShapeCache.TryGetValue(mi.Mesh, out var shape))
+                        triShapeCache[mi.Mesh] = shape = mi.Mesh.CreateTrimeshShape();
+                    Add(body, new CollisionShape3D { Shape = shape, Transform = cur });
+                }
+                foreach (var ch in n.GetChildren()) Attach(ch, cur);
+            }
+            Attach(inst, Transform3D.Identity);
+        }
+        return inst;
+    }
 
-        // Sloped stable roof
+    // Build a Blacksmith using real GLBs (stone smithy hall + timber roof struts + stone forge + blazing hearth + anvil)
+    public void BuildBlacksmith(Node3D parent, Vector3 pos, float yaw, bool ruined)
+    {
+        var root = Pivot(parent, pos);
+        root.Rotation = Y(yaw);
+        Walkable(root, CobblePbr, Y(.08f), V(13.5f, .4f, 11f));
+        // Rear smithy building from real GLB
+        PlaceGlb(root, ruined ? "ruined_house_burnt" : "house_stone", V(-2.2f, .2f, -2.5f), 0, ruined ? .82f : 1.05f, ColMode.Box);
+        // Open forge bay timber trusses & mossy stone forge wall
+        PlaceGlb(root, "roof_strut", V(3.6f, .2f, -1.6f), Pi * .5f, .95f, ColMode.Box);
+        PlaceGlb(root, "roof_strut", V(3.6f, .2f, 2.2f), Pi * .5f, .95f, ColMode.Box);
+        PlaceGlb(root, "mossy_wall", V(4.4f, .1f, -3.5f), 0, .75f, ColMode.Box);
+        // Blazing coal hearth (or dead charred ash if ruined) + iron anvil + barrel + weapon rack
+        Wall(root, Stone, V(3.4f, .85f, -1.5f), V(2.4f, 1.3f, 1.8f));
         if (!ruined)
-            Wall(root, Thatch, V(0, .4f + h + .55f, 0), V(w + 1.0f, .28f, d + 1.4f), V(.26f, 0, 0));
+        {
+            Box(root, Glow("ff5e1a", 4.6f), V(3.4f, 1.56f, -1.4f), V(1.3f, .18f, .95f));
+            Add(root, new OmniLight3D { Position = V(3.4f, 2.4f, -1.0f), LightColor = new("ff8236"), LightEnergy = 5.2f, OmniRange = 13 });
+        }
         else
         {
-            Wall(root, BurntWood, V(-3.2f, .4f + h + .45f, -.2f), V(w * .52f, .26f, d + 1.0f), V(.26f, 0, -.07f));
-            Box(root, Moss, V(0, 1.4f, -d * .5f + .44f), V(4.2f, 1.2f, .1f));
-            AddOvergrowthCluster(worldPos, 6.2f, 12);
+            Box(root, BurntWood, V(3.4f, 1.56f, -1.4f), V(1.3f, .18f, .95f));
+            PlaceGlb(root, "vine_overgrowth", V(3.8f, .2f, -2.8f), .4f, .85f, ColMode.None);
         }
+        SolidCylinder(root, ruined ? BurntWood : DarkWood, V(3.4f, .62f, 1.0f), .38f, .86f);
+        Wall(root, Iron, V(3.4f, 1.24f, 1.0f), V(.95f, .36f, .44f));
+        SolidCylinder(root, ruined ? BurntWood : DarkWood, V(5.0f, .65f, .4f), .42f, .92f);
+        Box(root, Water, V(5.0f, 1.08f, .4f), V(.62f, .05f, .62f));
+    }
 
-        // Hay bales & water trough
+    // Build Horse Stables using real GLBs (timber stable barn + roof struts + 4 partitioned stalls + hay + fenced paddock)
+    public void BuildStables(Node3D parent, Vector3 pos, float yaw, bool ruined)
+    {
+        var root = Pivot(parent, pos);
+        root.Rotation = Y(yaw);
+        Walkable(root, MudPbr, Y(.05f), V(22f, .35f, 18f));
+        // Main stable building & timber roof-strut shelter bays
+        PlaceGlb(root, ruined ? "ruined_house_a" : "house_timber", V(-5.6f, .15f, -3.2f), Pi * .5f, 1.05f, ColMode.Box);
         for (int i = 0; i < 4; i++)
-            Wall(root, ruined ? Mud : Straw, V(-5.2f + i * 3.5f, .78f, -1.8f), V(1.35f, .85f, .95f), V(0, i * .3f, 0));
-        Wall(root, Stone, V(0, .65f, d * .5f + 1.8f), V(2.6f, .62f, .85f));
-        Box(root, Water, V(0, .92f, d * .5f + 1.8f), V(2.3f, .06f, .6f));
-
-        // Fenced paddock corral in front of stables
-        float px = 11.0f, pz = 9.0f;
-        Wall(root, timber, V(-px * .5f, .75f, d * .5f + pz * .5f), V(.22f, 1.15f, pz));
-        Wall(root, timber, V(px * .5f, .75f, d * .5f + pz * .5f), V(.22f, 1.15f, pz));
-        Wall(root, timber, V(-2.9f, .75f, d * .5f + pz), V(5.2f, 1.15f, .22f));
-        if (!ruined) Wall(root, timber, V(2.9f, .75f, d * .5f + pz), V(5.2f, 1.15f, .22f));
+            PlaceGlb(root, "roof_strut", V(1.2f + i * 3.1f, .15f, -3.2f), 0, .92f, ColMode.Box);
+        // Back wall & 4 stall dividers
+        PlaceGlb(root, "mossy_wall", V(5.5f, .1f, -6.2f), 0, 1.15f, ColMode.Box);
+        var timber = ruined ? BurntWood : DarkWood;
+        for (int i = 0; i < 4; i++)
+        {
+            float sx = 1.2f + i * 3.1f;
+            Wall(root, timber, V(sx, .85f, -3.2f), V(.22f, 1.5f, 5.2f));
+            Wall(root, ruined ? BurntWood : Straw, V(sx + 1.4f, .62f, -4.4f), V(1.2f, .82f, .92f), V(0, i * .3f, 0));
+        }
+        // Water trough & fenced horse paddock corral
+        Wall(root, Stone, V(2.0f, .52f, 2.2f), V(2.8f, .62f, .88f));
+        Box(root, Water, V(2.0f, .80f, 2.2f), V(2.5f, .05f, .62f));
+        Wall(root, timber, V(-9.5f, .72f, 3.2f), V(.24f, 1.2f, 11.0f));
+        Wall(root, timber, V(10.5f, .72f, 3.2f), V(.24f, 1.2f, 11.0f));
+        Wall(root, timber, V(-4.2f, .72f, 8.6f), V(10.4f, 1.2f, .24f));
+        if (!ruined) Wall(root, timber, V(6.2f, .72f, 8.6f), V(8.6f, 1.2f, .24f));
+        else PlaceGlb(root, "vine_overgrowth", V(6.0f, .1f, -2.5f), .8f, 1.1f, ColMode.None);
     }
 
-    // Build Village Market Square (6 cloth-awning stalls, crates, carts, central stone well)
-    public void BuildMarket(Node3D parent, Vector3 worldPos, float yaw, bool ruined)
+    // Build Village Market Square using real market_stall.glb, PBR cobblestone & central well
+    public void BuildMarket(Node3D parent, Vector3 pos, bool ruined)
     {
-        var root = Pivot(parent, worldPos);
-        root.Rotation = Y(yaw);
-        var timber = ruined ? BurntWood : DarkWood;
+        var root = Pivot(parent, pos);
+        Walkable(root, CobblePbr, Y(.06f), V(32f, .35f, 26f));
 
-        // Cobblestone plaza slab
-        Walkable(root, Cobble, Y(.08f), V(24, .35f, 18));
+        // Central mossy stone well
+        SolidCylinder(root, RockPbr, Y(.72f), 1.35f, 1.15f);
+        Box(root, Water, Y(1.06f), V(1.7f, .06f, 1.7f));
+        PlaceGlb(root, "roof_strut", Y(.2f), 0, .68f, ColMode.None);
 
-        // Central stone well with timber roofed winch
-        SolidCylinder(root, Stone, Y(.72f), 1.25f, 1.05f);
-        Box(root, Water, Y(1.0f), V(1.6f, .06f, 1.6f));
-        Wall(root, timber, V(-1.15f, 1.75f, 0), V(.18f, 2.2f, .18f));
-        Wall(root, timber, V(1.15f, 1.75f, 0), V(.18f, 2.2f, .18f));
-        if (!ruined)
-        {
-            Wall(root, SlateRoof, V(0, 3.05f, -.65f), V(2.9f, .16f, 1.55f), V(-.45f, 0, 0));
-            Wall(root, SlateRoof, V(0, 3.05f, .65f), V(2.9f, .16f, 1.55f), V(.45f, 0, 0));
-        }
-
-        // 6 Merchant Stalls arranged around the square
-        (Vector3 pos, float rot)[] stalls = [
-            (V(-8.2f, 0, -5.6f), .18f), (V(0, 0, -6.5f), 0), (V(8.2f, 0, -5.6f), -.18f),
-            (V(-8.2f, 0, 5.6f), Pi - .18f), (V(0, 0, 6.5f), Pi), (V(8.2f, 0, 5.6f), Pi + .18f)
+        // 8 Real 3D Market Stalls arranged around the square
+        (Vector3 p, float r)[] stalls = [
+            (V(-10.5f, .18f, -8.5f), .22f), (V(-3.2f, .18f, -9.8f), .04f), (V(3.8f, .18f, -9.8f), -.05f), (V(10.8f, .18f, -8.5f), -.22f),
+            (V(-10.5f, .18f, 8.5f), Pi - .22f), (V(-3.2f, .18f, 9.8f), Pi), (V(3.8f, .18f, 9.8f), Pi), (V(10.8f, .18f, 8.5f), Pi + .22f)
         ];
         for (int i = 0; i < stalls.Length; i++)
         {
-            var s = Pivot(root, stalls[i].pos);
-            s.Rotation = Y(stalls[i].rot + (ruined ? (i % 2 == 0 ? .24f : -.18f) : 0));
-            // Counter table
-            Wall(s, timber, V(0, .68f, 0), V(3.4f, .95f, 1.25f), ruined && i % 2 == 1 ? V(.14f, 0, .18f) : default);
-            // Corner canopy posts
-            foreach (int sx in new[] { -1, 1 })
-                foreach (int sz in new[] { -1, 1 })
-                    Box(s, timber, V(sx * 1.6f, 1.45f, sz * .55f), V(.14f, 2.4f, .14f));
-            // Awning canopy
-            if (!ruined || i % 3 == 0)
-                Wall(s, ruined ? BurntWood : clothPalette[i % clothPalette.Length], V(0, 2.65f, 0), V(3.7f, .12f, 2.1f), V(.22f, 0, 0));
-            // Crates & barrels beside stall
-            Wall(s, timber, V(2.25f, .52f, -.1f), V(.75f, .75f, .75f));
-            SolidCylinder(s, timber, V(-2.25f, .56f, .15f), .36f, .86f);
-        }
-
-        // 2 Wooden merchant carts
-        foreach (int side in new[] { -1, 1 })
-        {
-            var cart = Pivot(root, V(side * 9.8f, .55f, 0));
-            cart.Rotation = ruined ? V(.22f * side, side * .6f, .35f * side) : Y(side * .3f);
-            Wall(cart, timber, Vector3.Zero, V(2.6f, .75f, 1.55f));
-            foreach (int wx in new[] { -.9f, .9f })
-                foreach (int wz in new[] { -.88f, .88f })
-                    Box(cart, DarkWood, V(wx, -.15f, wz), V(.72f, .72f, .12f));
+            if (ruined && i is 2 or 5) continue; // smashed/missing stalls in Ashenhollow
+            float jitter = ruined ? g.Rng.RandfRange(-.35f, .35f) : 0;
+            PlaceGlb(root, "market_stall", stalls[i].p, stalls[i].r + jitter, .95f, ColMode.Box);
         }
 
         if (ruined)
         {
-            // Grim Zieghart massacre memorial pyre & tattered crimson banner in center
-            Wall(root, BurntWood, V(3.2f, .32f, 2.2f), V(2.2f, .36f, 2.2f), V(0, .4f, 0));
-            Box(root, Glow("c23418", 2.2f), V(3.2f, .52f, 2.2f), V(.8f, .12f, .8f));
-            Add(root, new OmniLight3D { Position = V(3.2f, 1.4f, 2.2f), LightColor = new("ff5428"), LightEnergy = 2.0f, OmniRange = 7 });
-            AddOvergrowthCluster(worldPos, 10.5f, 18);
+            // Zieghart slaughter pyre & barricades in the shattered market square
+            PlaceGlb(root, "spike_barricade", V(-5.5f, .18f, 1.2f), .7f, .95f, ColMode.Box);
+            PlaceGlb(root, "spike_barricade", V(5.8f, .18f, -1.8f), -.8f, .95f, ColMode.Box);
+            Wall(root, BurntWood, V(3.8f, .28f, 2.4f), V(2.4f, .34f, 2.4f), V(0, .4f, 0));
+            Box(root, Glow("c83416", 2.6f), V(3.8f, .48f, 2.4f), V(.9f, .12f, .9f));
+            Add(root, new OmniLight3D { Position = V(3.8f, 1.5f, 2.4f), LightColor = new("ff5428"), LightEnergy = 2.6f, OmniRange = 10 });
+            AddOvergrowthCluster(pos, 14f, 24);
         }
     }
 
-    // Build Big Terraced Ricefield (~78m x 56m) with walkable mud dikes, water, bridges, waterwheel & batched stalks
+    // Build Big Terraced Ricefield (~110m x 80m) with PBR mud dikes, real stone arch bridges, water & batched rice stalks
     public void BuildRicefield(Node3D parent, Vector3 center, bool abandoned)
     {
         var root = Pivot(parent, center);
-        int cols = 4, rows = 3;
-        float cellW = 18.0f, cellD = 17.5f;
+        int cols = 5, rows = 4;
+        float cellW = 21.5f, cellD = 19.5f;
         float totalW = cols * cellW, totalD = rows * cellD;
         float baseY = center.Y;
 
-        // Outer perimeter walkable mud bund walls
-        Walkable(root, Mud, V(0, .35f, -totalD * .5f), V(totalW + 2.4f, 1.1f, 1.8f));
-        Walkable(root, Mud, V(0, .35f, totalD * .5f), V(totalW + 2.4f, 1.1f, 1.8f));
-        Walkable(root, Mud, V(-totalW * .5f, .35f, 0), V(1.8f, 1.1f, totalD + 2.4f));
-        Walkable(root, Mud, V(totalW * .5f, .35f, 0), V(1.8f, 1.1f, totalD + 2.4f));
+        // Outer walkable PBR mud bund dikes
+        Walkable(root, MudPbr, V(0, .35f, -totalD * .5f), V(totalW + 2.8f, 1.2f, 2.2f));
+        Walkable(root, MudPbr, V(0, .35f, totalD * .5f), V(totalW + 2.8f, 1.2f, 2.2f));
+        Walkable(root, MudPbr, V(-totalW * .5f, .35f, 0), V(2.2f, 1.2f, totalD + 2.8f));
+        Walkable(root, MudPbr, V(totalW * .5f, .35f, 0), V(2.2f, 1.2f, totalD + 2.8f));
 
-        // Internal terraced mud walkways (walkable!) + flooded paddy water beds + rice stalks
         for (int r = 0; r < rows; r++)
         {
             float z0 = -totalD * .5f + (r + .5f) * cellD;
-            float tierY = .12f * (rows - 1 - r);
+            float tierY = .16f * (rows - 1 - r);
             if (r > 0)
-                Walkable(root, Mud, V(0, .32f + tierY, -totalD * .5f + r * cellD), V(totalW, 1.0f, 1.45f));
+                Walkable(root, MudPbr, V(0, .32f + tierY, -totalD * .5f + r * cellD), V(totalW, 1.05f, 1.65f));
 
             for (int c = 0; c < cols; c++)
             {
                 float x0 = -totalW * .5f + (c + .5f) * cellW;
                 if (r == 0 && c > 0)
-                    Walkable(root, Mud, V(-totalW * .5f + c * cellW, .32f, 0), V(1.45f, 1.0f, totalD));
+                    Walkable(root, MudPbr, V(-totalW * .5f + c * cellW, .32f, 0), V(1.65f, 1.05f, totalD));
 
-                // Shallow flooded paddy floor (walkable) + water sheen
-                Walkable(root, Mud, V(x0, tierY - .15f, z0), V(cellW - 1.4f, .45f, cellD - 1.4f));
+                Walkable(root, MudPbr, V(x0, tierY - .15f, z0), V(cellW - 1.6f, .45f, cellD - 1.6f));
                 if (!abandoned)
-                    Box(root, Water, V(x0, tierY + .18f, z0), V(cellW - 1.5f, .05f, cellD - 1.5f));
+                    Box(root, Water, V(x0, tierY + .18f, z0), V(cellW - 1.7f, .05f, cellD - 1.7f));
 
-                // Populate dense neat rows of rice stalks (or overgrown weeds if abandoned)
-                float margin = 1.6f;
-                int nx = abandoned ? 7 : 12, nz = abandoned ? 7 : 12;
+                float margin = 1.9f;
+                int nx = abandoned ? 7 : 12, nz = abandoned ? 7 : 11;
                 for (int ix = 0; ix < nx; ix++)
                     for (int iz = 0; iz < nz; iz++)
                     {
-                        float rx = x0 - (cellW * .5f - margin) + (cellW - margin * 2) * ix / (nx - 1f) + g.Rng.RandfRange(-.25f, .25f);
-                        float rz = z0 - (cellD * .5f - margin) + (cellD - margin * 2) * iz / (nz - 1f) + g.Rng.RandfRange(-.25f, .25f);
-                        float sc = g.Rng.RandfRange(.75f, 1.25f);
+                        float rx = x0 - (cellW * .5f - margin) + (cellW - margin * 2) * ix / (nx - 1f) + g.Rng.RandfRange(-.28f, .28f);
+                        float rz = z0 - (cellD * .5f - margin) + (cellD - margin * 2) * iz / (nz - 1f) + g.Rng.RandfRange(-.28f, .28f);
+                        float sc = g.Rng.RandfRange(.78f, 1.28f);
                         var worldPt = V(center.X + rx, baseY + tierY + .08f, center.Z + rz);
                         var xform = new Transform3D(new Basis(Vector3.Up, g.Rng.RandfRange(0, Tau)).Scaled(Vector3.One * sc), worldPt);
                         if (abandoned) overgrowth.Add(xform);
@@ -377,88 +297,149 @@ public sealed class ZieghartBuilder
             }
         }
 
-        // Wooden irrigation footbridges across the central canal
-        foreach (float bz in new[] { -12f, 12f })
-            Walkable(root, abandoned ? BurntWood : Wood, V(0, .92f, bz), V(4.2f, .22f, 2.2f));
+        // Real Mossy Stone Arch Bridges crossing the ricefield canals (with Trimesh walkable collision!)
+        PlaceGlb(root, "stone_bridge", V(0, -.4f, -18f), Pi * .5f, .78f, ColMode.Trimesh, walkable: true);
+        PlaceGlb(root, "stone_bridge", V(0, -.4f, 18f), Pi * .5f, .78f, ColMode.Trimesh, walkable: true);
 
-        // Wooden Waterwheel Mill Shed on the east bank
-        var mill = Pivot(root, V(totalW * .5f + 4.2f, 0, -6));
-        Walkable(mill, Stone, Y(.15f), V(6.0f, .6f, 5.4f));
-        Wall(mill, abandoned ? BurntWood : Wood, V(0, 1.8f, -2.5f), V(5.6f, 3.2f, .32f));
-        Wall(mill, abandoned ? BurntWood : Wood, V(2.7f, 1.8f, 0), V(.32f, 3.2f, 5.0f));
-        Wall(mill, abandoned ? BurntWood : Wood, V(-2.7f, 1.8f, 0), V(.32f, 3.2f, 5.0f));
-        Wall(mill, abandoned ? BurntWood : Thatch, V(0, 3.8f, 0), V(6.4f, .25f, 6.0f), V(.24f, 0, 0));
-        // Waterwheel on the paddy-facing side
-        var wheel = Pivot(mill, V(-3.1f, 1.55f, 0));
-        for (int spoke = 0; spoke < 6; spoke++)
-            Box(wheel, DarkWood, Vector3.Zero, V(.18f, 2.9f, .28f)).Rotation = V(spoke * Pi / 6f, 0, 0);
+        // Rice-mill storehouse on the east bank using real GLB
+        PlaceGlb(root, abandoned ? "ruined_house_a" : "house_timber", V(totalW * .5f + 7.5f, .1f, -8f), -Pi * .5f, 1.05f, ColMode.Box);
+        if (abandoned)
+        {
+            PlaceGlb(root, "moss_dead_tree", V(-totalW * .35f, .1f, 0), .5f, .95f, ColMode.Trunk);
+            PlaceGlb(root, "dead_tree", V(totalW * .32f, .1f, 14f), 2.1f, .9f, ColMode.Trunk);
+        }
     }
 
-    // Build a complete Zieghart Village (15 intact houses or 14 ruined houses + blacksmith + stables + market + ricefield)
-    public void BuildVillage(Node3D parent, Vector3 center, bool ruined)
+    // Build a complete Zieghart Village using real 3D GLBs (15 intact houses OR 14 ruined/burnt houses + blacksmith + stables + market + big ricefield)
+    public void BuildVillage(Node3D parent, Vector3 center, Vector3 riceCenter, bool ruined)
     {
         var village = Pivot(parent, Vector3.Zero);
 
-        // Central Market Square
-        BuildMarket(village, PlainsGenerator.Land(center.X, center.Z), 0, ruined);
+        // 1. Market Square at village heart
+        BuildMarket(village, PlainsGenerator.Land(center.X, center.Z), ruined);
 
-        // Blacksmith on the north-west corner of the square
-        BuildBlacksmith(village, PlainsGenerator.Land(center.X - 20, center.Z - 14), .32f, ruined);
+        // 2. Blacksmith on north-west of market
+        BuildBlacksmith(village, PlainsGenerator.Land(center.X - 27, center.Z - 20), .28f, ruined);
 
-        // Horse Stables on the north-east edge
-        BuildStables(village, PlainsGenerator.Land(center.X + 22, center.Z - 15), -.25f, ruined);
+        // 3. Horse Stables on north-east of market
+        BuildStables(village, PlainsGenerator.Land(center.X + 29, center.Z - 22), -.22f, ruined);
 
-        // 15 decent medieval houses (intact village) or 14 ruined houses (abandoned village) arranged in streets
+        // 4. 15 real medieval houses (intact) or 14 destroyed/burnt/mossy ruined houses (abandoned)
+        string[] intactPool = ["house_medieval", "house_cottage", "house_stone", "house_timber", "tavern"];
+        string[] ruinedPool = ["ruined_house_a", "ruined_house_burnt", "castle_ruins", "house_cottage"];
         (float dx, float dz, float yaw)[] plots = [
-            // North residential row
-            (-30, -28, 0.08f), (-18, -30, -0.05f), (-6, -29, 0.10f), (6, -30, -0.06f), (18, -31, 0.07f),
-            // West avenue
-            (-32, -12, Pi * .5f), (-33, 2, Pi * .5f - .08f), (-31, 16, Pi * .5f + .06f), (-20, 22, Pi),
-            // East avenue
-            (32, -2, -Pi * .5f + .06f), (33, 12, -Pi * .5f), (26, 23, Pi - .12f),
+            // North crescent
+            (-44, -42, .15f), (-26, -45, -.08f), (-8, -44, .06f), (10, -45, -.1f), (28, -44, .12f), (45, -38, -.28f),
+            // West street
+            (-48, -18, Pi * .5f - .1f), (-50, 2, Pi * .5f), (-46, 22, Pi * .5f + .14f), (-30, 34, Pi - .15f),
+            // East street
+            (48, -14, -Pi * .5f + .12f), (50, 8, -Pi * .5f), (44, 26, -Pi * .5f - .18f),
             // South lane
-            (-8, 22, Pi + .04f), (4, 23, Pi - .05f), (15, 22, Pi + .08f)
+            (-12, 34, Pi + .06f), (12, 35, Pi - .08f)
         ];
-        int count = ruined ? 14 : plots.Length;
-        for (int i = 0; i < count; i++)
+        int houseCount = ruined ? 14 : plots.Length;
+        for (int i = 0; i < houseCount; i++)
         {
             var (dx, dz, yaw) = plots[i];
-            BuildHouse(village, PlainsGenerator.Land(center.X + dx, center.Z + dz), yaw, i, ruined);
+            var p = PlainsGenerator.Land(center.X + dx, center.Z + dz);
+            string model = ruined ? ruinedPool[i % ruinedPool.Length] : intactPool[i % intactPool.Length];
+            float sc = model == "tavern" ? 1.02f : g.Rng.RandfRange(.94f, 1.12f);
+            PlaceGlb(village, model, p, yaw, sc, ColMode.Box);
+
+            if (ruined)
+            {
+                // Moss, vines & dead trees reclaiming the slaughtered village
+                PlaceGlb(village, "vine_overgrowth", p + Facing(yaw) * 4.2f, yaw + .6f, g.Rng.RandfRange(.85f, 1.25f), ColMode.None);
+                if (i % 3 == 0) PlaceGlb(village, "moss_dead_tree", p + V(6.5f, 0, 4.5f), i * 1.1f, .85f, ColMode.Trunk);
+                AddOvergrowthCluster(p, 6.0f, 9);
+            }
+            else if (i % 4 == 0)
+            {
+                PlaceGlb(village, "tangled_oak", p + V(-7.2f, 0, -5.2f), i * 1.3f, .82f, ColMode.Trunk);
+            }
         }
 
-        // Cobblestone lane pavers running through the village
-        for (float t = -36; t <= 36; t += 2.2f)
+        // Village entrance mossbound archway & perimeter walls
+        PlaceGlb(village, "moss_archway", PlainsGenerator.Land(center.X + (ruined ? -38 : 38), center.Z + 18), ruined ? Pi * .5f : -Pi * .5f, 1.05f, ColMode.Trimesh);
+
+        // Abandoned village gets a mass-slaughter graveyard & war barricades
+        if (ruined)
         {
-            AddCobble(center.X + t, center.Z + 14);
-            AddCobble(center.X + t, center.Z - 21);
+            var graveSite = PlainsGenerator.Land(center.X + 4, center.Z + 52);
+            for (int k = 0; k < 8; k++)
+                PlaceGlb(village, "gravestones", graveSite + V((k % 4 - 1.5f) * 4.4f, 0, (k / 4) * 4.2f), g.Rng.RandfRange(-.25f, .25f), 1.05f, ColMode.Box);
+            PlaceGlb(village, "dead_tree", graveSite + V(-9f, 0, 2f), .4f, 1.05f, ColMode.Trunk);
+            PlaceGlb(village, "dead_tree", graveSite + V(9f, 0, 3f), 2.2f, .95f, ColMode.Trunk);
         }
-        for (float t = -34; t <= 28; t += 2.2f)
-            AddCobble(center.X - 14, center.Z + t);
+
+        // Cobblestone streets inside the village
+        AddRoad(V(center.X - 42, 0, center.Z + 22), V(center.X + 42, 0, center.Z + 22), 3.8f);
+        AddRoad(V(center.X - 42, 0, center.Z - 32), V(center.X + 42, 0, center.Z - 32), 3.6f);
+        AddRoad(V(center.X, 0, center.Z + 38), V(center.X, 0, center.Z - 42), 3.8f);
 
         // Big Ricefield south of the village
-        BuildRicefield(village, PlainsGenerator.Land(center.X - (ruined ? -10 : 10), center.Z + 87), ruined);
+        BuildRicefield(village, PlainsGenerator.Land(riceCenter.X, riceCenter.Z), ruined);
     }
 
-    public void AddRoad(Vector3 from, Vector3 to, float width = 3.2f)
+    // Scatter Dark Souls wilderness between the far-apart Zieghart regions (dead woods, giant crags, roadside ruins & war relics)
+    public void BuildWilderness(Node3D parent)
+    {
+        var wild = Pivot(parent, Vector3.Zero);
+        // Dark forests & deadwood groves between regions (strictly outside [-62, 62] smoke-test zone and outside settlements)
+        string[] trees = ["tangled_oak", "dead_tree", "moss_dead_tree"];
+        for (int i = 0; i < 85; i++)
+        {
+            float x = g.Rng.RandfRange(-510, 510), z = g.Rng.RandfRange(-510, 510);
+            if (Sqrt(x * x + z * z) < 72f) continue;                                  // Keep Ashen Plains arena clear
+            if (Abs(x) < 105 && z < -280) continue;                                   // Keep Citadel & approach clear
+            if (Flat(V(x, 0, z) - V(-340, 0, -190)).Length() < 78f) continue;         // Oakhaven clear
+            if (Flat(V(x, 0, z) - V(-370, 0, 35)).Length() < 78f) continue;           // Ricefields clear
+            if (Flat(V(x, 0, z) - V(340, 0, -180)).Length() < 78f) continue;          // Ashenhollow clear
+            if (Flat(V(x, 0, z) - V(365, 0, 35)).Length() < 74f) continue;            // Withered paddies clear
+            if (Flat(V(x, 0, z) - V(-250, 0, 290)).Length() < 35f) continue;          // Sun-Dial Ruins clear
+            if (Flat(V(x, 0, z) - V(265, 0, 275)).Length() < 35f) continue;           // Weeping Archway clear
+            if (Flat(V(x, 0, z) - V(0, 0, 360)).Length() < 38f) continue;             // Fallen Pillars clear
+
+            string pick = x > 80 || z < -220 ? trees[i % 2 == 0 ? 1 : 2] : trees[i % 3];
+            PlaceGlb(wild, pick, PlainsGenerator.Land(x, z), g.Rng.RandfRange(0, Tau), g.Rng.RandfRange(.85f, 1.38f), ColMode.Trunk);
+        }
+
+        // Dramatic Dark Souls rocky crags flanking the valleys & fortress ridge
+        (float x, float z, float sc)[] crags = [
+            (-165, -295, 1.35f), (165, -295, 1.45f), (-195, -420, 1.6f), (195, -420, 1.55f),
+            (-185, -55, 1.15f), (195, -45, 1.25f), (-145, 175, 1.3f), (155, 165, 1.25f),
+            (-455, -95, 1.5f), (455, -85, 1.5f), (-310, 210, 1.3f), (320, 195, 1.35f),
+            (-120, 345, 1.4f), (125, 345, 1.4f), (0, -525, 1.85f)
+        ];
+        foreach (var (x, z, sc) in crags)
+            PlaceGlb(wild, "giant_rocks", PlainsGenerator.Land(x, z), g.Rng.RandfRange(0, Tau), sc, ColMode.Box, sink: .45f);
+
+        // Zieghart battle remnants along the long Northern War Road toward the Citadel
+        for (int i = 0; i < 6; i++)
+        {
+            float z = -115 - i * 34;
+            float side = i % 2 == 0 ? -14f : 14f;
+            PlaceGlb(wild, "spike_barricade", PlainsGenerator.Land(side, z), side > 0 ? -.4f : .4f, 1.0f, ColMode.Box);
+            if (i % 2 == 0) PlaceGlb(wild, "gravestones", PlainsGenerator.Land(-side * 1.15f, z - 8), .2f, 1.0f, ColMode.Box);
+            if (i == 2 || i == 4) PlaceGlb(wild, "moss_archway", PlainsGenerator.Land(0, z - 12), 0, 1.35f, ColMode.Trimesh);
+        }
+    }
+
+    public void AddRoad(Vector3 from, Vector3 to, float width = 3.6f)
     {
         float dist = Flat(to - from).Length();
-        int steps = Max(2, CeilToInt(dist / 2.2f));
+        int steps = Max(2, CeilToInt(dist / 3.4f));
         var side = Flat(to - from).Normalized().Cross(Vector3.Up);
         for (int i = 0; i <= steps; i++)
         {
             var p = from.Lerp(to, i / (float)steps);
             for (int k = -1; k <= 1; k++)
             {
-                var q = p + side * (k * width * .32f + g.Rng.RandfRange(-.3f, .3f));
-                AddCobble(q.X, q.Z);
+                var q = p + side * (k * width * .34f + g.Rng.RandfRange(-.35f, .35f));
+                float s = g.Rng.RandfRange(.75f, 1.45f);
+                roadCobbles.Add(new(new Basis(Vector3.Up, g.Rng.RandfRange(0, Tau)).Scaled(V(s, .16f, s * .85f)), PlainsGenerator.Land(q.X, q.Z) + Y(.02f)));
             }
         }
-    }
-
-    private void AddCobble(float x, float z)
-    {
-        float s = g.Rng.RandfRange(.55f, 1.15f);
-        roadCobbles.Add(new(new Basis(Vector3.Up, g.Rng.RandfRange(0, Tau)).Scaled(V(s, .14f, s * .85f)), PlainsGenerator.Land(x, z) + Y(.02f)));
     }
 
     public void AddOvergrowthCluster(Vector3 around, float radius, int count)
@@ -466,14 +447,13 @@ public sealed class ZieghartBuilder
         for (int i = 0; i < count; i++)
         {
             float a = g.Rng.RandfRange(0, Tau);
-            float r = g.Rng.RandfRange(.4f, radius);
+            float r = g.Rng.RandfRange(.5f, radius);
             float x = around.X + Cos(a) * r, z = around.Z + Sin(a) * r;
-            float sc = g.Rng.RandfRange(.65f, 1.65f);
+            float sc = g.Rng.RandfRange(.75f, 1.75f);
             overgrowth.Add(new(new Basis(Vector3.Up, g.Rng.RandfRange(0, Tau)).Scaled(Vector3.One * sc), PlainsGenerator.Land(x, z) - Y(.03f)));
         }
     }
 
-    // Flush all batched rice stalks, ruined overgrowth bushes, and road cobblestones into fast MultiMeshInstance3Ds
     public void FinalizeBatches(Node3D parent)
     {
         if (riceStalks.Count > 0)
@@ -482,12 +462,12 @@ public sealed class ZieghartBuilder
             for (int i = 0; i < 12; i++)
             {
                 var d = Facing(i * Tau / 12f);
-                var a = d * .08f;
-                var b = a + d.Cross(Vector3.Up) * .038f;
-                var tip = a + Y(g.Rng.RandfRange(.68f, .96f)) + d * .22f;
+                var a = d * .09f;
+                var b = a + d.Cross(Vector3.Up) * .042f;
+                var tip = a + Y(g.Rng.RandfRange(.72f, 1.05f)) + d * .24f;
                 Tri(st, a, b, tip, new(0, 1), new(1, 1), new(.5f, 0));
             }
-            var riceMat = Mat("6e8b3d", 0, .86f);
+            var riceMat = Mat("5c7532", 0, .86f);
             riceMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
             EmitBatch(parent, Finish(st), riceMat, riceStalks);
         }
@@ -498,18 +478,18 @@ public sealed class ZieghartBuilder
             for (int i = 0; i < 14; i++)
             {
                 var d = Facing(i * 2.399f);
-                var a = d * .12f;
-                var b = a + d.Cross(Vector3.Up) * .22f;
-                var tip = a + Y(g.Rng.RandfRange(.48f, .95f)) + d * .42f;
+                var a = d * .13f;
+                var b = a + d.Cross(Vector3.Up) * .24f;
+                var tip = a + Y(g.Rng.RandfRange(.52f, 1.05f)) + d * .46f;
                 Tri(st, a, b, tip, new(0, 1), new(1, 1), new(.5f, 0));
             }
-            var weedMat = Mat("2e4423", 0, .94f);
+            var weedMat = Mat("25391c", 0, .94f);
             weedMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
             EmitBatch(parent, Finish(st), weedMat, overgrowth);
         }
 
         if (roadCobbles.Count > 0)
-            EmitBatch(parent, new BoxMesh { Size = V(1, .2f, 1) }, Cobble, roadCobbles);
+            EmitBatch(parent, new BoxMesh { Size = V(1, .2f, 1) }, CobblePbr, roadCobbles);
     }
 
     private static void EmitBatch(Node3D parent, Mesh mesh, Material mat, List<Transform3D> list)

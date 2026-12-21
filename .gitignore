@@ -36,3 +36,7 @@ __pycache__/
 !/assets/models/stone_sword.glb
 !/assets/models/demon_sword.glb
 !/assets/models/primal_spear.glb
+!/assets/models/world/
+!/assets/models/world/*.glb
+!/assets/textures/zieghart_*.jpg
+!/assets/textures/zieghart_*.png

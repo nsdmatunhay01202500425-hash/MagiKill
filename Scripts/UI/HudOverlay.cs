@@ -206,7 +206,7 @@ public partial class HudOverlay : Control
         if (Game.WorldAtmosphere is { } wa)
         {
             Text($"{wa.CurrentRegion(P.Position)}  ·  Puzzles {wa.SolvedPuzzles}/{wa.TotalPuzzles}", 34, P.Practice ? 211 : 193, 12, gold);
-            Text($"{wa.WeatherLabel}  ·  F11 Sanctum", 34, P.Practice ? 228 : 210, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
+            Text($"{wa.WeatherLabel}  ·  M Map  ·  F11 Sanctum", 34, P.Practice ? 228 : 210, 12, wa.Storming ? new Color("9edaff") : new Color("b8b5ab"));
         }
         if(P.CanRecover)Text("SPACE    Air recovery",mid,h*.56f,19,gold,true);
         if(P.ReturnCue!="" && !P.Hints && !Game.Paused && P.Grappler==null)
@@ -232,6 +232,7 @@ public partial class HudOverlay : Control
                 "J    Stolen Arts    /    F6    Arena    /    F8    Inspect    /    −  =    Sensitivity    /    H    Help"];
             for (int i = 0; i < rows.Length; i++) Text(rows[i], x + 34, y + 89 + 34 * i, 16, i is 2 or 5 ? gold : ivory);
         }
+        if (Game.WorldAtmosphere is { MapOpen: true } map) DrawWorldMap(map, mid, h);
         if (P.Hp <= 0 || Game.Won && !P.Hints && !Game.Paused)
         {
             bool dead = P.Hp <= 0; float y = dead ? h * .45f : h * .17f;
@@ -239,5 +240,54 @@ public partial class HudOverlay : Control
             Text(dead ? "Y O U   F E L L" : "W A T C H   C L E A R E D", mid, y + 1, 29, dead ? new("df6544") : gold, true);
             Text(dead ? "Enter    Try again" : "Keep exploring   /   Enter    Reset the field", mid, y + 34, 16, ivory, true);
         }
+    }
+
+    private void DrawWorldMap(AwakeningWorld map, float mid, float h)
+    {
+        float size = Min(Min(screen.X - 120, h - 90), 620);
+        float x0 = mid - size * .5f, y0 = h * .5f - size * .5f;
+        DrawRect(new(0, 0, screen.X, h), new Color("06080cc8"));
+        DrawRect(new(x0, y0, size, size), new Color("131210f5"));
+        DrawRect(new(x0 + 6, y0 + 6, size - 12, size - 12), new Color("8c744e"), false, 1.5f);
+        Text("K I N G D O M   O F   Z I E G H A R T", mid, y0 + 34, 18, gold, true);
+        Text($"M  Close    ·    F11  Sanctum Travel    ·    Puzzles  {map.SolvedPuzzles} / {map.TotalPuzzles}", mid, y0 + size - 16, 13, new Color("b5aea2"), true);
+
+        Vector2 MapPt(float wx, float wz) => new(
+            x0 + 36 + (wx + PlainsGenerator.WorldHalf) / (PlainsGenerator.WorldHalf * 2) * (size - 72),
+            y0 + 52 + (wz + PlainsGenerator.WorldHalf) / (PlainsGenerator.WorldHalf * 2) * (size - 90));
+
+        Color roadCol = new("5a5143");
+        (Vector2 a, Vector2 b)[] roads = [
+            (MapPt(0, 0), MapPt(0, -420)),
+            (MapPt(0, 0), MapPt(-340, -190)), (MapPt(-340, -190), MapPt(-370, 35)),
+            (MapPt(0, 0), MapPt(340, -180)),  (MapPt(340, -180), MapPt(365, 35)),
+            (MapPt(0, 0), MapPt(0, 360)),
+            (MapPt(0, 0), MapPt(-250, 290)),  (MapPt(0, 0), MapPt(265, 275)),
+        ];
+        foreach (var (a, b) in roads) DrawLine(a, b, roadCol, 2f, true);
+
+        (string name, float wx, float wz, Color col)[] sites = [
+            ("Citadel of Zieghart", 0, -420, new Color("e85042")),
+            ("Oakhaven Village", -340, -190, ivory),
+            ("Ricefields", -370, 35, new Color("7fb052")),
+            ("Ashenhollow (Ruined)", 340, -180, new Color("c47d58")),
+            ("Withered Paddies", 365, 35, new Color("757a55")),
+            ("Cult Sanctuary", -8, -58, new Color("c9425a")),
+            ("Ashen Plains", 0, 9, gold),
+            ("Sun-Dial Puzzle", -250, 290, map.PuzzleSolved(0) ? gold : new Color("6ee7ff")),
+            ("Archway Vault Puzzle", 265, 275, map.PuzzleSolved(1) ? gold : new Color("6ee7ff")),
+            ("Fallen Pillars Puzzle", 0, 360, map.PuzzleSolved(2) ? gold : new Color("6ee7ff")),
+        ];
+        foreach (var (name, wx, wz, col) in sites)
+        {
+            var pt = MapPt(wx, wz);
+            Diamond(pt, name.Contains("Citadel") ? 8 : 5, col);
+            Text(name, pt.X, pt.Y - 11, 12, col, true);
+        }
+
+        var pp = MapPt(P.Position.X, P.Position.Z);
+        var fwd = new Vector2(P.Forward.X, P.Forward.Z).Normalized();
+        DrawCircle(pp, 5, new Color("ffffff"));
+        DrawLine(pp, pp + fwd * 14, new Color("ffe184"), 2.2f, true);
     }
 }
