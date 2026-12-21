@@ -11,7 +11,8 @@ public sealed class AwakeningWorld
         ("Ashen Plains",                 PlainsGenerator.Land(0, 9)),
         ("Oakhaven Village",             PlainsGenerator.Land(-305, -162)),
         ("Zieghart Ricefields",          PlainsGenerator.Land(-308, 35)),
-        ("Citadel of Zieghart",          PlainsGenerator.Land(0, -334)),
+        ("Castle of Zieghart · Bridge",  V(0, PlainsGenerator.Ground(0, -420), -310)),
+        ("Zieghart Royal Palace · Hall", V(0, PlainsGenerator.Ground(0, -420) + 1.2f, -438)),
         ("Ashenhollow (Ruined Village)", PlainsGenerator.Land(302, -155)),
         ("Sun-Dial Ruins",               PlainsGenerator.Land(-234, 272)),
         ("Weeping Archway Ruins",        PlainsGenerator.Land(250, 260)),
@@ -90,7 +91,16 @@ public sealed class AwakeningWorld
 
     public string CurrentRegion(Vector3 p)
     {
-        if (p.Z < -320 && Abs(p.X) < 105) return "CITADEL OF ZIEGHART";
+        if (p.Z is < -433 and > -492 && Abs(p.X) < 34)
+        {
+            float relY = p.Y - (PlainsGenerator.Ground(0, -420) + 1.2f);
+            if (relY >= 27.5f) return "ROYAL PALACE · 5F CROWN BELFRY";
+            if (relY >= 20.5f) return "ROYAL PALACE · 4F BANQUET & QUARTERS";
+            if (relY >= 13.5f) return "ROYAL PALACE · 3F ROYAL ARCHIVE";
+            if (relY >= 6.5f)  return "ROYAL PALACE · 2F WAR COUNCIL";
+            return "ROYAL PALACE · 1F THRONE ROOM";
+        }
+        if (p.Z < -302 && Abs(p.X) < 112) return "CASTLE OF ZIEGHART";
         if (Flat(p - V(-340, 0, -190)).Length() < 80) return "OAKHAVEN VILLAGE";
         if (Flat(p - V(-370, 0, 35)).Length() < 75) return "ZIEGHART RICEFIELDS";
         if (Flat(p - V(340, 0, -180)).Length() < 80) return "ASHENHOLLOW (RUINED)";

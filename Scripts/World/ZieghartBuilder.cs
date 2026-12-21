@@ -10,7 +10,7 @@ public sealed class ZieghartBuilder
     private readonly Dictionary<string, Aabb> aabbCache = [];
     private readonly Dictionary<Mesh, Shape3D> triShapeCache = [];
 
-    public readonly Material Stone, Wood, DarkWood, BurntWood, Iron, Water, MudPbr, CobblePbr, RockPbr, Straw, BannerRed;
+    public readonly Material Stone, Wood, DarkWood, BurntWood, Iron, Water, MudPbr, CobblePbr, RockPbr, Straw, BannerRed, BloodDecal, CrimsonCarpet;
     private readonly List<Transform3D> riceStalks = [], overgrowth = [], roadCobbles = [];
 
     public ZieghartBuilder(GameRoot root)
@@ -23,6 +23,7 @@ public sealed class ZieghartBuilder
         Iron = g.Art.Iron;
         Straw = Mat("8f7b44", 0, .95f);
         BannerRed = Mat("5e121a", 0, .88f);
+        CrimsonCarpet = Mat("4a0e14", 0, .93f);
         Water = new StandardMaterial3D
         {
             AlbedoColor = new Color(.10f, .18f, .17f, .84f),
@@ -33,6 +34,82 @@ public sealed class ZieghartBuilder
         CobblePbr = MakePbr("zieghart_cobble", 6f, .78f);
         MudPbr = MakePbr("zieghart_mud", 5f, .86f);
         RockPbr = MakePbr("zieghart_rock", 4f, .84f);
+        BloodDecal = MakeBloodMaterial();
+    }
+
+    private static StandardMaterial3D MakeBloodMaterial()
+    {
+        var m = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(.78f, .72f, .72f, .92f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            Roughness = .28f,
+            Metallic = .04f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled
+        };
+        var p = ProjectSettings.GlobalizePath("res://assets/textures/zieghart_blood_decal.png");
+        if (FileAccess.FileExists(p))
+        {
+            using var img = Image.LoadFromFile(p);
+            if (img != null && !img.IsEmpty())
+            {
+                img.GenerateMipmaps();
+                m.AlbedoTexture = ImageTexture.CreateFromImage(img);
+            }
+        }
+        return m;
+    }
+
+    public void PlaceBloodDecal(Node3D parent, Vector3 pos, float yaw = 0, float scale = 1f)
+    {
+        var quad = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(3.2f * scale, 3.2f * scale), Orientation = PlaneMesh.OrientationEnum.Y },
+            MaterialOverride = BloodDecal,
+            Position = pos + Y(.035f),
+            Rotation = Y(yaw),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        };
+        parent.AddChild(quad);
+    }
+
+    public void PlaceBrazier(Node3D parent, Vector3 pos, float scale = 1f, bool withLight = true, float lightRange = 16f, float energy = 4.6f)
+    {
+        PlaceGlb(parent, "castle_brazier_fire", pos, g.Rng.RandfRange(0, Tau), scale, ColMode.Box, sink: .03f);
+        if (withLight)
+            Add(parent, new OmniLight3D { Position = pos + Y(2.6f * scale), LightColor = new("ff6a2b"), LightEnergy = energy, OmniRange = lightRange });
+    }
+
+    // Build a smooth walkable stone staircase (sloped collision ramp + decorative stone treads + side balustrades)
+    public void BuildStairRamp(Node3D parent, Material mat, Vector3 start, Vector3 end, float width, bool railings = true)
+    {
+        var delta = end - start;
+        float horiz = Flat(delta).Length();
+        float totalLen = delta.Length();
+        if (horiz < .1f || totalLen < .1f) return;
+        float yaw = Atan2(delta.X, delta.Z);
+        float pitch = -Atan2(delta.Y, horiz);
+        var mid = (start + end) * .5f;
+
+        var ramp = Pivot(parent, mid);
+        ramp.Rotation = V(0, yaw, 0);
+        // Smooth walkable sloped slab underneath
+        Walkable(ramp, mat, Y(-.22f), V(width, .44f, totalLen + .45f), V(pitch, 0, 0));
+        // Side stone parapets / balustrades
+        if (railings)
+        {
+            foreach (int s in new[] { -1, 1 })
+                Wall(ramp, RockPbr, V(s * (width * .5f + .22f), .55f, 0), V(.44f, 1.35f, totalLen + .45f), V(pitch, 0, 0));
+        }
+        // Visual carved stone stair treads along the ramp (no extra physics snagging)
+        int treads = Clamp(CeilToInt(Abs(delta.Y) / .28f), 4, 34);
+        for (int i = 0; i < treads; i++)
+        {
+            float t = (i + .5f) / treads;
+            var localP = V(0, Lerp(-delta.Y * .5f, delta.Y * .5f, t) - .06f, Lerp(-horiz * .5f, horiz * .5f, t));
+            Box(ramp, RockPbr, localP, V(width - .08f, .16f, horiz / treads + .14f));
+        }
     }
 
     private static StandardMaterial3D MakePbr(string prefix, float uvScale, float fallbackRough)
@@ -391,7 +468,7 @@ public sealed class ZieghartBuilder
         {
             float x = g.Rng.RandfRange(-510, 510), z = g.Rng.RandfRange(-510, 510);
             if (Sqrt(x * x + z * z) < 72f) continue;                                  // Keep Ashen Plains arena clear
-            if (Abs(x) < 105 && z < -280) continue;                                   // Keep Citadel & approach clear
+            if (Abs(x) < 130 && z < -275) continue;                                   // Keep Castle of Zieghart & siege bridge clear
             if (Flat(V(x, 0, z) - V(-340, 0, -190)).Length() < 78f) continue;         // Oakhaven clear
             if (Flat(V(x, 0, z) - V(-370, 0, 35)).Length() < 78f) continue;           // Ricefields clear
             if (Flat(V(x, 0, z) - V(340, 0, -180)).Length() < 78f) continue;          // Ashenhollow clear

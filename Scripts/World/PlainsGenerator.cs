@@ -20,14 +20,14 @@ public sealed class PlainsGenerator(GameRoot g)
             return 1f - SmoothStep(.55f, 1.0f, Sqrt(dx * dx + dz * dz));
         }
         float h = core + blend * macro;
-        // Elevated northern ridge plateau for Citadel of Zieghart (0, -420)
-        float cit = Flatten(0, -420, 115, 105, 14.5f);
+        // Elevated northern ridge plateau for Castle of Zieghart (0, -420) — widened to cleanly hold the 208m x 190m walled fortress city
+        float cit = Flatten(0, -420, 148, 132, 14.5f);
         h = Lerp(h, 14.5f, cit);
-        // Smooth approach slope leading up from z=-290 to Citadel Gate at z=-330
-        if (Abs(x) < 38 && z is < -260 and > -355)
+        // Smooth approach slope leading up from z=-255 to Castle Siege Bridge at z=-310
+        if (Abs(x) < 42 && z is < -250 and > -340)
         {
-            float w = (1f - SmoothStep(18f, 38f, Abs(x))) * SmoothStep(-260f, -335f, z);
-            h = Lerp(h, 14.5f * SmoothStep(-260f, -340f, z), w * .85f);
+            float w = (1f - SmoothStep(20f, 42f, Abs(x))) * SmoothStep(-250f, -312f, z);
+            h = Lerp(h, 14.5f * SmoothStep(-250f, -315f, z), w * .88f);
         }
         // Sheltered western valley for Oakhaven Village (-340, -190) & Great Ricefields (-370, 35)
         h = Lerp(h, 2.0f, Flatten(-340, -190, 95, 85, 2.0f));
@@ -190,8 +190,8 @@ public sealed class PlainsGenerator(GameRoot g)
                         float slope = 1.0 - clamp(world_nrm.y, 0.0, 1.0);
                         float rock_w = smoothstep(0.06, 0.22, slope);
                         float cob_w = 0.0;
-                        // Blend mossy cobblestone inside Citadel plateau & village squares
-                        if (world_pos.z < -345.0 && abs(world_pos.x) < 92.0) cob_w = 0.78;
+                        // Blend mossy cobblestone inside Castle of Zieghart plateau & village squares
+                        if (world_pos.z < -315.0 && abs(world_pos.x) < 118.0) cob_w = 0.80;
                         if (length(world_pos.xz - vec2(-340.0, -190.0)) < 48.0) cob_w = max(cob_w, 0.55);
                         if (length(world_pos.xz - vec2(340.0, -180.0)) < 48.0) cob_w = max(cob_w, 0.55);
                         // Mossy dark-grass tint variation across the plains
@@ -291,8 +291,8 @@ public sealed class PlainsGenerator(GameRoot g)
                 float span = i < 7500 ? 32 : i < 14000 ? 110 : 520;
                 float x = Rand(-span, span), z = Rand(-span, span);
                 if (Abs(x - Trail(z)) < Rand(.85f, 1.8f) && Abs(z) < 60) continue;
-                // Keep Citadel courtyard and flooded ricefields clean
-                if (x is > -95 and < 95 && z is > -510 and < -335) continue;
+                // Keep Castle of Zieghart courtyard and flooded ricefields clean
+                if (x is > -118 and < 118 && z is > -528 and < -305) continue;
                 if (x is > -435 and < -305 && z is > -15 and < 85) continue;
                 float scale = Rand(.52f, 1.48f) * (.93f + .41f * Sin(x * 1.4f) * Cos(z * 1.7f));
                 list.Add(new(new Basis(Vector3.Up, Rand(0, Tau)).Scaled(Vector3.One * scale), Land(x, z) - Y(.024f)));
