@@ -46,8 +46,8 @@ public sealed partial class BodyMotion
             var start=B.GetBoneGlobalPose(ids["Hand_R"]).Basis.Orthonormalized();
             SetFrame("Hand_R",start.Slerp(low,weight));
         }
-        // Re-seat the lower palm after animation cross-fades and guard compression.
-        if(!carryingPistol && (clip=="Idle" || clip=="Parry" || clip.StartsWith("Block") || clip.StartsWith("Deflect") || phase>=0))
+        // Re-seat the lower palm during active guard/combat swings (NOT in relaxed Idle, where the authored pose hangs naturally).
+        if(!carryingPistol && (clip=="Parry" || clip.StartsWith("Block") || clip.StartsWith("Deflect") || phase>=0))
         {
             var h=B.GetBoneGlobalPose(ids["Hand_R"]);
             var axis=h.Basis.Orthonormalized()*new Basis(Vector3.Right,DegToRad(113));
@@ -60,7 +60,7 @@ public sealed partial class BodyMotion
             float w=(1-release)*SmoothStep(0,.056f,(float)model.Player.CurrentAnimationPosition);
             Solve("UpperArm_L","Forearm_L","Hand_L",grip-lower*model.Sockets["WeaponSocket_L"].Position,V(.74f,-1,-.26f),w);
             var current=B.GetBoneGlobalPose(ids["Hand_L"]).Basis.Orthonormalized();
-            SetFrame("Hand_L",current.Slerp(lower,w));
+            SetFrame("Hand_L",current.Slerp(lower,w*.5f));
         }
         model.Sync();
     }
