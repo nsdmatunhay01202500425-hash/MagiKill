@@ -1,12 +1,12 @@
-# MagiKill • Exile
+# MagiKill • Arena
 
-A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. Exile includes eight character types built on the seven roster rigs, the two player weapons, three environment models, four effect textures and the original manifest.
+A single-player, offline combat game for Godot **4.5.1 .NET** and the **.NET 8 SDK**. Arena includes eight character types built on the seven roster rigs, the two player weapons, three environment models, four effect textures and the original manifest.
 
 ## Start on Windows
 
 1. Extract the entire ZIP into a new folder. Keep the assets and Scripts folders beside project.godot.
-2. Double-click **Play.cmd**. It builds the C# project with the GodotSharp packages on your computer, then opens the game in a 1280 × 720 window. It expects Godot under the standard folder used for this project, shown below.
-3. Click the game window. Press **Tab** to lock onto Varkhen, **H** for controls or **Esc** to pause and release the pointer.
+2. Double-click **Play-Arena.cmd** for a single opponent or **Play.cmd** for the field. It builds the C# project with the GodotSharp packages on your computer, then opens the game in a 1280 × 720 window. It expects Godot under the standard folder used for this project, shown below.
+3. In the arena, use the arrows and press **Enter**. On the field, press **Tab** to lock onto Varkhen, **H** for controls or **Esc** to pause and release the pointer.
 
 The expected file is `%USERPROFILE%\Godot\Godot_v4.5.1-stable_mono_win64\Godot_v4.5.1-stable_mono_win64.exe`. Keep the adjacent GodotSharp folder. If the executable is elsewhere, open PowerShell in the extracted folder and use the command below with its actual path.
 
@@ -14,11 +14,83 @@ The expected file is `%USERPROFILE%\Godot\Godot_v4.5.1-stable_mono_win64\Godot_v
 .\play.ps1 -Godot "C:\path\to\Godot_v4.5.1-stable_mono_win64.exe"
 ```
 
+## Sparring ground
+
+For the quickest test, open **Play-Arena.cmd**. Press **Enter** to face Varkhen’s seven-hit sword combo at two metres. Tap right mouse just before each strike. Hold it through the next string to compare blocks with deflections. Press **F10** twice to watch at quarter speed.
+
+**F6** opens setup from the arena. From the field it starts a fresh arena session and ends your current fight. Use **↑ ↓** to pick a setting and **← →** to change it. **Enter** summons the selected rival and resets the scene. **Esc** returns to the current opponent and keeps changes to speed, overlays, aggression and mortality. Use **Return to the plains** to start the field again.
+
+| Control | While sparring |
+|---|---|
+| F2 | Toggle aggression. Passive opponents finish their current move and can still defend themselves. |
+| F3 | Show body capsules, player blade, recent melee attack sector, clip position, distance, remaining deflect time and eligible defense chances. |
+| F4 | Refill stamina, mana, aura, blinks and ammunition. Reset technique and reaction timers. HP stays where it is. |
+| F5 | Reset the drill, including scenery and HP. |
+| F7 | Queue the chosen move once. If a fighter has fallen or Adaptive AI is selected, start the duel over. |
+| F9 | Toggle free camera. Use the mouse to look, WASD to fly, Q and E for height, Shift for speed. Time continues. |
+| F10 | Cycle 1×, ½×, ¼× and ⅒× speed. |
+| F8 | Open the separate animation viewer. Use Space to pause and comma or period to step through frames. |
+
+Select **Adaptive AI** at the start of the attack list to spar against the rival’s normal decision making. Direct drills include individual attacks and multi-stage skills. Select Raining Spears for the complete golden spear sequence, or Summon Spear From Space for the other spear style. King’s Demon fights alone in this mode. Army-dependent skills and resurrection are available in the fifth field encounter.
+
+The blue and red capsules show collision bodies. Red arcs mark the reach and facing check of recent melee strikes for 0.23 seconds. A ring shows a radial hit. Height, obstruction and timing still matter. The overlay does not draw a predicted path for every projectile. The displayed lean chance applies to eligible attacks after a failed parry. Fireball catches and blinks share one decision.
+
+## New combat controls
+
+| Action | How to use it |
+|---|---|
+| Clash | Start a sword cut as an enemy weapon arrives. During an overlapping strike at close range, both fighters recoil, neither loses HP and the opponent takes 19 posture damage. |
+| Guard break | Press **K** in sword mode for a kick. Use it after a clash or against an active parry or ward. Costs 14 stamina and shares the journal kick’s cooldown. |
+| Street follow-up | Equip Shoulder Check or Low Sweep from **J**. Press left mouse during the second half of either move or the kick to queue Reverse Fang. It costs another 14 stamina. |
+| Perfect dodge | Roll with **Space** or **Shift**. Catch the hit in the first 0.12 seconds of invulnerability and queue left mouse for a quick sword counter. |
+| Air recovery | When Grim Knight launches you, press **Space** during the airborne opening. Spend 15 stamina to break out and roll sideways. Hold **A** to go left. |
+| Waystones | Follow the gold bearing on the plains. Press **I** by a stone to remember a scene from the exile’s childhood. A first visit replenishes mana and stamina. Find all three to reduce street technique costs by 20%, rounded to whole stamina. |
+
+In normal mode the stones persist in Godot’s `user://exile-stones.cfg`. Practice progress lasts until the field reloads. Practice and arena sessions keep the player alive at 1 HP and start with all 12 stolen arts mastered. Mortality in the arena can be toggled independently of mastery.
+
+### Combat behavior and motion
+
+Enemies remember up to five visible actions over 5.5 seconds. Three repetitions can trigger a response once the opponent’s tactical cooldown permits it. Varkhen pressures retreats. Grim Knight counters repeated shooting, guard and rolls. Scourger circles toward the flanks. The magus uses a ward against repeated gunfire, the marksman changes position and leads magical shots, and wounded soldiers accelerate. King’s Demon can consume an undead ally when wounded.
+
+The sword hand stays on the grip through follow-ups. The support hand slides during cuts and thrusts. Grounded fighters brace a low boot through turns or attacks and release it as the heel rises or the step extends. The camera widens for larger rivals, follows heavy strokes and moves closer during executions.
+
+Heavy blows can drive enemies through a weakened structure. Impacts leave up to 32 persistent, terrain-following scars with raised rims per scene. These are visual effects. The ground collision surface remains unchanged. Armor accumulates stains, and each successive projectile return adds a stronger trail and release flash.
+
+## Reversal
+
+**Play.cmd** launches practice mode. Check for the practice indicator under your gauges. HP stops at 1. Hits can stagger you, break your guard, trigger a bite or knock you down. Press **J**, then **Left** to reach Stolen. All 12 techniques are mastered for this session. Press **F**, **G**, **V** or **B** to assign the highlighted technique. Press **Enter** to cycle through pairings. Dual wielding is available with **T**. **U** still requires 30 HP or less and works once per life.
+
+**Play-Normal.cmd** restores mortal combat and loads your earned techniques. Practice reads your existing journal and keeps changes to mastery, pairings and shortcuts in memory. It leaves the saved journal unchanged. If launching Godot directly, append `-- --normal` to start normal mode.
+
+**Show-Reversals.cmd** runs a staged five-shot demonstration. The film slows the action, forces successful boss catches and scripts the player's inputs so you can study the timing.
+
+### Returning a shot
+
+Lock onto Varkhen and switch to the revolver with **2**. In a fresh cylinder, the first shot is lead and the second is fire. Watch his left hand. When he catches the fireball, wait for the flash before his throw. Tap **C** as the returning fireball approaches. You can also return it with the sword equipped. One press opens a 0.18-second catch window and a successful return consumes 5 MP. A mistimed tap has a 0.45-second recovery. Holding C in sword mode for half a second triggers Body Aura. A successful catch consumes the press, so release C and tap again for the next shot.
+
+The player can also turn back the Crimson Magus’s fireballs, the necromancer’s red orbs and the marksman’s magical rounds. Lead, lightning, blood arrows, spear rain and wind blades are excluded. The sword’s existing Aura Reversal is a separate skill used after a melee deflect.
+
+A return multiplies the projectile’s speed by 1.5, capped at 2.5 times its original speed. The original damage value follows the projectile. A full exchange runs through 1.5×, 2.25×, 2.5× and a final 2.5× shot that bursts on impact. The last incoming throw briefly slows time. A successful boss catch starts a three-second cooldown for unrelated shots. The same projectile can still be contested on its way back. Throw animations change at 10, 25 and 50 successful returns. In normal play the count persists in `user://return-practice.cfg`.
+
+### Defense chances
+
+| Eligible reaction | Varkhen | Grim Knight |
+| --- | ---: | ---: |
+| Melee parry | 55% | 35% |
+| Side lean on an eligible unparried melee hit | 50% | 50% |
+| Catch a fireball | 40% | 40% |
+| Blink away from a fireball | 20% | 25% |
+| Evade lead | 20% | 30% |
+| Evade lightning | 15% | 20% |
+| Reactive roll or backstep | 15% | 20% |
+
+A single random draw chooses a catch, a blink attempt or neither for a fireball. Projectile impacts cannot trigger another duelist parry or lean. Stagger, cooldowns, ongoing actions and obstructions can prevent defenses. Rolls and backsteps require space. Scripted attacks with their own rolls retain them.
+
 ## Exile
 
 **Show-Exile.cmd** plays eight scripted shots of the new combat at 63–86% speed. They include a close look at the Stone Sword grip, Scourger’s Primal Spear, Varkhen’s ruptures, Grim Knight’s lightning barrage and the player using stolen techniques. The preview grants skills temporarily and leaves your save untouched.
 
-The cult branded the child untouchable and cast him out. Beggars raised him. He learned by watching the training yard and the mages, then trying what he saw when he needed to survive. His low guard leaves a hand free. A retreat hides a lunge, a kick creates room and a stolen move gets cleaner with practice.
+The cult branded the child untouchable and cast him out. Beggars raised him. He learned by watching the training yard and the mages, then trying what he saw when he needed to survive. His low guard leaves a hand free. A low sweep attacks the legs, a kick creates room and a stolen move gets cleaner with practice.
 
 ### First fight
 
@@ -50,7 +122,7 @@ The journal saves observation, mastery, pairings and shortcuts to Godot’s `use
 | Scourger | Dodge the outgoing and returning Primal Spear. Watch for a vault, impale, three-part cyclone, circling hunt, projectile-clearing gust and low-health frenzy. |
 | King’s Demon | Leave fallen bodies before they erupt. Break sight to interrupt life drain. Watch for possession, bone armor, a sacrificial heal and a hand rising from the ground. |
 
-**Primal Spear credit.** [Primal Spear](https://sketchfab.com/3d-models/primal-spear-44bd2bb12b2a48c281dc72ac4a89d21c) by [Netraraj](https://sketchfab.com/Netraraj). The public project includes a built-in spear. If you have the original Exile download, copy `assets/models/primal_spear.glb` into the same folder in this checkout to use the supplied model automatically. Both versions have the same 3.54 m reach and grip. The optional file stays outside version control.
+**Primal Spear credit.** [Primal Spear](https://sketchfab.com/3d-models/primal-spear-44bd2bb12b2a48c281dc72ac4a89d21c) by [Netraraj](https://sketchfab.com/Netraraj). This private ZIP includes the supplied spear at `assets/models/primal_spear.glb`. A built-in spear is available when this optional model is absent. Both versions have the same 3.54 m reach and grip. The optional file stays outside version control.
 
 ## Flow
 
@@ -115,7 +187,7 @@ Your amber gauge starts at 100. A blocked hit costs 1.4 times its damage in post
 
 Block or deflect more than half of a melee combination, or break the enemy’s posture, to expose their chest for two seconds. Face the red marker within 3.35 m and **left-click**. A deathblow kills a soldier, marksman or Crimson Magus. It removes 60% of maximum health from a boss. The marker disappears and posture resets if you miss the opening.
 
-An enemy free to react can slip sideways. The chance starts at 40%, rises by one percentage point per 10% health lost and reaches 50% in the last tenth. Slips have a 0.88-second cooldown. Special projectile dodges and active parries resolve before the slip check. Scourger cannot slip another projectile during the cooldown after seven blinks.
+For other enemies, the chance of a reactive side lean starts at 40%, rises by one percentage point per 10% health lost and reaches 50% in the last tenth. Slips have a 0.88-second cooldown. Special projectile dodges and active parries resolve before the slip check. Scourger cannot slip another projectile during the cooldown after seven blinks.
 
 ## Encounters
 
@@ -127,9 +199,9 @@ An enemy free to react can slip sideways. The chance starts at 40%, rises by one
 
 **Grim Knight’s spear rain.** Vertical runes open behind Grim Knight. The spears slide out horizontally before turning toward their targets. Dodge three volleys of three. A golden rune releases the Egyptian Spear beside his right arm. It hangs there for one second as he reaches out. He catches the shaft, raises it above his shoulder and throws it at you. His six-second Lightning God state starts at release. He teleports to the impact, takes the spear and attacks from multiple angles. Each flash warns of a thrust 0.21 seconds later. A lightning string contains five attacks. His gauntlets and spear can deflect 43% of incoming hits for 90% damage reduction.
 
-**Grim Knight’s greatsword.** He reaches into a rift during his jump, pulls out the Demon Sword, raises it over his shoulders, then drives it into the ground. Roll through the landing shockwave. When you stay close, he follows with a sweep, reverse slash and lunging stab. He can dodge 40% of lead shots and 20% of elemental shots while free to evade.
+**Grim Knight’s greatsword.** He reaches into a rift during his jump, pulls out the Demon Sword, raises it over his shoulders, then drives it into the ground. Roll through the landing shockwave. When you stay close, he follows with a sweep, reverse slash and lunging stab. He can dodge 30% of lead shots and 20% of lightning shots while free to evade.
 
-**Varkhen.** Watch the crimson sword for a traveling crescent and seven sweeps in two seconds. The flurry resolves the posture break on the final sweep. Guard four or more hits to earn the opening. Each eligible incoming hit has an 80% chance to meet an alternating blade parry that reduces damage by 90%. He can still blink sideways in black-violet mist against threatening shots.
+**Varkhen.** Watch the crimson sword for a traveling crescent and seven sweeps in two seconds. The flurry resolves the posture break on the final sweep. Guard four or more hits to earn the opening. Each eligible incoming melee hit has a 55% chance to meet an alternating blade parry that reduces damage by 90%. He can still blink sideways in black-violet mist against threatening shots.
 
 **The Scourger.** A green dash opens with a staff sweep. Expect a second sweep, thrust and crushing blow. A back-jump warns of a flying tackle. Roll, or blink as a gunner. If pinned, press the shown WASD key before each impact. The first directional answer counts. Each wrong or missed prompt costs 5 HP. Nine attacks take 3.7 seconds. Survive to escape. Five or more correct answers kick Scourger off balance and deal 51 posture damage.
 
@@ -175,7 +247,9 @@ Clear all enemies to win. Continue exploring after victory or use **F5** to rese
 | Sword left / right click | Combo or deathblow / deflect or hold guard |
 | R with sword | Heavy cleave or combo finisher |
 | E | Toggle blade infusion and slice trunks or tower posts |
-| C | Spend 30 Aura to reinforce movement, attack speed and recovery for 7 seconds |
+| Alt + WASD | Walk with a relaxed sword carry |
+| Tap C | Timed projectile return with either weapon |
+| Hold C for 0.5 s | Spend 30 Aura to reinforce movement, attack speed and recovery for 7 seconds |
 | Gun left / right mouse | Fire / hold to aim |
 | 3 / 4 / 5 | Select lead / fireball / lightning for reloading |
 | R with revolver | Start or stop reloading. Change selection while loading to mix rounds |
@@ -191,11 +265,13 @@ The revolver accepts lead, fireball and lightning only. Fireball is the incendia
 
 ## Assets and implementation
 
-The seven character GLBs contain 307 animations. Light and heavy cuts sample the moving blade against enemy capsules during the middle of each cut. Props, executions and enemy attack strings retain authored range and timing. Guard effects use the nearest point along the player blade to a weapon segment or attack anchor, so there can be a visual gap at maximum reach. The other bundled models and textures are unchanged. See [MOTION.md](assets/MOTION.md) for the revised clip list and [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the original rig specification. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The spatial Gold Spear attaches to SpearSocket_R. The Gold and Egyptian spears use a tip pivot and a length of 3.28 m. Impacts without supplied timestamps use clip-specific gameplay timing. The base spells use balance.cfg. The new techniques use Scripts/Combat/ArtBook.cs and Scripts/Entities/Exile.cs.
+The seven character GLBs contain 312 animations. Light and heavy cuts sample the moving blade against enemy capsules during the middle of each cut. Props, executions and enemy attack strings retain authored range and timing. Guard effects use the nearest point along the player blade to a weapon segment or attack anchor, so there can be a visual gap at maximum reach. The other bundled models and textures are unchanged. See [MOTION.md](assets/MOTION.md) for the revised clip list and [RIG_MANIFEST.md](assets/RIG_MANIFEST.md) for the original rig specification. The controller faces −Z and rotates the +Z visual root by 180 degrees. Godot loads the embedded skins, textures and animations at runtime. The marksman's muzzle and bayonet local offsets are calibrated to the actual rifle mesh. DemonSkin adjusts the necromancer's clothing and arm weights in memory. The spatial Gold Spear attaches to SpearSocket_R. The Gold and Egyptian spears use a tip pivot and a length of 3.28 m. Impacts without supplied timestamps use clip-specific gameplay timing. The base spells use balance.cfg. The new techniques use Scripts/Combat/ArtBook.cs and Scripts/Entities/Exile.cs.
 
 The downloadable edition includes all seven character GLBs under `assets/models`. In a Git checkout, keep both Scourger archive parts together. The first build joins and extracts them automatically. Use the files in this release together. Substituting the earlier characters removes the added animation tracks. The optional Python tools rebuild the edited character files from the original seven GLBs and the motion capture files listed in the animation inventory. They are unnecessary for play.
 
 ## Verification
+
+The return checks use the actual projectile loop with a fixed boss decision for repeatability. They include timing boundaries, mana, immortality, a whole exchange in each weapon mode and the moving guard.
 
 Run in the project directory. The PowerShell launcher accepts the same optional -Godot path for inspection and tests.
 
@@ -211,6 +287,9 @@ For Linux with the .NET version of Godot available as godot, use the following.
 bash build-offline.sh
 godot --headless --fixed-fps 60 -- --smoke-test
 godot --headless --fixed-fps 60 -- --wave-test
+godot --headless --fixed-fps 60 -- --smoke-test --return-test
+godot --headless --fixed-fps 60 -- --smoke-test --arena-checks
+godot --headless --fixed-fps 60 -- --arena --arena-test
 godot --path .
 ```
 

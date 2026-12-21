@@ -12,12 +12,17 @@ public sealed partial class BodyMotion
         var parent=B.GetBoneGlobalPose(B.GetBoneParent(id)).Basis.Orthonormalized();
         B.SetBonePoseRotation(id,(parent.Inverse()*frame.Orthonormalized()).GetRotationQuaternion().Normalized());
     }
-    public void SwordPose(float phase,bool connected,bool heavy,float clash,float side,bool rolling)
+    public void SwordPose(float phase,bool connected,bool heavy,float clash,float side,bool rolling,bool carryingPistol=false)
     {
         string clip=model.Clip;
         // On contact the shoulder yields, while a missed cut continues across the body.
         if(phase>=0)
         {
+            var weight=heavy?1f:.38f;
+            float coil=SmoothStep(0,.23f,phase)*(1-SmoothStep(.23f,.39f,phase));
+            float drag=Sin(Pi*Clamp((phase-.52f)/.46f,0,1));
+            Offset("Shoulder_R",V(.12f*coil-.08f*drag,-.07f*coil,.035f*drag)*weight);
+            Offset("Forearm_R",V(-.11f*coil+.08f*drag,0,0)*weight);
             var follow=SmoothStep(.49f,.665f,phase)*(1-SmoothStep(.68f,.99f,phase));
             float sign=clip is "Backhand" or "StoneLift" or "RisingCut" or "WheelCut" or "CrownCut"?-1:1;
             float load=follow*(heavy?1.32f:1);
@@ -42,12 +47,14 @@ public sealed partial class BodyMotion
             SetFrame("Hand_R",start.Slerp(low,weight));
         }
         // Re-seat the lower palm after animation cross-fades and guard compression.
-        if(clip=="Idle" || clip=="Parry" || clip.StartsWith("Block") || clip.StartsWith("Deflect") || phase>=0)
+        if(!carryingPistol && (clip=="Idle" || clip=="Parry" || clip.StartsWith("Block") || clip.StartsWith("Deflect") || phase>=0))
         {
             var h=B.GetBoneGlobalPose(ids["Hand_R"]);
             var axis=h.Basis.Orthonormalized()*new Basis(Vector3.Right,DegToRad(113));
             var lower=axis*new Basis(Vector3.Right,DegToRad(-113))*new Basis(Vector3.Back,DegToRad(4));
-            var grip=h*model.Sockets["WeaponSocket_R"].Position-axis.Y*.099f;
+            float loadGrip=phase<0?0:Sin(Pi*phase);
+            float spread=.099f+loadGrip*(heavy?.042f:-.012f);
+            var grip=h*model.Sockets["WeaponSocket_R"].Position-axis.Y*spread;
             float release=clip is "WheelCut" or "ReturnCut" or "StoneWheel" or "RisingCut" or "StepThrust" or "Riposte"
                 ?SmoothStep(.10f,.32f,phase)*(1-SmoothStep(.68f,.95f,phase)):0;
             float w=(1-release)*SmoothStep(0,.056f,(float)model.Player.CurrentAnimationPosition);

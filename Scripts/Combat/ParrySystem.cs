@@ -5,6 +5,7 @@ public sealed class ParrySystem
     private float window;
     public bool Held { get; private set; }
     public bool Open => window > 0;
+    public float Remaining=>window;
     public bool Active => Held || Open;
     public void Raise()
     {
@@ -92,7 +93,7 @@ public partial class PlayerController
         }
         if (right)
         {
-            Parry.Raise();
+            ShowMove(Habit.Guard);Parry.Raise();
             if (guardClip==null)rig.Model.Play("Parry",0,1,true);
             if (!guardHeld) Parry.Release();
         }

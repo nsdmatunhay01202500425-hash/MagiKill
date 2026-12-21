@@ -53,14 +53,18 @@ public sealed partial class VfxManager
         node.GetChild<Node3D>(1).Scale = Vector3.One * Max(.001f, t * t);
         particles.Emit(p + Jitter() * .15f, Y(.63f), "ff2a3c", .025f, .38f, 0, 2, 2);
     }
-    public void BloodShot(Vector3 p, Vector3 target, Node3D? arrow = null)
+    public void BloodShot(Vector3 p, Vector3 target, Node3D? arrow = null,EnemyKnight? caster=null)
     {
         var n = arrow ?? Oval(g, ColorMat("a80f1e"), p, Vector3.One * .18f);
         n.Position=p;
         Flash(p, "ff2a3c", 2, .26f); BloodLaunches++;
+        if(arrow==null)
+        {
+            shots.Add(new Orb(n,(target-p).Normalized()*14,17,true){Eligible=true,Sender=caster,Color="a80f1e"});return;
+        }
         missiles.Add((n, (target - p).Normalized() * (arrow == null ? 14 : 23), arrow == null ? 17 : 6, 3.2f));
     }
-    public void Rifle(Vector3 p, Vector3 target, bool magic)
+    public void Rifle(Vector3 p, Vector3 target, bool magic,EnemyKnight? caster=null)
     {
         var dir = (target - p).Normalized(); RifleShots++;
         var result = DamageSystem.Ray(g, p, p + dir * 55, 19);
@@ -69,7 +73,13 @@ public sealed partial class VfxManager
             MagicRounds++;
             seals.Add(new(g, sealShader, SealKind.Rune, p + dir * .06f, dir, .59f, .05f, .23f, "ff2a3c", "b572ff"));
         }
-        string color = magic ? "ff2a3c" : "ffc166";
+        if(magic)
+        {
+            var orb=Oval(g,ColorMat("ff2447"),p,Vector3.One*.103f);
+            shots.Add(new Orb(orb,dir*32,14,true){Eligible=true,Sender=caster,Color="ff2447"});
+            g.Sound.Play(Cue.Shot,.52f);return;
+        }
+        string color = "ffc166";
         Line(p, result.Point, color, magic ? .019f : .008f, .1f); Flash(p, color, 2, .12f);
         Sparks(result.Point, color, 6); g.Sound.Play(Cue.Shot, .52f);
         if (result.Body == g.Player) g.Player.ArcaneDamage(magic ? 14 : 8, dir);

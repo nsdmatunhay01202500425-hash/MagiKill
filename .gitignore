@@ -17,8 +17,7 @@ obj/
 !/assets/models/kings_demon_necromancer_rigged.glb
 !/assets/models/medieval_longsword.glb
 !/assets/models/player_assassin_rigged.glb
-!/assets/models/scourger_beast_rigged.zip.001
-!/assets/models/scourger_beast_rigged.zip.002
+!/assets/models/scourger_beast_rigged.glb
 !/assets/models/stone_ruin_wall.glb
 !/assets/models/undead_marksman_rigged.glb
 !/assets/models/varkhen_aura_knight_rigged.glb
@@ -36,3 +35,4 @@ __pycache__/
 !/assets/models/egyptian_spear.glb
 !/assets/models/stone_sword.glb
 !/assets/models/demon_sword.glb
+!/assets/models/primal_spear.glb

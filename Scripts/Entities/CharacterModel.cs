@@ -103,6 +103,8 @@ public sealed class CharacterModel
             if (startPhase > 0) Player.Seek(startPhase * Length(name));
             Clip = name;
         }
+        if(name=="Parry" && Bones.FindBone("Index1_R")>=0 && Player.CurrentAnimationPosition+dt*speed>=Length(name))
+            Player.Seek(.18+Player.CurrentAnimationPosition-Length(name),true);
         Player.Advance(dt * speed);
         // Rear Attack keys a half-turn on the armature parent. Godot drops
         // constant tracks in the other clips, so an interrupted turn can stick.

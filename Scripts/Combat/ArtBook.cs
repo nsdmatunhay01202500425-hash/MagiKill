@@ -1,6 +1,6 @@
 public enum Art
 {
-    Sand, Retreat, Pommel, Kick, Reverse, Rat, Delay, Catch, Desperate, Scavenge,
+    Shoulder, Sweep, Pommel, Kick, Reverse, Rat, Delay, Catch, Desperate, Scavenge,
     Burst, Compression, Phantom, Step, Rupture, Reversal, Drive,
     Ricochet, Intercept, Fusion, Detonate, BlinkShot, Fan, Gravity, Silence, Execution,
     Crescent, Slam, StormFist, Spatial, Flash, Chain, Primal, Arrows, Flight, Ward, Enchant, Swift
@@ -15,10 +15,10 @@ public sealed record Technique(Art Id,string Title,string Clip,string Detail,int
 public sealed class ArtBook
 {
     public static readonly Technique[] All=[
-        new(Art.Sand,"Pocket Sand","SandCast","Blind nearby enemies in front of you and interrupt their attack.",12,4),
-        new(Art.Retreat,"False Retreat","RetreatCut","Slip back, then lunge back into range with a thrust.",16,2.8f),
+        new(Art.Shoulder,"Shoulder Check","ShoulderDrive","Drive the lead shoulder into a rival and knock them back.",12,2),
+        new(Art.Sweep,"Low Sweep","LowSweep","Step inside and cut a low arc across the legs.",16,2.8f),
         new(Art.Pommel,"Pommel Strike","Pommel","A short blow that cracks posture at close range.",12,1.5f),
-        new(Art.Kick,"Dirty Kick","Boot","Drive an enemy back. Hitting a wall adds a stagger.",14,2.1f),
+        new(Art.Kick,"Guard Break","Boot","Drive an enemy back. Hitting a wall adds a stagger.",14,2.1f),
         new(Art.Reverse,"Reverse Fang","ReverseFang","Reverse the blade and rake across a wide arc.",14,1.7f),
         new(Art.Rat,"Falling Rat","LowRat","Duck under a swing, then cut upward and launch the victim.",19,3),
         new(Art.Delay,"Broken Rhythm","BrokenTempo","Hold the windup, then cut through a parry.",15,2),
@@ -78,6 +78,16 @@ public sealed class ArtBook
         if(!Ready(a))return $"Seen {Seen[i]}/2  •  "+(Understood[i]?"Read":"Evade");
         if(Links.TryGetValue(a,out var b))return "Evolved + "+All[(int)b].Title;
         return Master(a)?"Mastered":$"Practice {Practice[i]}/5";
+    }
+    internal void Training()
+    {
+        // Detach from the real save before giving the session its temporary unlocks.
+        persist=false;
+        foreach(var a in All.Where(a=>a.Stolen))
+        {
+            int i=(int)a.Id;
+            Seen[i]=2;Understood[i]=true;Practice[i]=5;
+        }
     }
     public void Load(bool save)
     {

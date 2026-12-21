@@ -358,7 +358,7 @@ def build(src,dest):
     extras.update(LeanLeft=.34,LeanRight=.34)
     if knight:extras.update(ScarletSeven=2.,CrimsonWave=1.38,CrossLeft=.33,CrossRight=.33)
     if mage:extras.update(CatchLeft=.33,CatchRight=.33,GoldThrust=.386)
-    if beast:extras.update(Bound=.63,DashStaff=.76,StaffCombo=1.05,SkyTackle=1.11,MountStrike=.411111,Feint=.38)
+    if beast:extras.update(Bound=.63,DashStaff=.76,StaffCombo=1.05,SkyTackle=1.11,MountStrike=.411111)
     if mage:
         lengths['MartialCombo']=1.24
         extras.update(MagicBarrage=1.39,GuardStep=.68,LiverStrike=.88,SpinningBackfist=1.12,SupermanPunch=1.14,FlyingKnee=.99,Roundhouse=1.04)
@@ -433,7 +433,7 @@ def build(src,dest):
             bend(34*p);cloth(w,16*p)
             for foot in ('Foot_L','Foot_R','Foot.L_5','Foot.R_45','foot.L_3','foot.R_11','Foot.L_92','Foot.R_89'):
                 if foot in names:turn(foot,4*p,-18*w)
-        elif name in ('StaffCombo','DashStaff','SkyTackle','MountStrike','Feint'):
+        elif name in ('StaffCombo','DashStaff','SkyTackle','MountStrike'):
             out=sample('Idle',t)
             def peak(at,width=.15):return np.exp(-((t-at)/width)**2)
             if name=='MountStrike':
@@ -713,6 +713,8 @@ def build(src,dest):
         results[name]=(t,out)
     from exile import moves,gloves
     moves(role,results,names,nodes)
+    from return_motion import author
+    author(role,results,names,nodes)
     # Ensure a new action cannot inherit a different clip's unkeyed pose.
     keys=sorted(set().union(*(o.keys() for _,o in results.values())))
     def store(arr,scalar=False):

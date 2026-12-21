@@ -24,7 +24,7 @@ public sealed partial class SmokeTest(GameRoot g)
                 GD.Print($"SMOKE {(failures == 0 ? "PASS" : "FAIL")} {checks} checks, {failures} failures");
                 g.GetTree().Quit(failures == 0 ? 0 : 1); return;
             }
-            suite ??= Run().GetEnumerator();
+            suite ??= (OS.GetCmdlineUserArgs().Contains("--arena-checks")?ArenaChecks(g):OS.GetCmdlineUserArgs().Contains("--return-test")?ReturnChecks(g):Run()).GetEnumerator();
             if (!suite.MoveNext()) { g.Sound.Shutdown(); drain = Time.GetTicksMsec() + 230; }
         }
         catch (Exception e) { GD.PushError(e.ToString()); g.GetTree().Quit(1); }
@@ -67,7 +67,7 @@ public sealed partial class SmokeTest(GameRoot g)
         Check(PlayerController.Cuts.Distinct().Count()==8 && PlayerController.Cuts.All(n=>P.Rig.Model.Player.HasAnimation(n)),"eight linked sword animations");
         Check(P.Rig.Sword.Name=="StoneSword" && P.Rig.Sword.FindChild("Object_2",true,false)!=null &&
             Abs(P.Rig.BladeBase.DistanceTo(P.Rig.Tip)-1.246f)<.01f,"Stone Sword mesh and tip reach");
-        int[] counts = [77, 42, 56, 33, 27, 31, 41]; int[] bones = [52, 22, 22, 17, 89, 80, 160];
+        int[] counts = [82, 43, 56, 33, 27, 31, 40]; int[] bones = [52, 22, 22, 17, 89, 80, 160];
         string[] sockets = ["WeaponSocket_R WeaponSocket_L AuraAnchor","BladeBase BladeTip AuraAnchor",
             "FistAnchor_L FistAnchor_R SpearSocket_R SpatialRiftAnchor HandSignAnchor",
             "CastAnchor_L CastAnchor_R BloodOrbAnchor SummonAnchor","WeaponSocket_R MuzzleAnchor BayonetTip",
@@ -155,7 +155,8 @@ public sealed partial class SmokeTest(GameRoot g)
         Check(IsEqualApprox(v.Hp,v.MaxHp*.4f) && !v.Marked,"lunge strips 60 percent of boss HP");
         PlayerFrames(24); Park(v);P.ResetEncounter(); P.Stamina=100;
         P.Position = PlainsGenerator.Land(-4, 6.72f) + Y(.04f);
-        KeyDown(Key.E); KeyDown(Key.C); Click(); PlayerFrames(23);
+        KeyDown(Key.C);PlayerFrames(31);P.Read(new InputEventKey {Keycode=Key.C,Pressed=false});
+        KeyDown(Key.E); Click(); PlayerFrames(23);
         Check(!g.Props.OfType<DestructibleTree>().First().Alive && P.Aura.Body > 0 && P.Rig.Glowing && g.Remains.Count > 0, "infused player tree cut, falling top and boost");
         KeyDown(Key.Key2); PlayerFrames(2);
         Check(!P.Cylinder.Select(Ammo.Healing) && !P.Cylinder.Select(Ammo.SanctuaryBarrier) && P.Gunner && !P.Aura.Blade, "whitelist and class switch");
@@ -286,7 +287,7 @@ public sealed partial class SmokeTest(GameRoot g)
             (v,"EvadeRoll WolfReturn VaultBreaker SkyReaver ScarletSeven CrimsonWave Attack1_HeavySlash Attack2_DoubleSweep Attack5_Eclipse Attack3_OverheadSlam Attack4_ThrustLunge"),
             (m,"HandSignCast TeleportPunch MartialCombo MagicBarrage RainingSpears SpearPickup GoldThrust SpearTrinity SpearFlurry ForgeGreatsword SwordTrinity LiverStrike SpinningBackfist Roundhouse SupermanPunch FlyingKnee SpinKickCombo EnhancedMagicPunch SummonSpearFromSpace SpearThrustCombo"),
             (s,"SwiftArts Attack1_SlashCombo Attack2_LungingCleave Slash"),
-            (b,"Plunge_Attack Rear_Attack Attack3_WhirlwindCleave SkyTackle DashStaff StaffCombo Feint")})
+            (b,"Plunge_Attack Rear_Attack Attack3_WhirlwindCleave SkyTackle DashStaff StaffCombo WingGust")})
         {
             Stage(enemy, 1.9f); var missing = expected.Split(' ').ToHashSet();
             for (int k = 0; k < (enemy==b || enemy==m?7800:4100) && missing.Count > 0; k++)
@@ -700,7 +701,7 @@ public sealed partial class SmokeTest(GameRoot g)
         Check(m.Strikes==startHits+4,$"slam then sword sweep slash stab, {m.Strikes-startHits} contacts");
         Actor(m,109); Check(m.BladeTime>0,"sword retained before five seconds");
         Actor(m,4);Check(m.BladeTime<=0,"sword dissipates at five seconds");
-        Check(EnemyKnight.DodgeRollSucceeds(false,.399f) && !EnemyKnight.DodgeRollSucceeds(false,.40f)
+        Check(EnemyKnight.DodgeRollSucceeds(false,.299f) && !EnemyKnight.DodgeRollSucceeds(false,.30f)
             && EnemyKnight.DodgeRollSucceeds(true,.199f) && !EnemyKnight.DodgeRollSucceeds(true,.20f),"lead and elemental dodge thresholds");
         Stage(m,9); m.Begin("Idle");yield return 0;
         int beforeSlip=m.Warps;
@@ -714,7 +715,7 @@ public sealed partial class SmokeTest(GameRoot g)
             m.Evade(P.Chest,(m.Chest-P.Chest).Normalized(),83,true);
         Check(m.Warps==beforeSlip+1 && m.Action=="SlipStep","elemental dodge displaces Grim Knight");
         P.ResetEncounter();Park(m);
-        Check(EnemyKnight.CanNightBlink(.39999f) && !EnemyKnight.CanNightBlink(.4f),"Varkhen blink threshold");
+        Check(EnemyKnight.CanNightBlink(.19999f) && !EnemyKnight.CanNightBlink(.2f) && !EnemyKnight.CanNightBlink(.15f,true),"Varkhen blink threshold");
         foreach (bool magic in new[]{false,true})
         {
             Stage(v,7); v.Begin("Idle"); yield return 0;
@@ -892,15 +893,15 @@ public sealed partial class SmokeTest(GameRoot g)
             var prefix=e==v?"Cross":"Catch";
             for(int j=0;j<2;j++)
             {
-                e.PlayerHit(new(20,DamageType.Physical,e.Chest,P.Forward),e==v?.7999f:.2f,1);
+                e.PlayerHit(new(20,DamageType.Physical,e.Chest,P.Forward),e==v?.5499f:.3499f,1);
                 Actor(e,5);
                 Check(e.Action==prefix+(j==0?"Left":"Right") && IsEqualApprox(e.Hp,hp-2*(j+1)),e.Title+" alternating deflection with 90 percent mitigation");
                 Actor(e,18);
             }
             if(e==v)
             {
-                e.PlayerHit(new(10,DamageType.Physical,e.Chest,P.Forward),.8f,1);
-                Check(IsEqualApprox(e.Hp,hp-14),"80 percent threshold excludes 0.80");
+                e.PlayerHit(new(10,DamageType.Physical,e.Chest,P.Forward),.55f,1);
+                Check(IsEqualApprox(e.Hp,hp-14),"55 percent threshold excludes 0.55");
             }
             Park(e);
         }

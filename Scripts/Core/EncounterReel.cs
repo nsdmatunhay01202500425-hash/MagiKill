@@ -27,7 +27,7 @@ public sealed partial class EncounterReel
     {
         g=world;
         MotionReel.Stage(g);
-        if(exile)
+        if(exile || reverseReel)
             foreach(var light in g.GetChildren().OfType<Light3D>())light.LightEnergy*=light is OmniLight3D?.29f:.68f;
         var ground=Add(g,new StaticBody3D { CollisionLayer=1 });
         Collider(ground,new BoxShape3D { Size=V(70,.2f,70) },Y(-.1f));
@@ -41,7 +41,12 @@ public sealed partial class EncounterReel
             e.Rig.MotionRig.FlatStage=true;
             return e;
         }
-        if(exile)
+        if(reverseReel)
+        {
+            actors=[Make(Role.Soldier),Make(Role.Varkhen),Make(Role.Varkhen),Make(Role.Revenant),Make(Role.Revenant)];
+            cuts=ReturnShots;
+        }
+        else if(exile)
         {
             actors=[Make(Role.Soldier),Make(Role.Soldier),Make(Role.Scourger),Make(Role.Scourger),Make(Role.Varkhen),Make(Role.Revenant),Make(Role.Varkhen),Make(Role.Scourger)];
             cuts=ExileShots;
@@ -90,7 +95,7 @@ public sealed partial class EncounterReel
         else actors=[Make(Role.Marksman),Make(Role.Soldier),Make(Role.Crimson),Make(Role.Revenant),Make(Role.Revenant),Make(Role.Varkhen)];
         if(spears) cuts=cuts[..2];
         var canvas=Add(g,new CanvasLayer{Layer=2});
-        if(exile)
+        if(exile || reverseReel)
         {
             var banner=Add(canvas,new ColorRect{Position=new(0,0),Size=new(810,205)});
             banner.Material=new ShaderMaterial{Shader=new Shader{Code="""
@@ -113,7 +118,7 @@ public sealed partial class EncounterReel
             name.Position=new(48,680);detail.Position=new(51,735);
             counter.Text="";
         }
-        Add(canvas,new HudOverlay { Game=g,Study=true,GuardStudy=runes,Cinematic=relics||exile });
+        Add(canvas,new HudOverlay { Game=g,Study=true,GuardStudy=runes,Cinematic=relics||exile||reverseReel });
         if (arts) index=3;
         if(relics && OS.GetCmdlineUserArgs().Contains("--pursuit"))index=4;
         if(relics && OS.GetCmdlineUserArgs().Contains("--pin"))index=6;
@@ -123,6 +128,7 @@ public sealed partial class EncounterReel
     private void Reset()
     {
         time=0;
+        if(reverseReel){ResetReturns();return;}
         if(exile){ResetExile();return;}
         if(relics){ResetRelics();return;}
         if(study)
@@ -352,7 +358,7 @@ public sealed partial class EncounterReel
     {
         for(int i=0;i<(sample?5:1);i++)
         {
-            if(exile)Exile(dt*(index==0?.78f:index==1?.63f:index==6?.66f:.86f));else if(flow)Flow(dt*(index switch {0=>.83f,1=>.82f,2=>.77f,3=>.81f,4=>.72f,_=>1}));else if(relics)Relics(dt*(index==0 ? .81f:1));else if(spears)RuneDemo(dt*.65f);else if(study)Duel(dt*(index==3 || index==4 ? 1 : .67f));else if(runes)RuneDemo(dt*(index>=2?.5f:1));else if(thunder)Thunder(dt);else Step(dt);
+            if(reverseReel)ShowReturns(dt*(index switch {0=>.95f,1=>.76f,2=>.62f,3=>.53f,_=>.75f}));else if(exile)Exile(dt*(index==0?.78f:index==1?.63f:index==6?.66f:.86f));else if(flow)Flow(dt*(index switch {0=>.83f,1=>.82f,2=>.77f,3=>.81f,4=>.72f,_=>1}));else if(relics)Relics(dt*(index==0 ? .81f:1));else if(spears)RuneDemo(dt*.65f);else if(study)Duel(dt*(index==3 || index==4 ? 1 : .67f));else if(runes)RuneDemo(dt*(index>=2?.5f:1));else if(thunder)Thunder(dt);else Step(dt);
             if(time<cuts[index].length)continue;
             index=arts && index==5 ? 1 : arts && index==1 ? cuts.Length : index+1;
             if(index==cuts.Length || (relics && index==5 && OS.GetCmdlineUserArgs().Any(a=>a is "--pursuit" or "--spatial")))

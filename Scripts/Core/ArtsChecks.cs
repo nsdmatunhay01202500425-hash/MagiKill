@@ -4,7 +4,7 @@ public partial class PlayerController
     internal void Rehearse()
     {
         if(game.ActiveSession)throw new InvalidOperationException();
-        EndArt();ResetEncounter();PutAway();Switch(false);Velocity=default;
+        ReleaseCatch();EndArt();ResetEncounter();PutAway();Switch(false);Velocity=default;
         Mana=Hp=Stamina=100;Aura.Clear();Aura.Tick(20);Array.Clear(Book.Rest);
         lastWound=counterTime=.42f;FlightTime=Exhaustion=Boost=WardTime=snared=held=changePose=shot=0;
         knocked=default;Cylinder=new(game.Spells);embedded=null;keys.Clear();airborne=0;juggle=false;
@@ -86,7 +86,7 @@ public sealed partial class SmokeTest
             if(a.Id is Art.Fan or Art.Execution)Check(P.Cylinder.Slots.All(v=>v==null),"six rounds spent");
             if(a.Id==Art.Flight)Check(P.InFlight,"flight active");
             if(a.Id==Art.Drive)Check(P.Boost>0,"overdrive active");
-            if(a.Id==Art.Sand)Check(target.Blind>0,"pocket sand applies blind");
+            if(a.Id==Art.Shoulder)Check(target.Posture<100,"shoulder impact strains posture");
             yield return 0;
         }
         P.Rehearse();

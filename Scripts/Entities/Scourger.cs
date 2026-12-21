@@ -12,15 +12,15 @@ public partial class EnemyKnight
         if (!clear) return dir.Rotated(Vector3.Up,1.06f)*4.7f;
         if (pace>0) return dir.Cross(Vector3.Up)*3.9f*(pattern%2==0?1:-1);
         if (d>10 || (Chain>0 && blinkIdle<1 && d>5)) return dir*(Infused?8.7f:4.3f);
-        var options=new List<string>{"DashStaff","Feint"};
+        var options=new List<string>{"DashStaff"};
         if (d<=6.8f)options.Add("Plunge Attack");
         if (d<=4.9f && tackleWait<=0) options.Add("SkyTackle");
         if (d<=3.35f) options.AddRange(["StaffCombo","Rear Attack","Attack3_WhirlwindCleave"]);
-        options.Remove(lastHunt);
+        if(options.Count>1)options.Remove(lastHunt);
         string move=options[game.Rng.RandiRange(0,options.Count-1)];
         if (lastHunt=="DashStaff" && d<3.3f && game.Rng.Randf()<.68f) move="StaffCombo";
         lastHunt=move; pattern++;
-        if(move=="Feint")pace=game.Rng.RandfRange(.61f,1.04f);
+        if(game.Rng.Randf()<.31f)pace=game.Rng.RandfRange(.61f,1.04f);
         if(move=="SkyTackle")tackleWait=11;
         Begin(move); return default;
     }
@@ -35,7 +35,7 @@ public partial class EnemyKnight
         }
         switch(move)
         {
-            case "Feint": return Front*(Elapsed<.13f?4.6f:-2.6f);
+
             case "DashStaff":
                 if(At(.1f)) { dashAxis=Front;game.Fx.Shadow(Rig,Position,Position+Front*Min(8,ToHero.Length()),true); }
                 if(Elapsed is >=.1f and <.41f)return Rush(32);
@@ -55,7 +55,7 @@ public partial class EnemyKnight
                 }
                 if(Elapsed is >=.43f and <.858f)
                 {
-                    if(!tacklePassed && ToHero.Length()<=1.57f && Clear)
+                    if(!tacklePassed && ToHero.Length()<=1.57f && Abs(Chest.Y-Hero.Chest.Y)<1.54f && Clear)
                     {
                         tacklePassed=true;
                         if(Hero.Mount(this)) { Begin("MountStrike"); Ride(); return default; }
@@ -107,11 +107,17 @@ public partial class EnemyKnight
             float lift=SmoothStep(0,.16f,Hero.StrikePhase)*(1-down);
             var target=end+Y((.84f+.09f*(Hero.Answered%3))*lift)-Front*.18f*lift+
                 side*((Hero.Answered%2==0?.29f:-.33f)*lift);
-            dir=(target-grip).Normalized();
+            // A sliding grip follows the shaft while its tip stays on the chosen lane.
+            // Derive the shaft from the animated claw instead of forcing the weapon pivot into the palm.
+            Vector3 hand=grip;
+            dir=(target-hand).Normalized();
+            if(dir.IsZeroApprox())dir=-Vector3.Up;
             grip=target-dir*2.17f;
+            float seat=Clamp(hand.DistanceTo(target)*.46f,.14f,.48f);
+            Rig.MotionRig.AimOffhand(hand+dir*seat,true);
         }
         if(Action is "Parry" or "Impale" or "StaffCombo")
-            Rig.MotionRig.AimOffhand(grip+dir.Normalized()*.43f,true);
+            Rig.MotionRig.AimOffhand(grip+dir.Normalized()*(.38f+.112f*Sin(Elapsed*9)),true);
         staff.Scale=Vector3.One;
         staff.GlobalPosition=grip;
         var scale=staff.Scale;

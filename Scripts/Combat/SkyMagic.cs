@@ -55,6 +55,7 @@ public sealed partial class VfxManager
     }
     public void LandingWave(Vector3 p)
     {
+        Scar(p,2.31f,true);
         for(int j=0;j<3;j++)
             Wave(p+Y(.067f+.06f*j),Vector3.Up,j==1?"ffe997":"ffae19",9.6f-2.2f*j);
         for(int i=0;i<68;i++)
@@ -87,7 +88,7 @@ public sealed partial class VfxManager
         particles.Emit(p,Y(1.37f)+Jitter()*.44f,"1a0329",.285f,.52f,-1,1,2,true,.82f);
         particles.Emit(p,Y(2.1f)+Jitter()*.82f,"912dff",.035f,.35f,-1,1,2,stretch:1.21f);
     }
-    public void CrimsonCast(Vector3 from, Vector3 target, bool wind)
+    public void CrimsonCast(Vector3 from, Vector3 target, bool wind,EnemyKnight? caster=null)
     {
         var dir=(target-from).Normalized();
         var spell=Pivot(g,from);
@@ -108,7 +109,8 @@ public sealed partial class VfxManager
             Add(spell,new OmniLight3D { LightColor=new("ff6e21"),LightEnergy=4,OmniRange=4 });
         }
         Wave(from,dir,wind ? "adfff2":"ff3914",1.2f);
-        sky.Add(new(spell,from,from+dir*56,wind ? 2.25f:3.5f,wind ? 2:1));
+        if(wind)sky.Add(new(spell,from,from+dir*56,2.25f,2));
+        else shots.Add(new Orb(spell,dir*16,16,true){Eligible=true,Sender=caster,Life=3.5f,Area=true});
     }
     private void SkyTick(float dt)
     {
@@ -146,6 +148,7 @@ public sealed partial class VfxManager
             else
             {
                 bool rain=s.Type==0;
+                Scar(impact,s.Retriever!=null?1.56f:rain?.78f:1.12f);
                 if(rain)RainImpacts++;
                 float range=rain ? 1.94f : 2.5f;
                 var delta=g.Player.Chest-impact;

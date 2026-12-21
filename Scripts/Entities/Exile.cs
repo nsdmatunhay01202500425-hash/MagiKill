@@ -55,18 +55,19 @@ public partial class PlayerController
         if(id<Art.Burst){if(!Spend(cost))return false;}
         else if(id<=Art.Drive){if(!Aura.Pay(cost))return Reject("Insufficient aura");}
         else if(Mana<cost)return Reject("Insufficient mana");else Mana-=cost;
-        if(id==Art.Scavenge)quarry!.CommitExecution();
+        if(id==Art.Scavenge){quarry!.CommitExecution();FinishShot(quarry);}
         if(a.Round && !Dual)Switch(true);else if(!a.Round && Gunner && id!=Art.Enchant)Switch(false);
         Cylinder.Cancel();guardHeld=queued=right=left=false;ClearGuardMotion();Parry.Reset();
         attack=comboTime=changePose=0;Casting=a;catchUsed=false;elapsedArt=0;follow=null;
         float finesse=a.Stolen?Book.Practice[(int)id]/5f:1;
         artPower=(.72f+.28f*finesse)*(Awakening>0?1.45f:1);
         artLength=rig.Model.Length(a.Clip)*(1.24f-.24f*finesse)/(Awakening>0?1.33f:Boost>0?1.21f:1);
+        if(id==Art.Compression)artLength=.45f;
         if(id==Art.Fan)artLength=.83f;
         if(id==Art.Chain)artLength=.63f;
         Book.Rest[(int)id]=a.Rest;bindTime=id==Art.Catch?.27f:0;
         if(quarry!=null)Rotation=Y(Heading(quarry.Position-Position));
-        path=Forward;fromArt=Position;markPoint=quarry?.Chest??Chest+Forward*18;
+        ShowMove(a.Round?Habit.Gun:Habit.Art);path=Forward;fromArt=Position;markPoint=quarry?.Chest??Chest+Forward*18;
         if(id==Art.Step)path=Facing(yaw);
         rig.Model.Play(a.Clip,0,1,true);
         game.Sound.Play(a.Round?Cue.Click:id<Art.Burst?Cue.Swing:Cue.Arc);
@@ -89,7 +90,7 @@ public partial class PlayerController
         }
         return true;
     }
-    public int Cost(Technique a)=>RoundToInt(a.Cost*(a.Stolen?1.3f-.06f*Book.Practice[(int)a.Id]:1)*(Awakening>0?.48f:1));
+    public int Cost(Technique a)=>RoundToInt(a.Cost*(a.Id<Art.Burst && game.Road?.Count==3?.8f:1)*(a.Stolen?1.3f-.06f*Book.Practice[(int)a.Id]:1)*(Awakening>0?.48f:1));
     private void EndArt()
     {
         Casting=null;bindTime=0;follow=null;summoned?.QueueFree();summoned=null;
@@ -113,7 +114,7 @@ public partial class PlayerController
         bool At(float n)=>old<n && u>=n;
         float Push(float lo,float hi,float length)=>length*(SmoothStep(lo,hi,u)-SmoothStep(lo,hi,old))/dt;
         float lunge=a.Id switch{
-            Art.Retreat=>-Push(0,.39f,2.1f)+Push(.39f,.68f,4),
+            Art.Sweep=>Push(.13f,.49f,1.8f), Art.Shoulder=>Push(.08f,.46f,2.26f),
             Art.Rat=>Push(.17f,.62f,2.44f),Art.Step=>Push(.03f,.89f,4.8f),Art.Slam=>Push(.06f,.71f,5.7f),
             Art.Primal or Art.Spatial=>Push(.12f,.54f,2.25f),Art.StormFist or Art.Swift=>Push(.06f,.64f,3.6f),
             Art.Kick or Art.Pommel or Art.Reverse or Art.Scavenge=>Push(.1f,.46f,1.1f),_=>0};
@@ -127,6 +128,14 @@ public partial class PlayerController
         rig.Hero(dt,0,-1,0,false,a.Round && !Dual,pitch,recoil,false,false,shot,Cylinder.Angle,reaction:a.Clip);
         rig.Model.Player.Seek(u*rig.Model.Length(a.Clip),true);
         rig.Model.Sync();
+        // Pivot around the socket inside the palm. The forearm supplies only
+        // the final part of the turn, avoiding an extreme wrist twist.
+        if(a.Id is Art.Reverse or Art.Desperate)
+        {
+            float turn=SmoothStep(.055f,.28f,u)*(1-SmoothStep(.7f,.95f,u));
+            rig.Sword.Basis=Basis.FromEuler(V(DegToRad(113),0,0))*new Basis(Vector3.Back,Pi*turn);
+        }
+        rig.MotionRig.BraceFeet();
         Armory(dt);
         rig.MotionRig.Grip(dt,a.Round&&!Dual,false,a.Round,Dual,a.Id is Art.StormFist or Art.Arrows or Art.Ward);
         rig.Sword.Visible=!a.Round && summoned==null && a.Id is not (Art.StormFist or Art.Arrows or Art.Ward or Art.Flight);
@@ -135,9 +144,10 @@ public partial class PlayerController
         {
             var dir=path.Rotated(Vector3.Up,a.Id==Art.Primal?1.55f*Sin(Tau*u):.18f*Sin(Tau*u));
             summoned.GlobalTransform=new Transform3D(SpearModels.Horizontal(dir),rig.At("WeaponSocket_R"));
+            if(!Dual)rig.MotionRig.WardHand(summoned.ToGlobal(Y(.32f+.09f*Sin(Tau*u))),.87f);
             game.Fx.SpearFire(summoned.ToGlobal(Y(1.98f)),summoned.GlobalPosition);
         }
-        if(!a.Round && rig.Sword.Visible && u is >.22f and <.75f)game.Fx.Slash(previousTip,rig.Tip,rig.BladeBase,true,a.Color);
+        if(!a.Round && a.Id is not (Art.Kick or Art.Shoulder) && rig.Sword.Visible && u is >.22f and <.75f)game.Fx.Slash(previousTip,rig.Tip,rig.BladeBase,true,a.Color);
         previousTip=rig.Tip;
         if(a.Stolen && !Book.Master(a.Id))rig.MotionRig.Imitation(u,1-Book.Practice[(int)a.Id]/5f);
         if(a.Id==Art.Fan)
@@ -160,7 +170,7 @@ public partial class PlayerController
                 Cut(pole?3.88f:2.75f,pole?33:21,a.Id==Art.Primal?.05f:.24f,10);
             }
         }
-        else if(At(a.Id switch {Art.Slam=>.705f,Art.Delay=>.676f,Art.Retreat=>.63f,_ when a.Round=>.18f,_=>.46f}))
+        else if(At(a.Id switch {Art.Slam=>.705f,Art.Delay=>.676f,Art.Sweep=>.49f,_ when a.Round=>.18f,_=>.46f}))
             Release(a);
         if(Casting==null)return true;
         if(At(.8f) && a.Stolen)
@@ -173,6 +183,7 @@ public partial class PlayerController
             }
             Book.Used(a.Id,game);
         }
+        if(left && a.Id is Art.Kick or Art.Shoulder or Art.Sweep && u>.46f)follow=Art.Reverse;
         if(keys.Any(k=>ArtBook.Keys.Contains(k)) && u>.58f)
             foreach(var k in keys){int i=Array.IndexOf(ArtBook.Keys,k);if(i>=0)follow=Book.Slots[i];}
         if(u>=1)
@@ -189,7 +200,7 @@ public partial class PlayerController
             float floor=rig.MotionRig.FlatStage?0:PlainsGenerator.Ground(Position.X,Position.Z);
             return Clamp((floor+3.4f*SmoothStep(0,.41f,FlightTime)-Position.Y)/dt,-11,8.8f);
         }
-        return IsOnFloor()?-.5f:Velocity.Y-23*dt;
+        return IsOnFloor() && Velocity.Y<=0?-.5f:Velocity.Y-23*dt;
     }
     private void JumpSide(float side,float dist,bool approach)
     {
@@ -234,12 +245,10 @@ public partial class PlayerController
         if(a.Round){RoundEffect(a.Id);return;}
         switch(a.Id)
         {
-            case Art.Sand:
-                fx.Sand(Chest,Forward);
-                foreach(var e in Arc(4.35f,.18f)){e.Blind=2.1f;e.Stagger(.63f);}break;
-            case Art.Retreat:Cut(3,49,.22f,22);break;
+            case Art.Shoulder:Cut(2.16f,15,.36f,33,true,9);break;
+            case Art.Sweep:Cut(2.93f,41,-.12f,24);break;
             case Art.Pommel:Cut(2.23f,12,.35f,53,true);break;
-            case Art.Kick:Cut(2.34f,17,.31f,28,true,11);break;
+            case Art.Kick:Boot();break;
             case Art.Reverse:Cut(2.87f,43,-.31f,18);break;
             case Art.Rat:
                 Cut(3.04f,38,.14f,18,true);

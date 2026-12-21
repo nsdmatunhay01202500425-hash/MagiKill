@@ -93,12 +93,13 @@ public partial class HudOverlay : Control
     {
         screen = GetViewportRect().Size;
         if(Game.Inspecting)return;
+        if(Game.Arena is {Menu:true} menu){ArenaMenu(menu);return;}
         if(P.Book.Open){Journal();return;}
         float mid = screen.X / 2, h = screen.Y;
         foreach(var enemy in Game.Enemies)
         {
-            if(Cinematic || GuardStudy || !enemy.Marked || !enemy.Visible || P.Camera.IsPositionBehind(enemy.Chest))continue;
-            var p=P.Camera.UnprojectPosition(enemy.Chest);
+            if(Cinematic || GuardStudy || !enemy.Marked || !enemy.Visible || GetViewport().GetCamera3D().IsPositionBehind(enemy.Chest))continue;
+            var p=GetViewport().GetCamera3D().UnprojectPosition(enemy.Chest);
             float radius=14+3*Sin(enemy.Exposure*17);
             for(int j=4;j>0;j--)DrawCircle(p,radius+j*4,new Color(1,0,.09f,.15f));
             DrawCircle(p,radius,new Color("eb0027"));
@@ -141,10 +142,10 @@ public partial class HudOverlay : Control
         if (P.ManaFlash > 0) DrawRect(new(30, 101, 211, 11), new Color(1, .73f, .6f, P.ManaFlash * 2));
         Bar(32, 121, 207, 7, P.Aura.Energy / 100, "df9e36");
         var fights=Game.Fights;
-        Text(fights==null?"THE  ASHEN  WATCH":$"ENCOUNTER    {fights.Number} / {fights.Count}", screen.X - 228, 46, 16, gold);
+        if(Game.Arena==null)Text(fights==null?"THE  ASHEN  WATCH":$"ENCOUNTER    {fights.Number} / {fights.Count}", screen.X - 228, 46, 16, gold);
         if(fights is {Wait:>0} && P.Hp>0 && !Game.Paused && !P.Hints)
             Text($"NEXT    /    {fights.Next}      {CeilToInt(fights.Wait)}",mid,92,20,gold,true);
-        Text($"Enemies down     {Game.Enemies.Count - left} / {fights?.Total??Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
+        if(Game.Arena==null)Text($"Enemies down     {Game.Enemies.Count - left} / {fights?.Total??Game.Enemies.Count}", screen.X - 227, 73, 18, ivory);
         if (P.Target == null && left > 0 && !P.Hints && !Game.Paused)
         {
             var nearest = Game.Enemies.Where(e => e.Alive && e.Visible).MinBy(e => P.Position.DistanceSquaredTo(e.Position));
@@ -153,25 +154,25 @@ public partial class HudOverlay : Control
                 var delta = nearest.Position - P.Position;
                 if (delta.Length() > 12)
                 {
-                    var bearing = Flat(P.Camera.GlobalBasis.Inverse() * Flat(delta)).Normalized();
+                    var bearing = Flat(GetViewport().GetCamera3D().GlobalBasis.Inverse() * Flat(delta)).Normalized();
                     string direction = bearing.Z > .71f ? "behind" : bearing.X < -.45f ? "left" : bearing.X > .45f ? "right" : "ahead";
-                    Text($"{nearest.Title}   /   {delta.Length():F0} m {direction}", screen.X - 296, 103, 15, ivory);
+                    Text($"{nearest.Title}   /   {delta.Length():F0} m {direction}", screen.X - 296, 134, 15, ivory);
                 }
             }
         }
         foreach (var e in Game.Enemies)
         {
-            if (!e.Visible || !e.Alive || P.Camera.IsPositionBehind(e.Chest) || P.Position.DistanceTo(e.Position) > 16 && P.Target != e) continue;
+            if (!e.Visible || !e.Alive || GetViewport().GetCamera3D().IsPositionBehind(e.Chest) || P.Position.DistanceTo(e.Position) > 16 && P.Target != e) continue;
             if (P.Target != e && e.Mode == EnemyKnight.State.Patrol) continue;
-            var pos = P.Camera.UnprojectPosition(e.Position + Y(CharacterModel.Height(e.Kind) + .31f));
+            var pos = GetViewport().GetCamera3D().UnprojectPosition(e.Position + Y(CharacterModel.Height(e.Kind) + .31f));
             Bar(pos.X - 51, pos.Y, 102, 6, e.Hp / e.MaxHp, "a33b2d");
             Text(e.Title + (e.Shielded ? "  •  WARD" : e.Infused ? "  •  AURA" : ""), pos.X, pos.Y - 28, 14, e.Kind switch { Role.Revenant => new Color("b0bdff"), Role.Demon or Role.Crimson => new Color("ff7184"), Role.Scourger => new Color("65ff99"), _ => gold }, true);
             Bar(pos.X-45,pos.Y+13,90,4,e.Posture/100,"f2a539");
             if (e.Mode == EnemyKnight.State.Windup) Diamond(pos + Vector2.Up * 16, 7, new("ff9e55"));
         }
-        if (P.Target != null && !P.Target.Marked && !P.Mounted)
+        if (P.Target != null && !P.Target.Marked && !P.Mounted && !GetViewport().GetCamera3D().IsPositionBehind(P.Target.Chest))
         {
-            var aim = P.Camera.UnprojectPosition(P.Target.Chest);
+            var aim = GetViewport().GetCamera3D().UnprojectPosition(P.Target.Chest);
             DrawCircle(aim, 12, ivory, false, 1.65f, true); Diamond(aim, 4, gold);
         }
         else if (P.Gunner)
@@ -186,8 +187,18 @@ public partial class HudOverlay : Control
         else
         {
             Text(P.Aura.Blade ? "E    BLADE   •   INFUSED" : "E    Infuse blade", 34, h - 78, 18, P.Aura.Blade ? gold : ivory);
-            Text(P.Aura.Body > 0 ? $"C    REINFORCED   {P.Aura.Body:F1}s" : "C    Reinforce", 34, h - 48, 18, P.Aura.Body > 0 ? gold : ivory);
+            Text(P.Aura.Body > 0 ? $"C    REINFORCED   {P.Aura.Body:F1}s" : "Hold C    Reinforce", 34, h - 48, 18, P.Aura.Body > 0 ? gold : ivory);
         }
+        if(Game.Road is {} road && P.Grappler==null && !Game.Paused && !P.Hints)
+        {
+            Text(road.Line,screen.X-230,110,15,gold);
+            if(road.Memory!="")Text(road.Memory,mid,h*.71f,20,ivory,true);
+        }
+        if(Game.Arena is {} lab)ArenaHud(lab);
+        if(P.Practice)Text(P.Mortal?"TRAINING    /    MORTAL": "PRACTICE    /    1 HP MIN    •    12 ARTS",34,185,13,gold);
+        if(P.CanRecover)Text("SPACE    Air recovery",mid,h*.56f,19,gold,true);
+        if(P.ReturnCue!="" && !P.Hints && !Game.Paused && P.Grappler==null)
+            Text(P.ReturnCue,mid,h*.62f,20,gold,true);
         Text("H    Controls", P.Gunner ? 34 : screen.X - 151, h - 43, 16, gold);
         Bar(32, 145, 234, 10, P.Broken>0 ? 0 : P.Posture/100, P.Posture<25?"ff5831":"eaaa46");
         Text(P.GuardFeedback,278,155,14,gold);
@@ -199,14 +210,14 @@ public partial class HudOverlay : Control
             DrawRect(new(x, y, 614, 432), ink);
             DrawRect(new(x + 6, y + 6, 602, 420), gold, false, 1);
             Text(Game.Paused ? "P A U S E D" : "F I E L D   G U I D E", mid, y + 47, 22, gold, true);
-            string[] rows = ["WASD    Move      /      Mouse    Look      /      Tab or MMB    Lock",
-                "Space or Shift    Roll      /      Esc    Pause      /      F5    Restart",
+            string[] rows = ["WASD   Move    /    Alt   Walk    /    Mouse   Look      /      Tab or MMB    Lock",
+                "Space    Roll or air recovery   /   K    Kick   /   Esc    Pause   /   F5    Restart",
                 "1    S W O R D S M A N","LMB    Cuts or deathblow     /     RMB    Deflect or hold guard     /     R    Heavy or finisher",
-                "1–3 cuts then R    Lift, wheel or slam      /      E    Infuse      /      C    Reinforce",
+                "E    Infuse     /     C    Timed return (both weapons)     /     Hold C    Reinforce",
                 "2    A R C A N E   G U N N E R","LMB    Fire      /      RMB    Steady      /      Q    Blink",
                 "3    Lead      /      4    Fireball      /      5    Lightning      /      Z X    Cycle",
                 "R    Reload or stop      /      Change ammo mid-reload to mix",
-                "J    Stolen Arts    /    F8    Inspect    /    −  =    Sensitivity    /    H    Help"];
+                "J    Stolen Arts    /    F6    Arena    /    F8    Inspect    /    −  =    Sensitivity    /    H    Help"];
             for (int i = 0; i < rows.Length; i++) Text(rows[i], x + 34, y + 89 + 34 * i, 16, i is 2 or 5 ? gold : ivory);
         }
         if (P.Hp <= 0 || Game.Won && !P.Hints && !Game.Paused)

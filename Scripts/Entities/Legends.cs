@@ -2,11 +2,11 @@ public partial class EnemyKnight
 {
     internal static readonly Dictionary<Role,string[]> Legends=new(){
         [Role.Varkhen]=["Cataclysm","WolfPursuit","BloodMoon","OathWrath","ExecutionGrip","Aftershock"],
-        [Role.Revenant]=["ThunderCage","Judgement","LightningClone","Reversal","HeavenPiercer","HundredFists"],
+        [Role.Revenant]=["ThunderCage","Judgement","LightningClone","HeavenPiercer","HundredFists"],
         [Role.Scourger]=["PredatorVault","Impale","Cyclone","Recall","WildHunt","Frenzy","WingGust"],
         [Role.Demon]=["CorpseBurst","Tether","Possess","BoneArmor","Sacrifice","Grasp"]
     };
-    internal float Blind,Muted,Fuse,Armor,Possessed;
+    internal float Muted,Fuse,Armor,Possessed;
     internal bool Raging;
     private float nextLegend,lift,daze,returnWeapon,flankClock;
     private Vector3 impulse,designated,grabStart;
@@ -34,7 +34,7 @@ public partial class EnemyKnight
     internal void Lend(Node3D model,float duration){loan=model;returnWeapon=duration;model.Hide();}
     private void LegendTimers(float dt)
     {
-        Blind-=dt;Muted-=dt;Possessed-=dt;nextLegend-=dt;flankClock+=dt;
+        Muted-=dt;Possessed-=dt;nextLegend-=dt;flankClock+=dt;
         if(loan!=null && (returnWeapon-=dt)<=0){if(GodotObject.IsInstanceValid(loan)&&!loan.IsQueuedForDeletion())loan.Show();loan=null;}
         if(Armor>0 && (Armor-=dt)<=0){plating?.QueueFree();plating=null;}
         if(Fuse>0 && (Fuse-=dt)<=0)
@@ -48,9 +48,9 @@ public partial class EnemyKnight
         }
         if(impulse.LengthSquared()>.03f)
         {
-            var collision=MoveAndCollide(impulse*dt);
+            var collision=Impacts.Sweep(this,impulse*dt);
             if(collision!=null && Abs(collision.GetNormal().Y)<.6f)
-            { if(impulse.Length()>4){Stagger(.6f);Strain(26);game.Fx.Mist(Chest);}impulse=default; }
+            { if(impulse.Length()>4){Stagger(.6f);Strain(26);game.Fx.WallCrash(collision,impulse,Chest);}impulse=default; }
             impulse*=Exp(-dt*4.7f);
         }
         lift=Max(0,lift-dt);
@@ -74,13 +74,6 @@ public partial class EnemyKnight
         }
         nextLegend=1.8f;return false;
     }
-    internal bool Reflect(Vector3 from,Vector3 to)
-    {
-        if(Action!="Reversal" || !Alive || Muted>0 || Elapsed is <.08f or >.71f || sequence!=0 ||
-            Geometry3D.GetClosestPointToSegment(Chest,from,to).DistanceTo(Chest)>1.26f)return false;
-        sequence=1;game.Fx.Sparks(Rig.RightFist,"ffdf5b",27);game.Fx.Lightning(Chest,Rig.RightFist);
-        game.Fx.HostileBolt(Rig.RightFist,Hero.Chest);return true;
-    }
     private void Telegraph(string move)
     {
         sequence=0;designated=Hero.Position;grabStart=Position;
@@ -90,7 +83,7 @@ public partial class EnemyKnight
         fx.Rune(Chest+Front*.35f,Front,1.24f,.36f,tone);
         if(move=="ThunderCage" || move=="Grasp" || move=="Judgement")
             fx.Rune(designated+Y(.093f),Vector3.Up,move=="ThunderCage"?7:3,.65f,tone);
-        if(move=="Reversal")fx.Rune(Chest+Front*.6f,Front,2,.73f,"ffd740");
+
         if(move=="CorpseBurst")
         {
             var body=game.Enemies.Where(e=>e.Minion && !e.Alive).MinBy(e=>e.Position.DistanceSquaredTo(Hero.Position));
@@ -102,6 +95,7 @@ public partial class EnemyKnight
     private void StrikeAt(Vector3 center,float radius,float damage,string tint,bool thunder=false)
     {
         if(!Alive)return;
+        game.Fx.Scar(center,Min(1.6f,radius*.78f));
         if(thunder)game.Fx.Lightning(center+Y(7),center,.049f);
         game.Fx.Burst(center+Y(.07f),tint,radius*2);
         if(Flat(Hero.Position-center).Length()<radius && Abs(Hero.Position.Y-center.Y)<2.1f &&
@@ -169,7 +163,7 @@ public partial class EnemyKnight
                     fx.After(.61f,()=>StrikeAt(p,2.1f,15,"ffec5d",true));
                 }
                 if(At(.59f))Hit(3.34f,12,Rig.LeftFist);break;
-            case "Reversal":fx.Lightning(Rig.RightFist,Rig.LeftFist,.009f);break;
+
             case "HeavenPiercer":
                 if(At(.38f) && distance<3.1f && !Hero.Sidestepping && Clear)
                 {

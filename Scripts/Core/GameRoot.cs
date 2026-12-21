@@ -15,6 +15,9 @@ public partial class GameRoot : Node3D
     private float toastTime, stop;
     internal Encounters? Fights { get; private set; }
     private EncounterCheck? encounterCheck;
+    private ArenaTour? tour;
+    private float preview;
+    internal Waystones? Road;
     private SmokeTest? smoke;
     private MotionReel? reel;
     private EncounterReel? encounters;
@@ -35,12 +38,16 @@ public partial class GameRoot : Node3D
         new PlainsGenerator(this).Generate();
         Player = new(); Player.Spawn(this);
         void Spawn(Role role, float x, float z) => new EnemyKnight().Spawn(this, PlainsGenerator.Land(x, z), role);
+        if(ActiveSession && !InArena)Road=new(this);
+        if(InArena)Arena=new(this);
+        else {
         Spawn(Role.Varkhen, 0, -2); Spawn(Role.Revenant, 14, -10);
         Spawn(Role.Demon, -15, -32); Spawn(Role.Scourger, 22, -31);
         Spawn(Role.Marksman, -12, -28);
         Spawn(Role.Soldier, -11, -22); Spawn(Role.Soldier, -15, -24);
         Spawn(Role.Soldier, -19, -27); Spawn(Role.Soldier, -18, -21);
         Spawn(Role.Crimson, -16, 0);
+        }
         if (OS.GetCmdlineUserArgs().Contains("--inspect-models"))
         {
             var cast = new CharacterBody3D[] { Player, Enemies[0], Enemies[1], Enemies[2], Enemies[4], Enemies[5], Enemies[3] };
@@ -50,11 +57,13 @@ public partial class GameRoot : Node3D
             Player.Camera.Position = V(0, 1.79f, 16.7f); Player.Camera.LookAt(V(0, 1.49f, 9));
             Paused = true; return;
         }
-        if(!OS.GetCmdlineUserArgs().Any(arg=>arg is "--smoke-test" or "--effect-check"))
+        if(!InArena && !OS.GetCmdlineUserArgs().Any(arg=>arg is "--smoke-test" or "--effect-check"))
             Fights=new Encounters(this);
         Add(Add(this, new CanvasLayer{Layer=1}), new HudOverlay { Game = this });
-        Input.MouseMode = Input.MouseModeEnum.Captured;
+        Input.MouseMode = Arena?.Menu==true?Input.MouseModeEnum.Visible:Input.MouseModeEnum.Captured;
         if (OS.GetCmdlineUserArgs().Contains("--wave-test")) encounterCheck=new(this);
+        if(InArena && OS.GetCmdlineUserArgs().Contains("--arena-test"))tour=new(this);
+        if(InArena && OS.GetCmdlineUserArgs().Contains("--arena-preview")){preview=1.8f;_Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});}
         if (OS.GetCmdlineUserArgs().Contains("--smoke-test")) smoke = new(this);
         if (OS.GetCmdlineUserArgs().Contains("--effect-check")) effects = new(this);
         if(OS.GetCmdlineUserArgs().Contains("--journal"))_Input(new InputEventKey{Pressed=true,Keycode=Key.J});
@@ -64,8 +73,9 @@ public partial class GameRoot : Node3D
     // Finish transient animations and drain managed wrappers while Godot is still active.
     internal void CloseReel()
     {
-        if (encounters==null) return;
+        if (encounters==null && Arena==null) return;
         encounters=null;
+        SetProcess(false);
         SetPhysicsProcess(false);
         SetProcessInput(false);
         Sound.Shutdown();
@@ -83,11 +93,16 @@ public partial class GameRoot : Node3D
     }
     public void Freeze(float duration) => stop = Max(stop, duration);
     public void Message(string value, float time = 1.2f) { Toast = value; toastTime = time; }
+    public override void _Notification(int what)
+    {
+        if(what==NotificationApplicationFocusOut)Player?.CancelCatchKey();
+    }
     public override void _Input(InputEvent e)
     {
         if (encounters != null) { if (e is InputEventKey { Pressed:true, Keycode:Key.Escape }) CloseReel(); return; }
         if (reel != null && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) GetTree().Quit();
         if (Player == null) return;
+        if(e is InputEventKey{Pressed:true,Keycode:Key.J or Key.Escape or Key.F8})Player.CancelCatchKey();
         if(inspector!=null)
         {
             if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape or Key.F8})
@@ -111,6 +126,9 @@ public partial class GameRoot : Node3D
             }
             return;
         }
+        if(!Paused && Arena?.Handle(e)==true)return;
+        if(!Paused && Arena==null && ActiveSession && e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F6})
+        {StartField(true);return;}
         if(!Paused && e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.J or Key.F8} menu)
         {
             Player.Read(new InputEventMouseButton{ButtonIndex=MouseButton.Right,Pressed=false});
@@ -140,20 +158,23 @@ public partial class GameRoot : Node3D
     }
     public override void _PhysicsProcess(double delta)
     {
+        if(preview>0 && (preview-=(float)delta)<=0){CloseReel();return;}
+        if(tour?.Step()==true)return;
         if(inspector!=null){inspector.Tick((float)delta);return;}
         if(inspector==null && encounters==null && reel==null && Player.Book.Open)return;
         if(quieted && (quietFor-=(float)delta)<=0)RestoreAudio();
         if (encounters != null) { encounters.Tick((float)delta); return; }
         if (reel != null) { reel.Tick((float)delta); return; }
-        if (Paused) return;
+        if (Paused || Arena?.Menu==true) return;
         if (effects != null) { effects.Step(); return; }
         float dt = (float)delta;
+        if(Fx.FinalExchange)dt*=.66f;else if(Player.Finishing)dt*=.56f;
         if ((stop -= dt) > 0) return;
         if (smoke != null) { smoke.Step(); return; }
         if ((toastTime -= dt) <= 0) Toast = "";
         if (Player.Hp > 0)
         {
-            Player.Tick(dt);
+            Arena?.Tick(dt);Player.Tick(dt);
             foreach (var e in Enemies) e.Tick(dt);
         }
         else Player.Fall(dt);

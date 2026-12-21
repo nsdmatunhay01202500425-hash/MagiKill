@@ -38,7 +38,7 @@ public sealed partial class VfxManager
     public int Quakes, WavesCast, GoldenFlashes;
     public void Quake(Vector3 p)
     {
-        Quakes++;
+        Quakes++;Scar(p,2.15f,true);
         g.Player.Shake(.19f*Clamp(1-g.Player.Position.DistanceTo(p)/17,0,1));
         for(int k=0;k<4;k++)
             seals.Add(new(g,sealShader,SealKind.Wave,p+Y(.08f+k*.038f),Vector3.Up,11-k*1.7f,.29f+k*.085f,.12f,k==1?"ffae84":"ff1536","ff3a42"));

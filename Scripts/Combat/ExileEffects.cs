@@ -59,7 +59,7 @@ public sealed partial class VfxManager
             if(destroy){Line(center,node.Position,"fff8b8",.022f,.14f);Sparks(node.Position,"8bffff",25);node.QueueFree();g.Sound.Play(Cue.Arc);}
             return true;
         }
-        for(int i=0;i<shots.Count;i++)if(shots[i].Hostile && Hit(shots[i].Node)){if(destroy)shots.RemoveAt(i);return true;}
+        for(int i=0;i<shots.Count;i++)if(shots[i].Hostile && !shots[i].Held && Hit(shots[i].Node)){if(destroy)shots.RemoveAt(i);return true;}
         for(int i=0;i<missiles.Count;i++)if(Hit(missiles[i].node)){if(destroy)missiles.RemoveAt(i);return true;}
         for(int i=0;i<sky.Count;i++)if(sky[i].Type!=0 && Hit(sky[i].Body)){if(destroy)sky.RemoveAt(i);return true;}
         for(int i=0;i<sweeps.Count;i++)if(Hit(sweeps[i].Blade)){if(destroy)sweeps.RemoveAt(i);return true;}
@@ -86,11 +86,6 @@ public sealed partial class VfxManager
         }
         var mat=Mat("44bfa8");mat.Transparency=BaseMaterial3D.TransparencyEnum.Alpha;
         mat.AlbedoColor=new Color("7ceae634");Oval(n,mat,default,V(.66f,.66f,.043f));return n;
-    }
-    public void Sand(Vector3 p,Vector3 dir)
-    {
-        for(int i=0;i<78;i++)particles.Emit(p,dir*R(4,11)+Jitter()*2.1f,"ccaf79",R(.018f,.085f),.53f,6,1.2f,2,true,.73f);
-        Mist(p+dir*1.3f);
     }
     public void VoidPulse(Vector3 p,bool flash)
     {

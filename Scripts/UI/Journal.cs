@@ -18,7 +18,7 @@ public partial class HudOverlay
         }
         string status=P.Awakening>0?$"UNTOUCHABLE   {P.Awakening:F1}":P.CastingArt?P.Casting!.Title:
             P.Exhaustion>0?"EXHAUSTED":P.Boost>0?"OVERDRIVE":P.Protected?"WARD":P.InFlight?"FLIGHT":
-            P.Dual?"DUAL    X   Shoot   /   Z   Reload":P.Enchanted>0?$"ENCHANTED   ×{P.Enchanted}":"J    Stolen Arts     /     F8    Inspect";
+            P.Dual?"DUAL    X   Shoot   /   Z   Reload":P.Enchanted>0?$"ENCHANTED   ×{P.Enchanted}":"J    Stolen Arts     /     F6    Arena     /     F8    Inspect";
         Text(status,mid,h-84,15,gold,true);
     }
     private void Journal()
@@ -79,6 +79,7 @@ public partial class HudOverlay
         else
         {
             Wrap("They called me untouchable and sent me away. Beggars fed me. From the gutter I watched the knights drill and the mages work. I took what I could use.",y+350,16,muted);
+            Wrap("Find the three waystones (I) to reduce street costs by 20%.",y+439,15,tint);
             Wrap("Master one stolen art for dual wielding (T). Master three and reach 30 HP or less to awaken (U) once per life.",y+485,16,gold);
         }
         DrawLine(new(x+33,y+579),new(x+1024,y+579),new Color("514536"));

@@ -7,7 +7,7 @@ from poise_motion import grip_arms
 def moves(role,results,names,nodes):
     library={
       'player':{
-        'SandCast':('CrimsonFire',.55),'RetreatCut':('StepThrust',.82),'Pommel':('Parry',.46),
+        'ShoulderDrive':('Idle',.55),'LowSweep':('Backhand',.72),'Pommel':('Parry',.46),
         'Boot':('StoneLift',.62),'ReverseFang':('Backhand',.59),'LowRat':('RisingCut',.75),
         'BrokenTempo':('SwordSlash',.84),'CatchSteel':('DeflectPoint',.58),'Desperate':('WheelCut',.63),
         'Scavenge':('Riposte',.82),'PalmRush':('StepThrust',.88),'DrawSteel':('Idle',.52),'StreetGuard':('Idle',1.68),
@@ -17,7 +17,7 @@ def moves(role,results,names,nodes):
       'grim':{'ThunderCage':('HandSignCast',1.54),'Judgement':('SummonSpearFromSpace',1.78),'LightningClone':('SpinKickCombo',1.33),
         'Reversal':('CatchLeft',.87),'HeavenPiercer':('FlyingKnee',1.54),'HundredFists':('MagicBarrage',2.22)},
       'scourger':{'PredatorVault':('SkyTackle',1.23),'Impale':('DashStaff',1.21),'Cyclone':('Attack3_WhirlwindCleave',1.68),
-        'Recall':('StaffCombo',1.6),'WildHunt':('Bound',1.86),'Frenzy':('GreenAuraSurge',1.17),'WingGust':('Feint',1.04)},
+        'Recall':('StaffCombo',1.6),'WildHunt':('Bound',1.86),'Frenzy':('GreenAuraSurge',1.17),'WingGust':('GreenAuraSurge',1.04)},
       'kings':{'CorpseBurst':('CastRedOrb',1.31),'Tether':('CastBloodArrows',1.8),'Possess':('SummonUndead',1.11),
         'BoneArmor':('Idle',1.1),'Sacrifice':('SummonUndead',1.45),'Grasp':('CastBloodArrows',1.65)}}
     for name,(base,duration) in library.get(role,{}).items():
@@ -46,8 +46,8 @@ def moves(role,results,names,nodes):
         if role=='player':
             h=names['Hips'],'translation'
             if h not in pose:pose[h]=np.tile(nodes[h[0]]['translation'],(len(t),1))
-            if name in ('Boot','LowRat','RetreatCut','Pommel','CatchSteel','SandCast'):
-                depth={'Boot':.033,'LowRat':.254,'RetreatCut':.091,'Pommel':.06,'CatchSteel':.086,'SandCast':.117}[name]
+            if name in ('Boot','LowRat','LowSweep','Pommel','CatchSteel','ShoulderDrive'):
+                depth={'Boot':.033,'LowRat':.254,'LowSweep':.19,'Pommel':.06,'CatchSteel':.086,'ShoulderDrive':.117}[name]
                 pose[h]+=V(.075*beat,-depth*pulse,.043*pulse)
                 turn('Spine',(-31 if name=='Boot' else 23)*pulse,21*beat)
                 if name=='Boot':
@@ -58,12 +58,25 @@ def moves(role,results,names,nodes):
                 elif name=='LowRat':
                     for side in ('L','R'):
                         turn('Thigh_'+side,-38*pulse);turn('Shin_'+side,75*pulse)
-                elif name=='SandCast':
-                    turn('UpperArm_L',-76*pulse,45*beat,16,True);turn('Forearm_L',-43+25*pulse,replace=True)
+                elif name=='ShoulderDrive':
+                    drive=step(u,.15,.46)*(1-step(u,.51,.92))
+                    turn('Chest',-9*drive,-42*drive,16*drive)
+                    turn('Head',-18*drive,29*drive,-14*drive)
+                    turn('UpperArm_L',-32*drive,-24*drive,-13*drive,True)
+                    turn('Forearm_L',-67-37*drive,16*drive,replace=True)
+                    turn('Thigh_L',-39*drive);turn('Shin_L',49*drive)
+                    grip_arms(t,pose,names,nodes,V(-.31-.05*drive,.91-.16*drive,.29-.27*drive),E(110,-39-46*drive,-18),z,z,pulse)
+                elif name=='LowSweep':
+                    turn('Thigh_L',-49*pulse);turn('Shin_L',64*pulse)
+                    turn('Thigh_R',-16*pulse);turn('Shin_R',31*pulse)
+                    turn('Chest',8*pulse,23*beat,-12*pulse)
+                    turn('Head',-25*pulse,-13*beat,9*pulse)
                 elif name=='Pommel':
                     grip_arms(t,pose,names,nodes,V(-.13,1.13+.17*pulse,.32+.38*pulse),E(-74*pulse,32*beat),z,z,pulse)
             if name in ('ReverseFang','Desperate'):
-                turn('Hand_R',0,0,174*step(u,.055,.28)*(1-step(u,.7,.95)))
+                flip=step(u,.055,.28)*(1-step(u,.7,.95))
+                turn('Forearm_R',-9*flip,-24*flip,13*flip)
+                turn('Hand_R',0,0,19*flip)
                 turn('UpperArm_L',30*pulse,-47*pulse)
             if name=='StreetGuard':
                 turn('Spine',9+2*beat,12+3*beat,-7)

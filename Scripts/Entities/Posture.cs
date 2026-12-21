@@ -76,8 +76,11 @@ public partial class EnemyKnight
     {
         if (!Alive || Elusive) return false;
         bool ready=!Vulnerable && rise<=0 && Action is not ("EvadeRoll" or "Backspring" or "VaultBreaker" or "SkyReaver" or "BiteHold" or "MountStrike" or "SpearPickup" or "SkyTackle");
-        if (ready && (Kind is Role.Varkhen or Role.Revenant) &&
-            (counterRoll??game.Rng.Randf()) < (Kind==Role.Varkhen ? .8f:.43f))
+        bool duelist=Kind is Role.Varkhen or Role.Revenant;
+        // Projectile defenses already resolve on approach. Never parry or lean again at impact.
+        if(duelist && (projectile || Action=="Reversal"))ready=false;
+        if (ready && duelist &&
+            (counterRoll??game.Rng.Randf()) < (Kind==Role.Varkhen ? .55f:.35f))
         {
             bool red=Kind==Role.Varkhen;
             var p=ClashPosition(projectile ? hit.Point : null);
@@ -92,7 +95,7 @@ public partial class EnemyKnight
             return true;
         }
         if (ready && leanWait<=0 && !(Kind==Role.Scourger && blinkWait>0 && projectile) && Action is not ("ForgeGreatsword" or "RainingSpears" or "RapidBlinkDodge") &&
-            (slipRoll??game.Rng.Randf())<SlipChance(Hp/MaxHp))
+            (slipRoll??game.Rng.Randf())<(duelist?.50f:SlipChance(Hp/MaxHp)))
         {
             leanWait=.88f; leanSide=leanSide==0 ? (game.Rng.Randf()<.5f?1:-1) : -leanSide;
             Begin(leanSide>0?"LeanLeft":"LeanRight");

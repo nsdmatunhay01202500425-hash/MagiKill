@@ -55,7 +55,7 @@ public partial class PlayerController
     private EnemyKnight? captor;
     private Vector3 knocked;
     internal void Snare(float time)=>snared=time;
-    internal void LaunchUp(){Velocity=Y(8.6f);snared=.65f;}
+    internal void LaunchUp(){Velocity=Y(8.6f);snared=.65f;airWindow=.63f;recovered=false;}
     internal void Seize(EnemyKnight e,float seconds){captor=e;held=seconds;snared=seconds;EndArt();}
     internal void Hurl(Vector3 dir,float speed,float damage)
     {
@@ -74,10 +74,10 @@ public partial class PlayerController
         else captor=null;
         if(knocked.LengthSquared()>.03f)
         {
-            var hit=MoveAndCollide(knocked*dt);
+            var hit=Impacts.Sweep(this,knocked*dt);
             if(hit!=null && Abs(hit.GetNormal().Y)<.68f)
             {
-                if(knocked.Length()>5){BreakPosture(.9f);game.Fx.Mist(Chest);}
+                if(knocked.Length()>5){BreakPosture(.9f);game.Fx.WallCrash(hit,knocked,Chest);}
                 knocked=default;
             }
             knocked*=Exp(-4*dt);
@@ -116,5 +116,5 @@ public partial class GameRoot
     }
     private void RestoreAudio(){if(quieted){AudioServer.SetBusVolumeDb(0,oldVolume);quieted=false;}}
     internal void ClearVeil(){veil?.Hide();RestoreAudio();}
-    public override void _ExitTree()=>RestoreAudio();
+    public override void _ExitTree(){RestoreAudio();Engine.TimeScale=1;}
 }

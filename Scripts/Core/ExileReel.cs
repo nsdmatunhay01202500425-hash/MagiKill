@@ -3,7 +3,7 @@ public sealed partial class EncounterReel
     private readonly bool exile=OS.GetCmdlineUserArgs().Contains("--exile");
     private static readonly (string title,string line,float length)[] ExileShots=[
         ("Stone Sword","The exile    /    hand placement and guard",2.21f),
-        ("Street fighting","False retreat    /    dirty kick",1.73f),
+        ("Street fighting","Low sweep    /    guard break",1.73f),
         ("Primal Spear","The Scourger    /    throw and recall",1.75f),
         ("The Scourger","Sweep    /    thrust    /    crush",1.34f),
         ("Cataclysm","Varkhen    /    advancing ruptures",2.13f),
@@ -37,7 +37,7 @@ public sealed partial class EncounterReel
         P.Hp=index==7?28:100;P.Stamina=100;
         void Guard(bool pressed)=>P.Read(new InputEventMouseButton{ButtonIndex=MouseButton.Right,Pressed=pressed});
         if(index==0){if(At(1.42f))Guard(true);if(At(1.86f))Guard(false);}
-        if(index==1){if(At(.07f))P.BeginArt(Art.Retreat);if(At(1.06f))P.BeginArt(Art.Kick);}
+        if(index==1){if(At(.07f))P.BeginArt(Art.Sweep);if(At(1.06f))P.BeginArt(Art.Kick);}
         if(index is >=2 and <=5 && time==0)Guard(true);
         if(index==6 && At(.08f))P.BeginArt(Art.StormFist);
         if(index==7)

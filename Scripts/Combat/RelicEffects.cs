@@ -56,7 +56,7 @@ public sealed partial class VfxManager
     private bool Intercept(Vector3 from,Vector3 to,out Vector3 hit)
     {
         hit=to;
-        foreach(var enemy in g.Enemies)if(enemy.Reflect(from,to)){hit=enemy.Chest;return true;}
+
         bool stopped=false;
         foreach(var e in g.Enemies)
             if(e.WardCast(from,hit,out var point)){hit=point;stopped=true;}

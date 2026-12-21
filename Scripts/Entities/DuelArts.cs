@@ -14,7 +14,8 @@ public partial class EnemyKnight
         bool pressure=d<1.25f && recovery>0;
         if(!pressure && !(Hero.IncomingSlash && d<3.18f) && !(Hero.Aiming && Hero.Target==this))return false;
         evadeRest=.64f;
-        if(game.Rng.Randf()>(pressure?.48f:.34f))return false;
+        float odds=Kind switch {Role.Varkhen=>.15f,Role.Revenant=>.20f,_=>pressure?.48f:.34f};
+        if(game.Rng.Randf()>=odds)return false;
         return StepAway(pressure || game.Rng.Randf()<.43f);
     }
     internal bool StepAway(bool back,bool counter=false)

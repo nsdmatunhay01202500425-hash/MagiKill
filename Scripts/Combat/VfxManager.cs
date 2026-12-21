@@ -13,9 +13,16 @@ public sealed partial class VfxManager
     private sealed class Orb(Node3D node, Vector3 velocity, float power, bool hostile)
     {
         public readonly Node3D Node = node;
-        public readonly Vector3 Velocity = velocity;
+        public Vector3 Velocity = velocity;
+        public readonly float Initial=velocity.Length();
+        public bool Eligible,Held,Warned,Area,Planted;
+        public readonly Vector3 OriginalScale=node.Scale;
+        public int Turns;
+        public EnemyKnight? Holder,Sender;
+        public Vector3 Contact,LastPoint;
+        public string Color="ff6817",Tint="ffb338";
         public readonly float Power = power;
-        public readonly bool Hostile = hostile;
+        public bool Hostile = hostile;
         public readonly HashSet<EnemyKnight> Checked = [];
         public float Life = 3;
     }
@@ -152,9 +159,25 @@ public sealed partial class VfxManager
     private void Projectile(Vector3 from, Vector3 dir, float power, bool hostile)
     {
         var n = Pivot(g, from);
-        Oval(n, ColorMat(hostile ? "ffae19" : "ff9426"), default, Vector3.One * .139f);
+        if(hostile)Oval(n,ColorMat("ffae19"),default,Vector3.One*.139f);
+        else
+        {
+            Oval(n,ColorMat("ffe5a0"),default,Vector3.One*.074f);
+            var flame=new ShaderMaterial{Shader=new Shader{Code="""
+                shader_type spatial;
+                render_mode blend_add, unshaded, depth_draw_never;
+                void fragment(){
+                    float d=max(0.0,dot(NORMAL,VIEW));
+                    float curl=sin(12.0*UV.x+TIME*13.0+4.0*cos(7.0*UV.y+TIME*9.0));
+                    float f=smoothstep(.04,.83,d+.12*curl);
+                    ALBEDO=mix(vec3(1.8,.035,.002),vec3(3.0,1.15,.09),f*f);
+                    ALPHA=.15+.76*f;
+                }
+                """}};
+            Oval(n,flame,default,Vector3.One*.183f);
+        }
         Add(n, new OmniLight3D { LightColor = new(hostile ? "ffae19" : "ff6d25"), LightEnergy = 3, OmniRange = 4 });
-        shots.Add(new(n, dir * (hostile ? 13 : 25), power, hostile));
+        shots.Add(new(n, dir * (hostile ? 13 : 25), power, hostile){Eligible=!hostile});
     }
     public void Shoot(Vector3 from, Vector3 dir, Spell spell, KnightRig? rig = null)
     {
@@ -205,6 +228,7 @@ public sealed partial class VfxManager
     }
     public void Tick(float dt)
     {
+        CatchIncoming=FinalExchange=false;
         ExtraTick(dt); BloodTick(dt);
         SkyTick(dt); SweepTick(dt);
         for (int i = seals.Count - 1; i >= 0; i--) if (!seals[i].Tick(dt)) seals.RemoveAt(i);
@@ -220,11 +244,12 @@ public sealed partial class VfxManager
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i]; var p = s.Node.Position;
+            if(s.Held){Hold(s);continue;}
             if (!s.Hostile)
                 foreach (var e in g.Enemies)
                 {
                     // Only one dodge roll per actor for this fireball, including a failed roll.
-                    if (e.Kind is not (Role.Revenant or Role.Scourger or Role.Varkhen) || p.DistanceTo(e.Chest)>4 || !s.Checked.Add(e)) continue;
+                    if (e.Kind!=Role.Scourger || p.DistanceTo(e.Chest)>4 || !s.Checked.Add(e)) continue;
                     e.Evade(p, s.Velocity.Normalized(), 4, true);
                 }
             var result = DamageSystem.Ray(g, p, p + s.Velocity * dt, s.Hostile ? 19u : 7u);
@@ -232,19 +257,37 @@ public sealed partial class VfxManager
             {
                 Sparks(stop,"ff9634",16);s.Node.QueueFree();shots.RemoveAt(i);continue;
             }
-            s.Node.Position = result.Point;
+            if(Respond(s,p,result.Point,result.Body))continue;
+            // Blink may have moved the target during this step.
+            if(result.Body is EnemyKnight foe && Duelist(foe))result=DamageSystem.Ray(g,p,p+s.Velocity*dt,7);
+            s.Node.Position = result.Point;EchoTrail(s,result.Point);
             var spin = Facing(s.Life * 34);
-            particles.Emit(p, spin * 2, s.Hostile ? "ffae19" : "ff6817", .36f, .25f, 0, 3, 2);
+            particles.Emit(p, spin * 2, s.Eligible?s.Color:"ffae19", .36f, .25f, 0, 3, 2);
             particles.Emit(p, Jitter() * 2, s.Hostile ? "fff8be" : "ffc567", .044f, .37f, 1, 2, 3, stretch: .45f);
             if (!s.Hostile) particles.Emit(p, Y(.61f), "463533", .35f, .41f, -1, 1, 2, true, .6f);
             if (result.Body != null || (s.Life -= dt) <= 0)
             {
                 if (s.Hostile)
                 {
-                    if (result.Body == g.Player) g.Player.ArcaneDamage(s.Power, s.Velocity);
+                    if (result.Body == g.Player || s.Area && g.Player.Chest.DistanceTo(result.Point)<2.5f &&
+                        DamageSystem.Ray(g,result.Point,g.Player.Chest,2).Body==null)
+                        g.Player.ArcaneDamage(s.Power, s.Velocity);
+                    if(s.Area || s.Turns>0 && s.Color=="ff6817")
+                    {
+                        Explosion(result.Point);
+                        foreach(var block in g.Props)
+                            if(block.Alive && block.Closest(result.Point).DistanceTo(result.Point)<2.5f)
+                                block.Damage(new(63,DamageType.Fire,result.Point,(block.Position-result.Point).Normalized()));
+                    }
                     MartialImpact(result.Point, s.Velocity.Normalized());
                 }
-                else DamageSystem.Blast(g, result.Point, s.Power);
+                else if(s.Turns>=4)
+                {
+                    FinalBursts++;Burst(result.Point,s.Color,5);Wave(result.Point,Vector3.Up,"ffdb78",6);
+                    DamageSystem.Blast(g,result.Point,s.Power,5.2f,true,result.Body);
+                }
+                else if(s.Color=="ff6817")DamageSystem.Blast(g,result.Point,s.Power,4,false,s.Turns>0?result.Body:null);
+                else DamageSystem.Apply(result.Body,new(s.Power,DamageType.Physical,result.Point,s.Velocity.Normalized()));
                 s.Node.QueueFree(); shots.RemoveAt(i);
             }
         }

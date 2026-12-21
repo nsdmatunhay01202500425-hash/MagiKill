@@ -6,6 +6,7 @@ public sealed class AuraController
     public bool Pay(float cost){if(Energy<cost)return false;Energy-=cost;return true;}
     public void Infuse() { if (Blade || Energy >= 10) Blade = !Blade; }
     public void Reinforce() { if (Body <= 0 && Energy >= 30) { Body = 7; Energy -= 30; } }
+    internal void Refill()=>Energy=100;
     public void Clear() { Blade = false; Body = 0; }
     public void Tick(float dt)
     {

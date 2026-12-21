@@ -30,6 +30,7 @@ public partial class PlayerController
     }
     internal void ResetEncounter()
     {
+        kickWindow=airWindow=evadeCounter=0;recovered=false;
         ReleaseBite(true); ClearGuardMotion(); nextLeft=true; kickFree=false;guardSlide=recoilWeight=counterTime=comboTime=0; chainHeat=0; heavyBuffer=false; Parry.Reset(); guardHeld=right=left=queued=false;
         attack=roll=blinkSafe=quiet=0; Posture=100; Broken = PoiseDamage = stun = 0; wounds.Clear();
     }
@@ -84,7 +85,7 @@ public partial class PlayerController
         if (Broken <= 0 && Grappler == null) return false;
         keys.Clear(); left = right = lockPressed = false;
         Aiming = false; View(dt);
-        Velocity = Y(IsOnFloor() ? -.45f : Velocity.Y - 23 * dt); MoveAndSlide();
+        Velocity = Y(IsOnFloor() && Velocity.Y<=0 ? -.45f : Velocity.Y - 23 * dt); MoveAndSlide();
         rig.Sword.Hide(); rig.Gun.Hide();
         rig.Model.Play(Grappler != null ? "BraceBite" : "PoiseBreak", dt);
         rig.MotionRig.Finish(dt);

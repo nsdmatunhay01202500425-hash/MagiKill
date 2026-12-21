@@ -2,6 +2,7 @@ public enum AttackLine { Center, Left, Right, Overhead, Low, Thrust, Rising }
 public partial class EnemyKnight
 {
     private Vector3? impact;
+    internal AttackLine GuardLine=>Incoming!=AttackLine.Center?Incoming:contacts%2==0?AttackLine.Left:AttackLine.Right;
     internal AttackLine Incoming => Action switch
     {
         "VaultBreaker" or "SpearVault" or "Attack1_HeavySlash" or "Attack3_OverheadSlam" or "Attack2_LungingCleave" or "Plunge Attack" => AttackLine.Overhead,

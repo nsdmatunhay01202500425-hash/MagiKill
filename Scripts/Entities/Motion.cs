@@ -124,6 +124,7 @@ public sealed partial class BodyMotion
                 x > z * .4142f ? (local.Z < 0 ? "Forward" : "Back") + (local.X < 0 ? "Left" : "Right") :
                 local.Z > 0 ? "Retreat" : role switch
                 {
+                    Role.Assassin when speed<2.63f=>"Walk",
                     Role.Assassin or Role.Soldier or Role.Crimson => "Run",
                     Role.Revenant => speed < 2.7f ? "GuardStep" : "Run",
                     Role.Demon => "Run",
@@ -288,12 +289,11 @@ public sealed partial class BodyMotion
     private float guardPhase;
     public void GuardBreath(float dt,float posture,double time,Vector3 travel)
     {
-        if (role!=Role.Assassin || model.Clip!="Parry" || dt<=0)return;
-        // A completed guard animation holds its last frame. Restore that pose before adding strain.
-        if (!model.Player.IsPlaying()) model.Player.Seek(model.Length("Parry")-.0001f,true);
+        if(role!=Role.Assassin || dt<=0 || !(model.Clip=="Parry" || model.Clip.StartsWith("Deflect") || model.Clip.StartsWith("Block")))return;
+
         float t=(float)time;
         float strain=1-posture/100;
-        float weight=SmoothStep(.1f,.32f,(float)model.Player.CurrentAnimationPosition);
+        float weight=model.Clip=="Parry"?SmoothStep(.02f,.16f,(float)model.Player.CurrentAnimationPosition):1;
         var chest=ids["Chest"];
         var pose=B.GetBonePoseRotation(chest);
         var offset=Basis.FromEuler(V(.035f*Sin(t*3)+strain*.12f,.075f*Sin(t*2.2f),strain*.046f*Sin(t*22))*weight);

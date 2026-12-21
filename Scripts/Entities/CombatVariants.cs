@@ -73,10 +73,10 @@ public partial class EnemyKnight
         }
         return false;
     }
-    internal static bool DodgeRollSucceeds(bool elemental,float roll) => roll < (elemental ? .20f:.40f);
-    private bool Slip(Vector3 dir, bool elemental)
+    internal static bool DodgeRollSucceeds(bool elemental,float roll) => roll < (elemental ? .20f:.30f);
+    private bool Slip(Vector3 dir, bool elemental,bool chosen=false)
     {
-        if(dodgeWait>0 || Action is "ForgeGreatsword" or "RainingSpears" || !DodgeRollSucceeds(elemental,game.Rng.Randf())) return false;
+        if(dodgeWait>0 || Action is "ForgeGreatsword" or "RainingSpears" || (!chosen && !DodgeRollSucceeds(elemental,game.Rng.Randf()))) return false;
         var side=Flat(dir).Normalized().Cross(Vector3.Up);
         foreach(float sign in new[]{1f,-1f})
         {
@@ -150,7 +150,7 @@ public partial class EnemyKnight
     {
         bool At(float key)=>before<key && Elapsed>=key;
         if(IsLegend(move))return ExtraMove(move,before,dt);
-        if(move is "SkyTackle" or "Feint" or "StaffCombo" or "DashStaff")return BeastMove(move,before,dt);
+        if(move is "SkyTackle" or "StaffCombo" or "DashStaff")return BeastMove(move,before,dt);
         if(move is "Backspring" or "EvadeRoll" or "VaultBreaker" or "SkyReaver" or "WolfReturn" or "SpearRush" or "SpearOrbit" or "SpearVault")
             return ArtMovement(move,before,dt);
         ArmamentEvents(move,before);
@@ -177,7 +177,7 @@ public partial class EnemyKnight
                 if(At(move=="WindSlice"?.39f:.49f))
                 {
                     var hand=Rig.RightFist;
-                    game.Fx.CrimsonCast(hand,Hero.Chest,move=="WindSlice"); Shots++;
+                    game.Fx.CrimsonCast(hand,LeadAim(move=="WindSlice"?.27f:.18f),move=="WindSlice",this); Shots++;
                 }
                 break;
             case "AirDash": return dashVector*((SmoothStep(0,.19f,Elapsed)-SmoothStep(0,.19f,before))*4.2f/dt);

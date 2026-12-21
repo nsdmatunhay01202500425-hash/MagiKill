@@ -89,7 +89,7 @@ public partial class EnemyKnight
         }
         game.Fx.GoldenStep(Rig,Position); Begin("GoldThrust");
     }
-    internal static bool CanNightBlink(float roll) => roll < .4f;
+    internal static bool CanNightBlink(float roll,bool lightning=false) => roll < (lightning?.15f:.20f);
     private void ReleaseFan()
     {
         if (fan == null) return;
@@ -220,6 +220,8 @@ public partial class EnemyKnight
             grip.Origin=startGrip.Lerp(grip.Origin,extract);
             reach=Lerp(.96f,2.18f,roll);
         }
+        if(!blade && Action is "SpearOrbit" or "SpearTrinity" or "SpearRush" or "SpearFlurry")
+            Rig.MotionRig.WardHand(grip.Origin+basis.Y*(.33f+.12f*Sin(Elapsed*9)),.78f);
         var edge=grip.Origin+basis.Y*reach;
         if(blade)
         {

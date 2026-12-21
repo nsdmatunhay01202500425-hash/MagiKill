@@ -1,6 +1,16 @@
-# Exile • 307 clips
+# Arena • 312 clips
 
-The seven files contain 307 animation clips, including all 54 original clip names. The Crimson Magus uses the assassin rig with a separate material, a crown attached to the head and the existing poise animation as its stagger reaction. Its spell and air movement clips are in the assassin GLB.
+The seven files contain 312 animation clips, including all 54 original clip names. The Crimson Magus uses the assassin rig with a separate material, a crown attached to the head and the existing poise animation as its stagger reaction. Its spell and air movement clips are in the assassin GLB.
+
+## Arena animation notes
+
+ShoulderDrive and LowSweep use new hip, leg, chest and arm curves. In combat, ReverseFang and Desperate rotate the blade about WeaponSocket_R as the forearm turns. The gameplay controller adds sliding support-hand targets, foot anchors, guard tracking and directional recoil. Use F9 in the arena to see these layers. F8 shows the underlying library.
+
+## Reversal animation notes
+
+The walking and running poses use the existing capture-based gait with edited shoulder, elbow, wrist and torso tracks. The guard opens over 0.18 seconds, then cycles through 2.4 seconds of blade movement and weight transfer. Directional blocks and deflects add separate recoil and recovery curves. The guard reaction clips share a lower-body stepping layer during movement.
+
+The throw clips use planted-foot targets, staggered ankle pivots and a delayed shoulder turn. The ball follows the animated left palm. Varkhen releases at 0.60 seconds and recovers by 0.82. Grim Knight releases at 0.43 seconds and recovers by 0.57, with faster playback during Lightning God. Player release times are 0.57, 0.52, 0.46 and 0.405 seconds by proficiency. The input window is independent of clip speed. See tools/return_motion.py for the curve authoring and Scripts/Combat/ReturnFire.cs for contact and launch events.
 
 ## Exile animation notes
 
@@ -187,7 +197,7 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | ThunderCage | 1.540 | Exile |
 | Judgement | 1.780 | Exile |
 | LightningClone | 1.330 | Exile |
-| Reversal | 0.870 | Exile |
+| Reversal | 0.570 | Reversal |
 | HeavenPiercer | 1.540 | Exile |
 | HundredFists | 2.220 | Exile |
 
@@ -233,30 +243,30 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 
 ### player_assassin_rigged.glb
 
-77 clips on 52 bones.
+82 clips on 52 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
 | Idle | 2.000 | Updated |
-| Run | 0.720 | Updated |
+| Run | 0.720 | Reversal |
 | DodgeRoll | 0.650 | Updated |
 | AimRevolver | 0.400 | Updated |
 | ShootRecoil | 0.350 | Updated |
 | SwordSlash | 0.650 | Updated |
-| Parry | 0.450 | Updated |
-| StrafeLeft | 0.770 | New |
-| StrafeRight | 0.770 | New |
-| Retreat | 0.780 | New |
+| Parry | 2.580 | Reversal |
+| StrafeLeft | 0.770 | Reversal |
+| StrafeRight | 0.770 | Reversal |
+| Retreat | 0.780 | Reversal |
 | Brake | 0.290 | New |
 | HitFront | 0.370 | New |
 | HitBack | 0.410 | New |
 | HitLeft | 0.380 | New |
 | HitRight | 0.380 | New |
 | Death | 1.270 | New |
-| DeflectLeft | 0.240 | New |
-| DeflectRight | 0.240 | New |
-| BlockRecoil | 0.245 | New |
-| BlockGlance | 0.260 | New |
+| DeflectLeft | 0.240 | Reversal |
+| DeflectRight | 0.240 | Reversal |
+| BlockRecoil | 0.245 | Reversal |
+| BlockGlance | 0.260 | Reversal |
 | Backhand | 0.603 | New |
 | ComboFinish | 0.666 | New |
 | HeavyCleave | 0.980 | New |
@@ -272,10 +282,10 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | AirDash | 0.190 | New |
 | LeanLeft | 0.340 | New |
 | LeanRight | 0.340 | New |
-| ForwardLeft | 0.760 | New |
-| ForwardRight | 0.760 | New |
-| BackLeft | 0.760 | New |
-| BackRight | 0.760 | New |
+| ForwardLeft | 0.760 | Reversal |
+| ForwardRight | 0.760 | Reversal |
+| BackLeft | 0.760 | Reversal |
+| BackRight | 0.760 | Reversal |
 | TurnLeft | 0.440 | New |
 | TurnRight | 0.440 | New |
 | RisingCut | 0.390 | New |
@@ -283,14 +293,14 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | WheelCut | 0.450 | New |
 | ReturnCut | 0.340 | New |
 | CrownCut | 0.480 | New |
-| DeflectHigh | 0.250 | New |
-| DeflectLow | 0.240 | New |
-| DeflectPoint | 0.220 | New |
-| DeflectRip | 0.240 | New |
-| BlockHigh | 0.280 | New |
-| BlockLeft | 0.240 | New |
-| BlockRight | 0.240 | New |
-| BlockPoint | 0.230 | New |
+| DeflectHigh | 0.250 | Reversal |
+| DeflectLow | 0.240 | Reversal |
+| DeflectPoint | 0.220 | Reversal |
+| DeflectRip | 0.240 | Reversal |
+| BlockHigh | 0.280 | Reversal |
+| BlockLeft | 0.240 | Reversal |
+| BlockRight | 0.240 | Reversal |
+| BlockPoint | 0.230 | Reversal |
 | StoneLift | 0.560 | New |
 | StoneWheel | 0.670 | New |
 | StoneFall | 0.790 | New |
@@ -298,8 +308,8 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | KickFree | 0.620 | New |
 | EvadeRoll | 0.650 | New |
 | Backspring | 0.590 | New |
-| SandCast | 0.550 | Exile |
-| RetreatCut | 0.820 | Exile |
+| ShoulderDrive | 0.550 | Arena |
+| LowSweep | 0.720 | Arena |
 | Pommel | 0.460 | Exile |
 | Boot | 0.620 | Exile |
 | ReverseFang | 0.590 | Exile |
@@ -314,10 +324,15 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | CrossDraw | 0.410 | Exile |
 | Pounce | 0.940 | Exile |
 | SpearForm | 0.810 | Exile |
+| ScrambleThrow | 0.830 | Reversal |
+| ReturnThrow | 0.730 | Reversal |
+| WhipThrow | 0.630 | Reversal |
+| PalmThrow | 0.535 | Reversal |
+| Walk | 0.940 | Reversal |
 
 ### scourger_beast_rigged.glb
 
-41 clips on 160 bones.
+40 clips on 160 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -346,7 +361,6 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | StaffCombo | 1.050 | New |
 | SkyTackle | 1.110 | New |
 | MountStrike | 0.411 | New |
-| Feint | 0.380 | New |
 | ForwardLeft | 0.851 | New |
 | ForwardRight | 0.851 | New |
 | BackLeft | 0.851 | New |
@@ -399,7 +413,7 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 
 ### varkhen_aura_knight_rigged.glb
 
-42 clips on 22 bones.
+43 clips on 22 bones.
 
 | Clip | Seconds | Edition |
 | --- | ---: | --- |
@@ -445,6 +459,7 @@ The walk, run and boxing reference data come from the [Carnegie Mellon Universit
 | OathWrath | 1.030 | Exile |
 | ExecutionGrip | 1.300 | Exile |
 | Aftershock | 1.420 | Exile |
+| Reversal | 0.820 | Reversal |
 
 ## Optional rebuild
 

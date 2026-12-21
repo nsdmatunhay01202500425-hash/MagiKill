@@ -1,6 +1,7 @@
 param(
     [string]$Godot,
     [switch]$Check,
+    [switch]$Arena,
     [switch]$Motion,
     [switch]$Inspect
 )
@@ -33,6 +34,8 @@ if ($Check) {
     if (!(Test-Path $console)) { $console = $engine }
     & $console --headless --path . --fixed-fps 60 -- --smoke-test
     if ($LASTEXITCODE) { throw 'Gameplay checks failed.' }
+} elseif ($Arena) {
+    & $engine --path . --windowed --resolution 1280x720 --position '40,40' -- --arena
 } elseif ($Motion) {
     & $engine --path . --windowed --resolution 1280x720 --position '40,40' -- --motion-reel
 } elseif ($Inspect) {
