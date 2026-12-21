@@ -19,6 +19,15 @@ public partial class EnemyKnight
     private Node3D? boneLimbs;
     private float phaseClock, phaseFireWait;
 
+    internal bool ForcePhaseTwo()
+    {
+        if (!Alive || Kind is not (Role.Varkhen or Role.Revenant or Role.Scourger or Role.Demon)) return false;
+        if (PhaseTwo) return false;
+        Hp = Min(Hp, MaxHp * .49f);
+        TryPhaseTwo();
+        return PhaseTwo;
+    }
+
     internal void TryPhaseTwo()
     {
         if (PhaseTwo || !Alive || Hp > MaxHp * .5f) return;
@@ -79,12 +88,15 @@ public partial class EnemyKnight
     {
         foreach (var o in phaseOrbiters) if (GodotObject.IsInstanceValid(o)) o.QueueFree();
         phaseOrbiters.Clear();
-        var mat = Glow("ffd740", 4.0f);
+        var mat = Glow("ffce27", 4.2f);
+        var core = Glow("fff6cc", 5.5f);
         for (int i = 0; i < 4; i++)
         {
             var blade = Pivot(game, Chest);
-            Tube(blade, mat, Y(-.45f), Y(1.05f), .022f, .003f, 4);
-            Tube(blade, mat, V(-.16f, -.08f, 0), V(.16f, -.08f, 0), .02f, .012f, 4);
+            Tube(blade, mat, Y(-.45f), Y(1.08f), .028f, .002f, 4);
+            Tube(blade, core, Y(-.10f), Y(.95f), .010f, .002f, 4);
+            Tube(blade, mat, V(-.20f, -.08f, 0), V(.20f, -.08f, 0), .022f, .010f, 4);
+            Tube(blade, mat, Y(-.52f), Y(-.40f), .030f, .016f, 6);
             phaseOrbiters.Add(blade);
         }
     }

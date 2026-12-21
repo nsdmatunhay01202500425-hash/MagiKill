@@ -41,13 +41,16 @@ public partial class PlayerController
         phantomWeapons.Clear();
         phantomArsenalTime = duration;
         phantomFireWait = .4f;
-        string[] colors = ["ffd740", "ff1a2e", "19ff6e", "93edff"];
+        string[] colors = ["ffce27", "ff1432", "19ff6e", "6ee7ff"];
         for (int i = 0; i < 4; i++)
         {
             var holder = Pivot(game, Chest);
-            var mat = Glow(colors[i], 3.2f);
-            Tube(holder, mat, Y(-.4f), Y(.95f), .018f, .003f, 5);
-            Tube(holder, mat, V(-.14f, -.1f, 0), V(.14f, -.1f, 0), .016f, .012f, 4);
+            var mat = Glow(colors[i], 3.6f);
+            var core = Glow("fff6dd", 4.8f);
+            Tube(holder, mat, Y(-.45f), Y(1.02f), .026f, .002f, 4);
+            Tube(holder, core, Y(-.12f), Y(.92f), .009f, .002f, 4);
+            Tube(holder, mat, V(-.18f, -.10f, 0), V(.18f, -.10f, 0), .020f, .010f, 4);
+            Tube(holder, mat, Y(-.52f), Y(-.40f), .028f, .014f, 6);
             phantomWeapons.Add(holder);
         }
         game.Fx.Burst(Chest, "ffd740", 4.5f);
@@ -66,7 +69,7 @@ public partial class PlayerController
                 fx.BoltStep(rig, Position, leapGoal);
                 Position = leapGoal;
                 fx.Lightning(Chest - Forward * 1.4f, Chest + Forward * 1.8f, .058f);
-                fx.Burst(Chest + Forward * .9f, "ffd740", 5.2f);
+                fx.Burst(Chest + Forward * .9f, "ffce27", 5.2f);
                 Cut(3.1f, 34 * artPower, .1f, 44, true, 12);
                 game.Sound.Play(Cue.Parry, 1.25f);
                 Shake(.085f);
@@ -92,9 +95,9 @@ public partial class PlayerController
 
             case Art.HeavenSplitter:
                 fx.Lightning(Chest + Y(9), Position + Forward * 2.2f, .072f);
-                fx.ScorchMark(Position + Forward * 2.2f, "ffd740", 2.4f);
+                fx.ScorchMark(Position + Forward * 2.2f, "ffce27", 2.4f);
                 fx.Quake(Position + Forward * 2.2f);
-                fx.PlayerWave(Chest, Forward, "ffd740", 38 * artPower, 1.9f);
+                fx.PlayerWave(Chest, Forward, "ffce27", 38 * artPower, 1.9f);
                 Cut(4.4f, 52 * artPower, .05f, 42, true, 8);
                 game.Sound.Play(Cue.Thunder, 1.15f);
                 Shake(.12f);

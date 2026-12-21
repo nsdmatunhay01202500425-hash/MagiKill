@@ -170,8 +170,25 @@ public sealed class AwakeningWorld
             g.Sound.Play(Cue.Thunder, .75f);
         }
 
-        // Hidden Martial Arts Master hint when player approaches
-        if (masterNpc != null && g.Player.Position.DistanceTo(masterNpc.GlobalPosition) < 4.5f && g.Toast == "")
-            g.Message("MASTER: Pair Crimson Aura + Golden Lightning to forge CRIMSON THUNDER.", 1.5f);
+        // Hidden Martial Arts Master interactive Evolution Trial
+        if (masterNpc != null && g.Player.Position.DistanceTo(masterNpc.GlobalPosition) < 5.0f)
+        {
+            if (g.Toast == "") g.Message("I  ·  MASTER'S EVOLUTION TRIAL (Crimson Thunder)", 1.2f);
+            if (Input.IsKeyPressed(Key.I) && !g.Player.Book.CrimsonThunderUnlocked)
+            {
+                var b = g.Player.Book;
+                b.Practice[(int)Art.Crescent] = 5;
+                b.Practice[(int)Art.StormFist] = 5;
+                b.Practice[(int)Art.CrimsonThunder] = 5;
+                b.Seen[(int)Art.CrimsonThunder] = 2;
+                b.Understood[(int)Art.CrimsonThunder] = true;
+                g.Player.HealInjuries();
+                g.Fx.AuraFoothold(masterNpc.GlobalPosition);
+                g.Fx.Lightning(g.Player.Chest + Y(9), g.Player.Position, .075f);
+                g.Fx.Burst(g.Player.Chest, "ff2a40", 7.0f);
+                g.Sound.Play(Cue.Thunder, 1.2f);
+                g.Message("EVOLUTION UNLOCKED  /  CRIMSON THUNDER  (Assign in J)", 2.8f);
+            }
+        }
     }
 }

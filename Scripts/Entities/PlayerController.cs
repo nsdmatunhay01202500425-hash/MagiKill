@@ -233,6 +233,18 @@ public partial class PlayerController : CharacterBody3D
                 if(d<gap) { gap=d; nearest=pair[0]; }
             }
             if (gap > (e.Kind==Role.Scourger ? .86f : .58f)) continue;
+            // Non-binding Weapon Collision Sparks at the exact segment-contact point when blades overlap mid-swing
+            if (e.Mode is EnemyKnight.State.Windup or EnemyKnight.State.Strike && e.Kind != Role.Demon)
+            {
+                var clashPt = e.ClashPosition();
+                game.Fx.BladeClashSparks(clashPt, Forward, e.Kind);
+                guardSlide = Max(guardSlide, 4.2f);
+                e.ShoveAway(Forward, 4.6f);
+                e.Strain(14);
+                struck.Add(e);
+                contact = true;
+                continue;
+            }
             if(Clash(e,false))return;
             struck.Add(e);
             if (e.Deflect()) { attack = 0; queued = false; stun = .42f; return; }

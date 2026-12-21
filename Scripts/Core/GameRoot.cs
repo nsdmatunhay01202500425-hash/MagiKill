@@ -149,6 +149,13 @@ public partial class GameRoot : Node3D
             if (k.Keycode == Key.F5 || ((Won || Player.Hp <= 0) && k.Keycode == Key.Enter))
             { GetTree().Paused = false; GetTree().ReloadCurrentScene(); return; }
             if (k.Keycode == Key.F11) { WorldAtmosphere?.CycleFastTravel(); return; }
+            if (k.Keycode == Key.F12)
+            {
+                var boss = Player.Target ?? Enemies.Where(e => e.Alive && e.Kind is Role.Varkhen or Role.Revenant or Role.Scourger or Role.Demon)
+                    .MinBy(e => e.Position.DistanceSquaredTo(Player.Position));
+                if (boss != null && boss.ForcePhaseTwo()) Message($"PRACTICE  ·  {boss.PhaseTitle}", 2.0f);
+                return;
+            }
             if (k.Keycode == Key.H) Player.Hints = !Player.Hints;
             if (k.Keycode is Key.Equal or Key.Minus)
             {
